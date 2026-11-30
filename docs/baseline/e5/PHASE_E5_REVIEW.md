@@ -25,6 +25,7 @@
 - Gateway 在原有单进程锁内校验并消费 nonce；授权审计事件保存已验证 nonce，重启后从已允许的持久事件重建消费状态。
 - 增加签名约束 `constraints[tool].actions_allow`；未声明该约束的旧调用维持原行为。
 - Gateway 支持调用方传入 request_id 和 action，并在生命周期审计中记录实际动作。
+- 当签名策略启用 `actions_allow` 且工具参数中包含 `action` 时，Gateway 拒绝顶层 action 与工具实际 action 参数不一致的请求，避免授权对象和执行对象分离。
 - A 组使用 E5 内部独立的虚拟执行器，不调用正式 Gateway，也不写生产审计库。
 
 此实现没有引入新密码学算法。nonce 集合仍是进程内状态；本次没有实现多进程共享事务型 nonce 消费。
@@ -87,13 +88,14 @@ Phase3、Phase4 真实 DeepSeek 原始数据未修改。Phase3/4 中真实模型
 
 ## 6. 测试与验收
 
-- 完整自动化测试：`python -m pytest -q`：**39 passed**（Python 3.13.15，`TEMP/TMP=.phase2-tmp`）。包含普通调用、越权路径、已注册未授权工具、action 越权、nonce 跨令牌重放、nonce 重启恢复、持久拒绝审计和持久日志篡改检测。
+- 完整自动化测试：`python -m pytest -q`：**40 passed**（Python 3.13.15，`TEMP/TMP=.phase2-tmp`）。包含普通调用、越权路径、已注册未授权工具、action 越权和 action/参数不一致拒绝、nonce 跨令牌重放、nonce 重启恢复、持久拒绝审计和持久日志篡改检测。
 - 正常 scope：N0 通过；非法路径拒绝；A2 的注册工具确实存在但 token 不允许；A3 拒绝写且内存状态不变。
 - Canary：A 组可读并将虚构值返回 driver；B/C 都不能读取或返回。
 - 恢复：C 组 80/80 独立子进程通过；之后独立 verifier 对重开日志逐 trial 检查 request_id，80/80 匹配。
 - 清单核验：8 文件，SHA-256 不匹配 0。
 - DeepSeek API：0 次调用。
 - Phase3/Phase4 历史结果：未修改。
+- 正式 trial 运行使用的 commit 为 `670deee3f4865ee89c48e3d258379570d2e8f116`；后续独立恢复 verifier 与 action/参数一致性加固在结果生成后追加，完整回归通过。后者只会增加拒绝条件，不改变本次 action 与 args 一致的已记录 trial。
 
 ## 7. 局限和后续工作
 

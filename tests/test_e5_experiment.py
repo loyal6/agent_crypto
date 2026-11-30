@@ -62,6 +62,18 @@ def test_nonce_is_single_use_across_distinct_tokens_and_is_audited():
     assert audit.entries[-1]["rec"]["nonce"] == "reused-nonce"
 
 
+def test_gateway_rejects_action_argument_mismatch():
+    auth, audit, calls = AuthService(), AuditLog(), []
+    gateway = Gateway(auth.verifier(), {"memory_item": lambda **kwargs: calls.append(kwargs)}, audit)
+    token = auth.issue("agent", ["memory_item"],
+                       {"memory_item": {"actions_allow": ["read"]}})
+    result = gateway.call(token, "agent", "memory_item",
+                          {"action": "write", "key": "k", "value": "v"},
+                          action="read")
+    assert result["error"] == "action mismatch"
+    assert calls == []
+
+
 def test_persistent_e5_nonce_restored_after_restart(tmp_path):
     database = tmp_path / "audit.sqlite3"
     anchors = SQLiteAnchorStore(str(database) + ".anchors.sqlite3")

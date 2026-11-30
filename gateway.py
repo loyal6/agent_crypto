@@ -97,6 +97,10 @@ class Gateway:
             raise TokenError("tool not allowed")
         if not isinstance(args, dict):
             raise TokenError("tool arguments must be an object")
+        action_constraint = constraints.get(tool, {}).get("actions_allow")
+        if (action_constraint is not None and "action" in args
+                and args["action"] != action):
+            raise TokenError("action mismatch")
         if nonce in self.consumed_nonces:
             raise TokenError("nonce replay")
         if not isinstance(action, str) or not action:
