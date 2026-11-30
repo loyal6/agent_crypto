@@ -26,7 +26,8 @@ class AuthService:
         else:
             self._key = os.urandom(32)                   # HMAC：网关也要持有此密钥
 
-    def issue(self, sub, tools, constraints=None, ttl=300, max_uses=None, now=None):
+    def issue(self, sub, tools, constraints=None, ttl=300, max_uses=None, now=None,
+              nonce=None):
         """签发令牌。max_uses 按工具设置，例如 {"send_email": 1}。"""
         now = time.time() if now is None else now
         claims = {
@@ -36,6 +37,7 @@ class AuthService:
             "iat": now,
             "exp": now + ttl,                 # 过期时间
             "jti": uuid.uuid4().hex,          # 令牌唯一编号
+            "nonce": nonce or uuid.uuid4().hex, # 单次请求随机数
             "max_uses": max_uses or {},       # 各工具最大使用次数
         }
         body = canon(claims)

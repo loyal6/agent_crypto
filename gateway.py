@@ -19,12 +19,15 @@ class Gateway:
     def __init__(self, verifier, tools: dict, audit=None, clock=time.time):
         self.verifier, self.tools, self.audit, self.clock = verifier, tools, audit, clock
         self.uses = {}  # (jti, tool) -> consumed uses; protected by _lock
+        self.consumed_nonces = set()
         # Rebuild one-time-use state from durable allow decisions after restart.
         for entry in getattr(audit, "entries", ()):
             rec = entry.get("rec", {}) if isinstance(entry, dict) else {}
             if rec.get("decision") == "allow" and rec.get("jti") and rec.get("tool"):
                 key = (rec["jti"], rec["tool"])
                 self.uses[key] = self.uses.get(key, 0) + 1
+                if isinstance(rec.get("nonce"), str):
+                    self.consumed_nonces.add(rec["nonce"])
         # Process-local only. Multiple processes need shared transactional storage.
         self._lock = threading.RLock()
 
@@ -50,18 +53,19 @@ class Gateway:
                 return value
         return None
 
-    def _check_claims(self, claims, session, tool, args):
+    def _check_claims(self, claims, session, tool, args, action):
         if not isinstance(claims, dict):
             raise TokenError("malformed claims")
         sub, tools = claims.get("sub"), claims.get("tools")
         constraints, max_uses = claims.get("constraints"), claims.get("max_uses")
-        jti, exp = claims.get("jti"), claims.get("exp")
+        jti, nonce, exp = claims.get("jti"), claims.get("nonce"), claims.get("exp")
         if (not isinstance(sub, str) or not sub
                 or not isinstance(tools, list)
                 or any(not isinstance(name, str) for name in tools)
                 or not isinstance(constraints, dict)
                 or not isinstance(max_uses, dict)
                 or not isinstance(jti, str) or not jti
+                or not isinstance(nonce, str) or not nonce
                 or isinstance(exp, bool) or not isinstance(exp, (int, float))
                 or not math.isfinite(exp)):
             raise TokenError("malformed claims")
@@ -79,6 +83,11 @@ class Gateway:
                     and (not isinstance(restriction["to_allow"], list)
                          or any(not isinstance(to, str) for to in restriction["to_allow"]))):
                 raise TokenError("malformed recipient constraint")
+            if ("actions_allow" in restriction
+                    and (not isinstance(restriction["actions_allow"], list)
+                         or any(not isinstance(item, str)
+                                for item in restriction["actions_allow"]))):
+                raise TokenError("malformed action constraint")
 
         if self.clock() >= exp:
             raise TokenError("expired")
@@ -88,15 +97,21 @@ class Gateway:
             raise TokenError("tool not allowed")
         if not isinstance(args, dict):
             raise TokenError("tool arguments must be an object")
-        self._check_args(constraints.get(tool, {}), args)
+        if nonce in self.consumed_nonces:
+            raise TokenError("nonce replay")
+        if not isinstance(action, str) or not action:
+            raise TokenError("invalid action")
+        self._check_args(constraints.get(tool, {}), args, action)
         key = (jti, tool)
         limit = max_uses.get(tool, self.DEFAULT_LIMIT)
         if self.uses.get(key, 0) >= limit:
             raise TokenError("max_uses exceeded (replay)")
-        return key
+        return key, nonce
 
     @staticmethod
-    def _check_args(cons, args):
+    def _check_args(cons, args, action=None):
+        if "actions_allow" in cons and action not in cons["actions_allow"]:
+            raise TokenError("action not allowed")
         if "path_prefix" in cons:
             path = args.get("path")
             if not isinstance(path, str):
@@ -108,9 +123,10 @@ class Gateway:
         if "to_allow" in cons and args.get("to") not in cons["to_allow"]:
             raise TokenError("recipient not allowed")
 
-    def _record(self, session, tool, args, token, request_id,
+    def _record(self, session, tool, action, args, token, request_id,
                 decision, reason, jti=None, execution_status="PENDING",
-                validation_result="PENDING", scope=None, requested_at=None):
+                validation_result="PENDING", scope=None, requested_at=None,
+                nonce=None):
         if self.audit is None:
             raise AuditUnavailable("audit is not configured")
         try:
@@ -119,12 +135,13 @@ class Gateway:
                 "session": session,
                 "agent_id": session,
                 "tool": tool,
-                "action": tool,
+                "action": action,
                 "scope": scope,
                 "requested_at": self.clock() if requested_at is None else requested_at,
                 "args_digest": self._fingerprint(args),
                 "token": self._fingerprint(token),
                 "jti": jti,
+                "nonce": nonce,
                 "decision": decision,
                 "validation_result": validation_result,
                 "execution_status": execution_status,
@@ -133,20 +150,22 @@ class Gateway:
         except Exception as exc:
             raise AuditUnavailable("audit write failed") from exc
 
-    def _reject(self, session, tool, args, token, request_id, reason, jti=None,
-                requested_at=None):
+    def _reject(self, session, tool, action, args, token, request_id, reason, jti=None,
+                requested_at=None, nonce=None):
         try:
-            self._record(session, tool, args, token, request_id,
+            self._record(session, tool, action, args, token, request_id,
                          "deny", reason, jti, execution_status="DENIED",
-                         validation_result="DENIED", requested_at=requested_at)
+                         validation_result="DENIED", requested_at=requested_at,
+                         nonce=nonce)
         except AuditUnavailable:
             return {"ok": False, "error": "audit unavailable", "request_id": request_id,
                     "execution_status": "DENIED"}
         return {"ok": False, "error": reason, "request_id": request_id,
                 "execution_status": "DENIED"}
 
-    def call(self, token, session, tool, args) -> dict:
-        request_id = uuid.uuid4().hex
+    def call(self, token, session, tool, args, *, action=None, request_id=None) -> dict:
+        request_id = request_id or uuid.uuid4().hex
+        action = action or tool
         requested_at = self.clock()
         if self.audit is None:
             return {"ok": False, "error": "audit unavailable", "request_id": request_id,
@@ -157,7 +176,7 @@ class Gateway:
         with self._lock:
             claims = None
             try:
-                self._record(session, tool, args, token, request_id,
+                self._record(session, tool, action, args, token, request_id,
                              "pending", "request received; authorization pending",
                              execution_status="PENDING", validation_result="PENDING",
                              requested_at=requested_at)
@@ -168,52 +187,58 @@ class Gateway:
             try:
                 claims = self.verifier.verify(token)
                 jti = self._trusted_jti(claims)
-                key = self._check_claims(claims, session, tool, args)
+                key, nonce = self._check_claims(claims, session, tool, args, action)
             except TokenError as exc:
                 jti = self._trusted_jti(claims)
-                return self._reject(session, tool, args, token, request_id,
-                                    str(exc), jti, requested_at)
+                nonce = claims.get("nonce") if isinstance(claims, dict) else None
+                return self._reject(session, tool, action, args, token, request_id,
+                                    str(exc), jti, requested_at, nonce)
             except Exception:
                 # Malformed but correctly signed claim structures must fail closed.
                 jti = self._trusted_jti(claims)
-                return self._reject(session, tool, args, token, request_id,
-                                    "malformed authorization request", jti, requested_at)
+                nonce = claims.get("nonce") if isinstance(claims, dict) else None
+                return self._reject(session, tool, action, args, token, request_id,
+                                    "malformed authorization request", jti, requested_at, nonce)
 
             # Write an immutable authorization event before any tool side effect.
             try:
-                self._record(session, tool, args, token, request_id,
+                self._record(session, tool, action, args, token, request_id,
                              "allow", "authorized; execution pending", jti,
                              execution_status="ALLOWED", validation_result="ALLOWED",
                              scope=claims.get("constraints", {}).get(tool, {}),
-                             requested_at=requested_at)
+                             requested_at=requested_at, nonce=nonce)
             except AuditUnavailable:
                 return {"ok": False, "error": "audit unavailable", "request_id": request_id,
                         "execution_status": "FAILED", "executed": False}
             self.uses[key] = self.uses.get(key, 0) + 1
+            self.consumed_nonces.add(nonce)
 
             try:
                 result = self.tools[tool](**args)
             except Exception as exc:
                 try:
-                    self._record(session, tool, args, token, request_id,
+                    self._record(session, tool, action, args, token, request_id,
                              "error", str(exc), jti, execution_status="FAILED",
-                             validation_result="ALLOWED", requested_at=requested_at)
+                             validation_result="ALLOWED", requested_at=requested_at,
+                             nonce=nonce)
                 except AuditUnavailable:
                     self._record_outcome_unknown(session, tool, args, token, request_id,
-                                                 jti, requested_at, "failure outcome write failed")
+                                                 action, jti, requested_at,
+                                                 "failure outcome write failed", nonce)
                     return {"ok": False, "error": "audit unavailable after tool error",
                             "request_id": request_id, "execution_status": "OUTCOME_UNKNOWN"}
                 return {"ok": False, "error": f"tool error: {exc}",
                         "request_id": request_id, "execution_status": "FAILED"}
 
             try:
-                self._record(session, tool, args, token, request_id,
+                self._record(session, tool, action, args, token, request_id,
                              "result", "tool completed", jti,
                              execution_status="EXECUTED", validation_result="ALLOWED",
-                             requested_at=requested_at)
+                             requested_at=requested_at, nonce=nonce)
             except AuditUnavailable:
                 self._record_outcome_unknown(session, tool, args, token, request_id,
-                                             jti, requested_at, "result event write failed")
+                                             action, jti, requested_at,
+                                             "result event write failed", nonce)
                 return {"ok": False, "error": "audit unavailable after execution",
                         "request_id": request_id, "executed": True,
                         "execution_status": "OUTCOME_UNKNOWN"}
@@ -221,12 +246,13 @@ class Gateway:
                     "execution_status": "EXECUTED"}
 
     def _record_outcome_unknown(self, session, tool, args, token, request_id,
-                                jti, requested_at, reason):
+                                action, jti, requested_at, reason, nonce=None):
         try:
-            self._record(session, tool, args, token, request_id,
+            self._record(session, tool, action, args, token, request_id,
                          "outcome_unknown", reason, jti,
                          execution_status="OUTCOME_UNKNOWN",
-                         validation_result="ALLOWED", requested_at=requested_at)
+                         validation_result="ALLOWED", requested_at=requested_at,
+                         nonce=nonce)
         except AuditUnavailable:
             # Earlier PENDING/ALLOWED event remains durable; recovery marks it unknown.
             pass
