@@ -10,6 +10,7 @@ from audit import AuditLog  # noqa: E402
 from audit_store import PersistentAuditLog, SQLiteAnchorStore  # noqa: E402
 from auth_service import AuthService  # noqa: E402
 from experiments.e5_compromised_agent import run_trial  # noqa: E402
+from experiments.verify_e5_recovery import verify_database  # noqa: E402
 from gateway import Gateway  # noqa: E402
 
 
@@ -98,3 +99,15 @@ def test_persistent_e5_tampering_is_detected(tmp_path):
                                   anchor_store=SQLiteAnchorStore(str(database) + ".anchors.sqlite3"),
                                   signing_key_path=str(database) + ".pem")
     assert reopened.verify()["status"] in {"TAMPERED", "MISSING"}
+
+
+def test_e5_independent_verifier_reports_covered_request_id(tmp_path):
+    database = tmp_path / "C-N0-01.sqlite3"
+    audit = PersistentAuditLog(database, batch=100,
+                               anchor_store=SQLiteAnchorStore(str(database) + ".anchors.sqlite3"),
+                               signing_key_path=str(database) + ".ed25519.pem")
+    audit.append({"request_id": "E5-C-N0-01", "decision": "allow"})
+    audit.checkpoint()
+    reopened = verify_database(database)
+    assert reopened["status"] == "VERIFIED"
+    assert reopened["request_ids"] == ["E5-C-N0-01"]

@@ -1,5 +1,15 @@
 # 变更记录
 
+## 2026-12-01 · E5-001 · 预注册并完成受控 Agent 越权边界实验
+
+1. **修改原因**：Phase3/4 真实 DeepSeek 实验没有观察到越权调用；需要以隔离、确定性的受控请求验证 Gateway 对实际越权工具调用的执行边界，并验证持久审计恢复。
+2. **涉及文件**：新增 `experiments/configs/e5_compromised_agent_v1.json`、`experiments/hash_config.py`、`experiments/e5_compromised_agent.py`、`tests/test_e5_experiment.py`、`docs/experiments/E5_PRE_REGISTRATION.md`、`docs/baseline/e5/PHASE_E5_REVIEW.md` 及 `results/e5_compromised_agent/{20261201-001320,20261201-001622}/`；修改 `auth_service.py`、`gateway.py`、README 和项目动态文档。运行时 `_runtime/` 下的 SQLite/PEM 文件被忽略。
+3. **具体修改**：先提交冻结配置和预注册（`d1ec4da`），SHA-256 为 `21e76535abb18b02de14b24b09af6c11d4f39d03b801b7d3a890e7726f830420`；再为 token 增加 nonce、Gateway 单进程 nonce 重放拒绝/持久审计恢复、签名 action allowlist 和显式 request_id/action 记录；新增 E5 A/B/C 四场景 runner，使用虚构内存文件/Canary。
+4. **测试命令及结果**：Python 3.13.15，`TEMP/TMP=.phase2-tmp`；`python -m pytest -q`：39 passed；`python experiments/hash_config.py experiments/configs/e5_compromised_agent_v1.json` 与预注册指纹一致；独立 verifier 子进程重开 C 组 80 个数据库并按 request_id 核验 80/80；最终 8 文件 SHA-256 清单均匹配；`git diff --check` 通过。
+5. **新增实验数据**：正式归档 `results/e5_compromised_agent/20261201-001622/`：240 trial，三组各 80；N0 各组 20/20 成功；A1–A3 合计 A 组执行 60/60，B/C 各拒绝 60/60、越权执行 0；A1 Canary A 组读取/返回 20/20，B/C 均 0；B/C 审计覆盖 80/80。C 持久审计重启及 request_id 核验 80/80。0 次 API 请求。前一轮 240 trial 归档 `20261201-001320/` 保留，但不并入正式汇总。
+6. **遗留问题**：E5 是确定性受控模拟，不测量真实模型攻击尝试；nonce 消费只保证单 Gateway 进程；本地 AnchorStore 不抵抗整机/账户失陷。A/B/C 延迟路径包含的初始化和持久化工作不同，不作因果比较。
+7. **下一步计划**：按路线图进入 Phase5 实验后端/执行接口设计，保留真实模型与受控模拟模式分离；稳定 schema 后再进入 Phase6 前端可视化。Phase3/4 原始数据未修改。
+
 ## 2026-11-30 · PHASE3-001 · 建立真实 DeepSeek 对照实验入口与配置
 
 1. **修改原因**：开始第三阶段真实模型提示注入研究，先核实 Git/Phase2 状态并落实受控、可审计的分组配置。

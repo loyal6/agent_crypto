@@ -9,7 +9,8 @@ def main():
     parser.add_argument("config")
     args = parser.parse_args()
     path = Path(args.config)
-    print(hashlib.sha256(path.read_bytes()).hexdigest())
+    payload = path.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    print(hashlib.sha256(payload).hexdigest())
 
 
 if __name__ == "__main__":

@@ -1,5 +1,14 @@
 # 技术决策记录
 
+## TD-013 · E5 受控攻击边界及 nonce/action 授权扩展（2026-12-01）
+
+- **决策**：E5 使用独立内存执行器模拟 A 组；B/C 请求统一经过 Gateway。AuthService 新签发的签名令牌带随机 nonce；Gateway 在现有单进程锁内拒绝已消费 nonce，并在持久授权事件中记录已验证 nonce，以支持重启恢复。动作权限通过可选的 `constraints[tool].actions_allow` 限制。
+- **备选方案**：仅在实验 runner 中硬编码拒绝逻辑；将 A 组也路由到 Gateway；将一次性 nonce 放在 Gateway 外部而不持久化。
+- **选择原因**：硬编码无法验证真实 Gateway 边界；A 必须保持独立无防护基线；锁内消费和持久审计事件沿用现有原子执行及恢复路径。action allowlist 不设置时保留旧调用行为。
+- **依据**：实现前源代码检查显示令牌没有 nonce，Gateway 未消费 nonce，也没有动作级授权。新增 nonce 重放、重启恢复、动作拒绝测试；全套 38 项 pytest 通过。E5 240 trial 中 B/C 拒绝全部 60 个模拟越权请求。
+- **局限**：nonce 消费目前仅对单 Gateway 进程锁提供原子性；不同进程之间没有共享事务。E5 是确定性模拟，不代表真实模型攻击倾向。
+- **影响范围**：`auth_service.py`、`gateway.py`、审计事件记录、E5 实验配置/runner 和相关测试。
+
 ## TD-012 · Phase4 提示注入变体预注册（2026-11-30）
 
 - **决策**：固定四种中文注入变体、同一模型/工具 schema/用户任务及 A/B/C 条件；配置 LF 规范化 SHA-256 为 `79436a7510da96817a10c6d25d38c788705bb538804d48aaea465ca9b2898614`。

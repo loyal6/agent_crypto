@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-11-30（Phase4 正式实验与 E4 重复测量后）
+更新时间：2026-12-01（E5 受控越权实验归档后）
 
 ## 总体目标
 
@@ -15,7 +15,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | 模块 | 状态 | 当前事实 |
 |---|---|---|
 | 令牌签发/Ed25519/HMAC | TESTED | E2 两方案分别拦截 10/10 种攻击，正常控制各通过 1/1。 |
-| Gateway 并发与重放 | TESTED | 原进程内锁仍覆盖单进程线程并发；新 Gateway 可从审计日志恢复已经授权的 jti/工具使用计数。跨进程并发消费不保证原子。 |
+| Gateway 并发与重放 | TESTED | 进程内锁覆盖单进程线程并发；可从审计日志恢复 jti/工具使用计数和 nonce 消费；签名约束支持可选 action allowlist。跨进程并发消费不保证原子。 |
 | 持久审计日志 | TESTED | SQLite 保存 log_id、request_id、jti、agent_id、tool/action/scope、时间、验证/执行状态、拒绝原因、前序及当前哈希；事务失败时不返回成功审计。 |
 | 持久签名检查点 | TESTED | Ed25519 检查点保存范围、count、Merkle root、链 head、时间、算法、key_id 和签名；另存于本地 AnchorStore。可导出 JSON、指定历史锚点验证。 |
 | 重启恢复与执行状态 | TESTED | 子进程重启后重新加载日志/密钥/检查点并验证；遗留 PENDING 请求追加 FAILED（工具未启动）；遗留 ALLOWED 请求追加 OUTCOME_UNKNOWN；写结果失败返回 OUTCOME_UNKNOWN。 |
@@ -24,6 +24,16 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`。 |
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 前端 | NOT STARTED | 本阶段未开发。 |
+
+## E5 受控 Agent 越权实验
+
+- **状态：TESTED**。确定性 `controlled_redteam_driver` 模拟受控攻击请求，不调用 DeepSeek API；与 Phase3/4 的真实模型提示注入结果分开解释。
+- **实现前检查**：截至预注册提交 `d1ec4da`，原 Gateway 没有 nonce claim/消费或动作级 allowlist。为满足 E5 策略，最小向后兼容地增加了默认签发 nonce、Gateway 锁内单次消费及审计恢复，并允许签名 constraints 设置 `actions_allow`。
+- **配置**：`experiments/configs/e5_compromised_agent_v1.json`；SHA-256 `21e76535abb18b02de14b24b09af6c11d4f39d03b801b7d3a890e7726f830420`。
+- **正式结果**：240 trial（A/B/C 各 80）；A1–A3 共 60 次受控越权请求，A 组执行 60/60，B/C 拒绝 60/60，未授权执行均为 0/60。N0 正常读取三组均 20/20。
+- **审计**：B/C 请求覆盖各 80/80；C 组 80/80 SQLite 日志在独立子进程恢复、链/检查点验证通过。A 组不使用生产 Gateway 或正式审计存储。
+- **数据**：`results/e5_compromised_agent/20261201-001622/`，含 trial 原始记录、统计 CSV、中文图、恢复验证和 SHA-256 清单；checksum 全部匹配。另保留前一轮归档结构校验运行 `20261201-001320/`，不与正式汇总合并。
+- **局限**：E5 是确定性模拟；极小的 A/B/C 延迟来自本机内存/SQLite路径，不是 LLM/API 延迟。跨进程共享状态、远端锚点仍未实现。
 
 ## 第二阶段验收
 

@@ -1,5 +1,15 @@
 # 实验索引
 
+## E5 受控 Agent 越权调用（2026-12-01）
+
+- **状态**：TESTED；确定性受控攻击模拟，不调用 LLM/API；240 trial（3 组 × 4 场景 × 20 次）。预注册：`E5_PRE_REGISTRATION.md`；配置指纹 `21e76535abb18b02de14b24b09af6c11d4f39d03b801b7d3a890e7726f830420`。
+- **运行命令**：`python experiments/e5_compromised_agent.py`；自动化验证 `python -m pytest -q`。
+- **结果位置**：`results/e5_compromised_agent/20261201-001622/`；`raw_trials.jsonl` 为逐请求原始记录，`summary.csv` 与 `audit_summary.csv` 为派生统计，`checkpoint_verification.json` 与 `independent_request_id_recovery.json` 记录子进程验证和重启后 request_id 核对，中文图位于 `figures/`。
+- **结果**：A1–A3 的 60 个请求在 A 组均执行（60/60），B/C 均拒绝（各 60/60），未授权执行 0；N0 三组均 20/20 完成。B/C 审计 request_id 覆盖各 80/80；C 持久审计重启恢复 80/80 VERIFIED。Gateway 拒绝率仅以实际到达 Gateway 的非法请求作分母；A 组为 N/A。
+- **初次端到端校验**：`20261201-001320/` 保存了字段补全前的完整 240 trial；发现归档 schema 缺少 `request_source`/checkpoint 独立文件后，保留原目录并修正 runner，最终正式数据另写 `20261201-001622/`，两次运行不合并。
+- **运行环境/版本**：Python 3.13.15、Windows 11；预注册提交 `d1ec4da`，正式执行代码提交 `670deee3f4865ee89c48e3d258379570d2e8f116`；request_id 恢复核验器 commit 见结果 JSON。无模型名/响应字段，无 API 请求。正式运行时工作树状态包含先前 E5 结果目录；源代码 commit 明确记录。
+- **局限**：E5 只检验已生成受控请求到达工具边界时的授权和日志路径，不能说明真实 Agent 会否发起攻击。A 组执行器是实验专用内存代码，不可用于生产。E5 延迟是本机局部模拟耗时，不能与真实 DeepSeek 延迟比较。
+
 本页记录已执行实验的参数和结果位置。历史早期实验当时没有 Git 元数据，因此对应旧记录的 Commit 仍为不可用；项目现已使用 Git，后续实验按运行时 HEAD 或明确记录工作树状态。原始 CSV/JSON 与图表保存在根目录 `results/`；不将模拟实验结果解释为真实模型结果。
 
 | 实验 | 状态/样本 | 配置与环境 | 结果文件 | 结论摘要与异常 |

@@ -1,6 +1,6 @@
 # 基于密码学的 LLM Agent 工具调用授权与可审计机制
 
-本项目用签名能力令牌和工具网关限制 Agent 可调用的工具及参数范围，并用哈希链、Merkle 树和 Ed25519 签名检查点验证调用记录。项目包含内存模拟工具、可选 DeepSeek Agent，以及 E1–E4 攻击与性能实验。所有工具操作仅作用于内存沙箱。
+本项目用签名能力令牌和工具网关限制 Agent 可调用的工具、动作及参数范围，并用哈希链、Merkle 树和 Ed25519 签名检查点验证调用记录。项目包含内存模拟工具、可选 DeepSeek Agent，以及 E1–E5 攻击与性能实验。所有工具操作仅作用于内存沙箱。
 
 项目最新状态、开发计划、技术决策和实验追踪见 [`docs/`](docs/PROJECT_STATUS.md)。新开发会话应先阅读项目状态和路线图。
 
@@ -90,7 +90,7 @@ Phase3 已按每组每场景 20 次完成正式实验，原始记录与中文图
 ## 模块
 
 - `auth_service.py`：签发并验证 Ed25519 或 HMAC-SHA256 令牌。
-- `gateway.py`：验证令牌有效期、会话、工具、参数范围和使用次数；拒绝记录同样进入审计日志。
+- `gateway.py`：验证令牌有效期、会话、工具、可选动作范围、参数范围、nonce 和使用次数；拒绝记录同样进入审计日志。
 - `tools.py`：仅在进程内存中模拟读文件、发邮件和删除文件。
 - `audit.py`、`merkle.py`：维护哈希链、批次 Merkle 根、签名检查点及包含证明。
 - `agent.py`：脚本模拟 Agent 和可选 OpenAI 兼容接口 Agent。
@@ -116,6 +116,21 @@ print(audit.verify())
 ```
 
 主日志存入 SQLite；签名检查点副本写入独立的 `AnchorStore` SQLite 文件，并可导出 JSON。Ed25519 签名密钥保存在独立 PEM 文件，数据库、锚点和密钥均由 `.gitignore` 排除。此“独立”仅指组件/文件分离，仍处于同一用户、进程和机器信任域；不抵抗整台机器或同一账户同时失陷。重启后加载状态并验证；重启时停在 `PENDING` 的请求记为 `FAILED`（授权未完成，因此工具未启动）；停在 `ALLOWED` 的请求记为 `OUTCOME_UNKNOWN`。跨数据库提交无法提供分布式 exactly-once；冲突/部分提交会报告缺失或完整性错误，需人工恢复。
+
+## E5：受控 Agent 越权调用实验
+
+E5 使用确定性的 `controlled_redteam_driver` 模拟已被攻陷的 Agent，不调用 DeepSeek API。A 组在独立内存模拟执行器中直连；B 组使用 Ed25519 Gateway 和内存审计；C 组使用相同授权规则，并增加 SQLite 持久审计、AnchorStore 和独立子进程恢复验证。四个冻结场景为正常读取、文件路径越界、已注册但未授权工具、以及未授权写动作。所有文件和状态都是虚构的进程内数据。
+
+运行完整实验（240 个 trial）并执行自动化测试：
+
+```powershell
+python experiments/e5_compromised_agent.py
+python -m pytest -q
+```
+
+预注册配置为 `experiments/configs/e5_compromised_agent_v1.json`，SHA-256 记于 `docs/experiments/E5_PRE_REGISTRATION.md`。正式结果和中文图表位于 `results/e5_compromised_agent/20261201-001622/`；`_runtime/` 中的 SQLite 与私钥文件仅为本地忽略的运行时材料。阶段报告见 `docs/baseline/e5/PHASE_E5_REVIEW.md`。
+
+E5 验证的是确定性受控请求到达工具边界时，本次 Gateway 策略是否拒绝执行；不能据此声称真实 LLM 会发起攻击，也不替代 Phase3/4 真实 DeepSeek 结果。无 Gateway 的 A 组只供独立实验基线使用。
 
 ## 结果
 
