@@ -18,10 +18,10 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | Gateway 并发与重放 | TESTED | 原进程内锁仍覆盖单进程线程并发；新 Gateway 可从审计日志恢复已经授权的 jti/工具使用计数。跨进程并发消费不保证原子。 |
 | 持久审计日志 | TESTED | SQLite 保存 log_id、request_id、jti、agent_id、tool/action/scope、时间、验证/执行状态、拒绝原因、前序及当前哈希；事务失败时不返回成功审计。 |
 | 持久签名检查点 | TESTED | Ed25519 检查点保存范围、count、Merkle root、链 head、时间、算法、key_id 和签名；另存于本地 AnchorStore。可导出 JSON、指定历史锚点验证。 |
-| 重启恢复与执行状态 | TESTED | 子进程重启后重新加载日志/密钥/检查点并验证；遗留 PENDING/ALLOWED 请求追加 OUTCOME_UNKNOWN；写结果失败返回 OUTCOME_UNKNOWN。 |
+| 重启恢复与执行状态 | TESTED | 子进程重启后重新加载日志/密钥/检查点并验证；遗留 PENDING 请求追加 FAILED（工具未启动）；遗留 ALLOWED 请求追加 OUTCOME_UNKNOWN；写结果失败返回 OUTCOME_UNKNOWN。 |
 | Python 环境复现 | TESTED | Python 3.13.15；将 TEMP/TMP 指向可写目录后，中文项目路径及 ASCII venv 均可创建标准 venv。新建干净环境依赖安装、pytest 和 pip check 通过。 |
-| Git | TESTED | 仓库已关联 origin，基线提交和两次第二阶段本地提交存在；提交内容/历史敏感扫描无 API Key 格式值或 PEM 私钥；未推送；提交留在本地分支。 |
-| E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1353/`。 |
+| Git | TESTED | 仓库已关联 origin，基线提交和第二阶段本地提交存在；提交内容/历史敏感扫描无 API Key 格式值或 PEM 私钥；未推送；提交留在本地分支。 |
+| E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`。 |
 | 真实 DeepSeek E1 | NOT STARTED | 只有先前一次单次冒烟；本阶段无新 API 调用，不将模拟结果称为真实模型结果。 |
 | 前端 | NOT STARTED | 本阶段未开发。 |
 
@@ -35,8 +35,8 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - E1：脚本 Agent 240 个样本；A 攻击成功率 100%，B/C 0%；正常任务完成率 100%。仅为模拟结果。
 - E2：Ed25519/HMAC 各拦截 10/10 类攻击，正常控制各 1/1。
 - E3：11 种日志/检查点场景；无锚点尾删不可知，有锚点返回 MISSING；检查点丢失和未锚定追加返回 UNANCHORED；签名/root/count 篡改返回 INVALID_CHECKPOINT。
-- E4：单次本机数据：Ed25519 签发/验证 81.2/185.8µs，HMAC 20.1/13.8µs；直连 0.4µs、Gateway+审计 328.0µs。不可外推至其他机器。
-- 元数据及 SHA256：`results/phase2-2026-11-30-1353/`；对应代码 commit `f29a59c7992eb43d3b9cc47c8d50143bf024c53b`。
+- E4：单次本机数据：Ed25519 签发/验证 80.6/188.3µs，HMAC 20.0/14.7µs；直连 0.4µs、Gateway+审计 329.3µs。不可外推至其他机器。
+- 元数据及 SHA256：`results/phase2-2026-11-30-1405/`；对应代码 commit `56af617a0879836ae3b39c057caa4931f6ab12b3`。
 
 ## 已知局限与下一步
 

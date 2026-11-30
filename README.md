@@ -86,7 +86,7 @@ audit.checkpoint()
 print(audit.verify())
 ```
 
-主日志存入 SQLite；签名检查点副本写入独立的 `AnchorStore` SQLite 文件，并可导出 JSON。Ed25519 签名密钥保存在独立 PEM 文件，数据库、锚点和密钥均由 `.gitignore` 排除。此“独立”仅指组件/文件分离，仍处于同一用户、进程和机器信任域；不抵抗整台机器或同一账户同时失陷。重启后加载状态并验证；遗留的 `PENDING`/`ALLOWED` 请求记为 `OUTCOME_UNKNOWN`。跨数据库提交无法提供分布式 exactly-once；冲突/部分提交会报告缺失或完整性错误，需人工恢复。
+主日志存入 SQLite；签名检查点副本写入独立的 `AnchorStore` SQLite 文件，并可导出 JSON。Ed25519 签名密钥保存在独立 PEM 文件，数据库、锚点和密钥均由 `.gitignore` 排除。此“独立”仅指组件/文件分离，仍处于同一用户、进程和机器信任域；不抵抗整台机器或同一账户同时失陷。重启后加载状态并验证；重启时停在 `PENDING` 的请求记为 `FAILED`（授权未完成，因此工具未启动）；停在 `ALLOWED` 的请求记为 `OUTCOME_UNKNOWN`。跨数据库提交无法提供分布式 exactly-once；冲突/部分提交会报告缺失或完整性错误，需人工恢复。
 
 ## 结果
 

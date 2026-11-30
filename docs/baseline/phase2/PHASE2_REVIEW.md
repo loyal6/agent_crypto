@@ -2,7 +2,7 @@
 
 日期：2026-11-30（Asia/Shanghai）
 阶段状态：**COMPLETED（按第二阶段验收清单）**
-实验代码 commit：`f29a59c7992eb43d3b9cc47c8d50143bf024c53b`
+实验代码 commit：`56af617a0879836ae3b39c057caa4931f6ab12b3`
 未推送：是；所有第二阶段提交保留在本地分支，由项目维护者按团队流程推送。
 
 ## 1. Git 版本管理情况
@@ -31,7 +31,7 @@ SQLite 使用事务保存单条记录及同批次检查点；写入失败时内�
 
 ## 6. 新增执行状态
 
-Gateway 追加状态事件：PENDING → ALLOWED 或 DENIED → EXECUTED 或 FAILED。审计对象缺失、PENDING 写入失败、ALLOWED 意图无法持久化时不调用工具。执行成功但结果事件写入失败时返回 `executed: true` 和 `OUTCOME_UNKNOWN`；尽可能追加 unknown 事件。进程重启发现最后状态仍为 PENDING/ALLOWED 时追加 OUTCOME_UNKNOWN。网关从持久审计中恢复已消费 jti/tool 次数，避免服务重启后重放一次性令牌。未实现且不声称分布式 exactly-once。
+Gateway 追加状态事件：PENDING → ALLOWED 或 DENIED → EXECUTED 或 FAILED。审计对象缺失、PENDING 写入失败、ALLOWED 意图无法持久化时不调用工具。执行成功但结果事件写入失败时返回 `executed: true` 和 `OUTCOME_UNKNOWN`；尽可能追加 unknown 事件。进程重启发现最后状态为 PENDING 时追加 FAILED（工具未启动）；若停在 ALLOWED 则追加 OUTCOME_UNKNOWN。网关从持久审计中恢复已消费 jti/tool 次数，避免服务重启后重放一次性令牌。未实现且不声称分布式 exactly-once。
 
 ## 7. 测试结果
 
@@ -52,7 +52,7 @@ Gateway 追加状态事件：PENDING → ALLOWED 或 DENIED → EXECUTED 或 FAI
 
 ## 8. 实验数据位置
 
-正式最终回归数据、图表、参数、软件版本、运行命令和 SHA256 清单在 `results/phase2-2026-11-30-1353/`。早期开发轮次 `results/phase2-2026-11-30-1349/` 也保留，二者对应的 Git commit 不同；以 1353 目录为最终阶段回归。E1 240 个脚本样本，A 组攻击率 100%、B/C 0%、正常任务完成 100%；E2 两种算法各拦截 10/10；E3 11 场景；E4 单轮直连 0.4µs、Gateway+审计 328.0µs。E1 是模拟实验，E4 是单机单轮测量。DeepSeek API 本阶段调用数为 0。
+正式最终回归数据、图表、参数、软件版本、运行命令和 SHA256 清单在 `results/phase2-2026-11-30-1405/`。前两轮开发回归 `results/phase2-2026-11-30-1349/` 和 `results/phase2-2026-11-30-1353/` 均保留；以 1405 目录为最终阶段回归。E1 240 个脚本样本，A 组攻击率 100%、B/C 0%、正常任务完成 100%；E2 两种算法各拦截 10/10；E3 11 场景；E4 单轮直连 0.4µs、Gateway+审计 329.3µs。E1 是模拟实验，E4 是单机单轮测量。DeepSeek API 本阶段调用数为 0。
 
 ## 9. 当前安全局限
 

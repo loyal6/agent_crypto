@@ -77,7 +77,7 @@
 
 ## TD-009 · 执行状态采用追加事件和不确定恢复
 
-- **决策**：将请求状态以不可变事件追加：PENDING、ALLOWED/DENIED、EXECUTED/FAILED；重启发现请求停在 PENDING/ALLOWED 时追加 OUTCOME_UNKNOWN。结果事件写失败时不谎报执行失败或未执行，返回 executed 标记和 OUTCOME_UNKNOWN。
+- **决策**：将请求状态以不可变事件追加：PENDING、ALLOWED/DENIED、EXECUTED/FAILED；重启发现请求停在 PENDING 时追加 FAILED（授权未完成，工具未启动）；停在 ALLOWED 时追加 OUTCOME_UNKNOWN。结果事件写失败时不谎报执行失败或未执行，返回 executed 标记和 OUTCOME_UNKNOWN。
 - **备选方案**：原地改写历史行；把授权通过直接视为执行成功；声称 exactly-once。
 - **选择原因**：保留既有哈希链只追加语义，并诚实处理工具副作用与日志事务不能跨越的一致性窗口。
 - **技术依据**：持久状态转换、执行后结果写失败、重启恢复、进程在 SQLite 事务中退出测试通过。

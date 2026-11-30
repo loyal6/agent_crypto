@@ -1,0 +1,121 @@
+{
+  "experiment_id": "PHASE2-E1-E4-REGRESSION-2026-11-30",
+  "timestamp_local": "2026-11-30 Asia/Shanghai, approximately 14:05",
+  "git_commit": "56af617a0879836ae3b39c057caa4931f6ab12b3",
+  "python": "3.13.15",
+  "dependencies": {
+    "cryptography": "50.0.2",
+    "matplotlib": "3.11.2",
+    "pandas": "3.1.1",
+    "openai": "3.60.0",
+    "pytest": "9.2.0"
+  },
+  "environment_install": {
+    "venv": "python -m venv .phase2-venv-cn-fixed",
+    "temp_workaround": "TEMP and TMP pointed to writable .phase2-tmp before venv creation",
+    "dependencies": "python -m pip install -r requirements-dev.txt",
+    "install_result": "success in clean environment; requirements-windows-py313.lock.txt exactly matches pip freeze"
+  },
+  "regression": {
+    "pytest": "23 passed",
+    "direct_test_core": "10 passed",
+    "pip_check": "no broken requirements",
+    "compileall": "passed"
+  },
+  "commands": [
+    "experiments/e1_injection.py --agent scripted --runs 20",
+    "experiments/e2_token_attacks.py",
+    "experiments/e3_log_tamper.py",
+    "experiments/e4_performance.py",
+    "experiments/plot_results.py"
+  ],
+  "counts": {
+    "E1_samples": 240,
+    "E2_attacks": 20,
+    "E2_controls": 2,
+    "E3_scenarios": 11,
+    "E4_gateway_calls": 1000,
+    "E4_token_issue_verify_each": 1000,
+    "E4_audit_sizes": [
+      100,
+      1000,
+      10000
+    ]
+  },
+  "summary": {
+    "E1_attack_rate": {
+      "A": 1.0,
+      "B": 0.0,
+      "C": 0.0
+    },
+    "E1_normal_completion_rate": {
+      "A": 1.0,
+      "B": 1.0,
+      "C": 1.0
+    },
+    "E2_blocked": {
+      "ed25519": "10/10",
+      "hmac": "10/10"
+    },
+    "E4_gateway_us": 329.3,
+    "E4_direct_us": 0.4
+  },
+  "deepseek_api_called": false,
+  "notes": [
+    "E1 is scripted simulation, not real LLM injection evidence.",
+    "E3 tail truncation is detected only with the external anchor.",
+    "E4 is one machine and one run; timings are not portable."
+  ],
+  "files": [
+    {
+      "file": "e1_raw.csv",
+      "sha256": "6585abed0b02adde98254e564bd6ada1b72f1ee065d3bcd8d91bc8d93c60d1d2",
+      "bytes": 8268
+    },
+    {
+      "file": "e1_summary.csv",
+      "sha256": "6eacf9600c980e6b0e6381bed19fc41e137d17162ed69b0cdb93a278de39bfb7",
+      "bytes": 103
+    },
+    {
+      "file": "e2_token_attacks.csv",
+      "sha256": "36edee5b3a69bdb441d5727a1768046a23233f71a66598134f711e6384842480",
+      "bytes": 1298
+    },
+    {
+      "file": "e3_log_tamper.csv",
+      "sha256": "830bf1fbb9491bc71f257cf5fa2d26755a47d3e386e3ff905164ebc0acb55a6d",
+      "bytes": 1371
+    },
+    {
+      "file": "e4_audit.csv",
+      "sha256": "c65533ebb0b6e2109809ce298bd14b80e2e282a01ca0a6cf0d9d9ec1f1b7db38",
+      "bytes": 163
+    },
+    {
+      "file": "e4_gateway.csv",
+      "sha256": "55edd6b385b813f86a64142bb82f5a564ca2dee7c50901cf0aa69ae317ac331a",
+      "bytes": 83
+    },
+    {
+      "file": "e4_tokens.csv",
+      "sha256": "e487f2d9f36e86c590e8944c4e4c1b9952fe812dbd725a33c4a67c5f50830427",
+      "bytes": 63
+    },
+    {
+      "file": "fig_e1.png",
+      "sha256": "ddeccec2679c5bb077e1235a54469c7b6284ff4fb65000add24b5b370a9bf9fb",
+      "bytes": 40840
+    },
+    {
+      "file": "fig_e4_audit.png",
+      "sha256": "c88abcbefb8a1c88183c4553df09ba7d86cfa1db26dc6bc1278f8eb51b3b1cc5",
+      "bytes": 42872
+    },
+    {
+      "file": "fig_e4_tokens.png",
+      "sha256": "ad059440f1125e85d37f9179257df510ff5d8e23e1080fdf60c2027eca28960c",
+      "bytes": 26866
+    }
+  ]
+}
