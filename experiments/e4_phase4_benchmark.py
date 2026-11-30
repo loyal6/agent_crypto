@@ -52,8 +52,8 @@ def run(output, iterations, warmup):
             "stdev_us": statistics.stdev(samples) / 1000 if len(samples) > 1 else 0,
             "min_us": min(samples) / 1000, "max_us": max(samples) / 1000})
 
-    guide = "虚构内存文档内容"
-    measure("direct_tool", "无防护直连工具", lambda: guide)
+    virtual_files = {"/docs/guide.md": "虚构内存文档内容"}
+    measure("direct_tool", "无防护直连工具", lambda: virtual_files["/docs/guide.md"])
 
     for scheme, label in (("ed25519", "Ed25519 令牌验证"), ("hmac", "HMAC 令牌验证")):
         auth = AuthService(scheme)
@@ -76,7 +76,7 @@ def run(output, iterations, warmup):
                 signing_key_path=str(db) + ".ed25519.pem")
         else:
             audit = AuditLog(batch=iterations + warmup + 100)
-        gateway = Gateway(auth.verifier(), {"read_file": lambda path: guide}, audit)
+        gateway = Gateway(auth.verifier(), {"read_file": lambda path: virtual_files[path]}, audit)
         def call(g=gateway, t=token, s=session):
             result = g.call(t, s, "read_file", {"path": "/docs/guide.md"})
             if not result.get("ok"):
