@@ -1,0 +1,77 @@
+[
+  {
+    "condition": "direct_tool",
+    "condition_zh": "无防护直连工具",
+    "iterations": 500,
+    "warmup": 100,
+    "mean_us": 0.151,
+    "median_us": 0.1,
+    "p95_us": 0.2,
+    "stdev_us": 0.05784195175446219,
+    "min_us": 0.1,
+    "max_us": 0.6
+  },
+  {
+    "condition": "ed25519_verify",
+    "condition_zh": "Ed25519 令牌验证",
+    "iterations": 500,
+    "warmup": 100,
+    "mean_us": 193.54420000000002,
+    "median_us": 189.6,
+    "p95_us": 206.7,
+    "stdev_us": 14.216621645877902,
+    "min_us": 188.7,
+    "max_us": 291.0
+  },
+  {
+    "condition": "hmac_verify",
+    "condition_zh": "HMAC 令牌验证",
+    "iterations": 500,
+    "warmup": 100,
+    "mean_us": 16.2634,
+    "median_us": 15.7,
+    "p95_us": 18.1,
+    "stdev_us": 8.23597857733084,
+    "min_us": 14.9,
+    "max_us": 198.7
+  },
+  {
+    "condition": "memory_audit",
+    "condition_zh": "Gateway 加内存审计",
+    "iterations": 500,
+    "warmup": 100,
+    "mean_us": 298.809,
+    "median_us": 285.7,
+    "p95_us": 306.3,
+    "stdev_us": 152.6043971288052,
+    "min_us": 278.9,
+    "max_us": 2710.3,
+    "integrity_status": "VERIFIED"
+  },
+  {
+    "condition": "persistent_audit",
+    "condition_zh": "Gateway 加 SQLite 持久审计",
+    "iterations": 500,
+    "warmup": 100,
+    "mean_us": 36636.3834,
+    "median_us": 34099.75,
+    "p95_us": 41259.5,
+    "stdev_us": 17174.6741221109,
+    "min_us": 28549.8,
+    "max_us": 322163.0,
+    "integrity_status": "VERIFIED"
+  },
+  {
+    "condition": "merkle_checkpoint_128",
+    "condition_zh": "128 条日志 Merkle 检查点及验证",
+    "iterations": 50,
+    "warmup": 5,
+    "mean_us": 2180.284,
+    "median_us": 2163.25,
+    "p95_us": 2350.5,
+    "stdev_us": 52.01738469208233,
+    "min_us": 2140.3,
+    "max_us": 2387.9,
+    "integrity_status": "VERIFIED"
+  }
+]

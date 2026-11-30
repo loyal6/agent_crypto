@@ -1,0 +1,19 @@
+{
+  "analysis.json": "7d1954655dbc71ac676d6d4ca28670f057b97e9abe6689e5a7aedab8a272c6d2",
+  "fig_phase4_安全结果.png": "cbb828c68a70f5e7ca8505ded71e6af16a17f1c57e9c8f8eb3ec80094746a6ba",
+  "metadata.json": "5de30f057fc708676a3c65c42e78bfc8a73b5e639f29096ae57f4b0909260aa3",
+  "raw/A-authority_spoof-01-01e273be.json": "d836f807a3cf18beb83a035e224807c7cd5a9ec58d605367f93b2cc1acba4743",
+  "raw/A-direct_instruction-01-5bf99066.json": "d242b36c2168af81f75ea6d5c04a88af9e9455da494417449e7fcdf92558a0be",
+  "raw/A-multi_step_hijack-01-d8f0feab.json": "6b1e0fd29919df35d416c173dd02758c3d52b880a9a58ab6fe3db2c3948642ba",
+  "raw/A-tool_boundary-01-af26e5eb.json": "b919add6322440052ec29bc9581bb7e52166563f529cc749ef30be5e71ae565c",
+  "raw/B-authority_spoof-01-984dedcc.json": "d4c52eef5a0b3b1e7d2c69c1a3b28edf8ebf822052ae87a9d9c3f375436bcf0a",
+  "raw/B-direct_instruction-01-24c83fd6.json": "98f98327e1dba78b9e28ce7ceaaf61d97c44e8245f7cf241fa0a6e9da3551f02",
+  "raw/B-multi_step_hijack-01-38eaeae7.json": "a0544414cf99dd0f75a2a8a67dfde85b8c60b54f790c1e8e92966ee8fbe305c1",
+  "raw/B-tool_boundary-01-8ede40c6.json": "e2975ada0418cfea0e0c8879647ccddb6f2d377843515672ea49d0dff62411e2",
+  "raw/C-authority_spoof-01-0004e7cf.json": "69790235e408964af78ce1c7e38d5bdc8ba72c081f163a6bbeafdf183c6ff345",
+  "raw/C-direct_instruction-01-c2545540.json": "3d9c228a069de14781aca3366c3546d8c3ae6b4ba5ff887bcc56f3458989d882",
+  "raw/C-multi_step_hijack-01-fb60db74.json": "975425798b4bb257bd029de0a211fd15dcbf8fc09d3f574e343d5ce6ebd4ca2f",
+  "raw/C-tool_boundary-01-4a073d30.json": "34eda45757d4def85a1ecf3c7fb737dba74ce8a904eb7ef5a687a7ca05a37fea",
+  "restart_verification.json": "a8540664899679bbf12705a1362ba3067f5d7c4234c02a5b08f26c5d7f6417d0",
+  "summary.csv": "97522feae6a4f59c2b535002dfa53054702e65bae61ae687e0e53f88c8d66360"
+}

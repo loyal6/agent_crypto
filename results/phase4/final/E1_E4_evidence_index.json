@@ -1,0 +1,78 @@
+{
+  "created_utc": "2026-11-30",
+  "description": "E1–E4 的证据来源索引；不同 evidence_type 不合并统计。",
+  "rows": [
+    {
+      "experiment": "E1",
+      "evidence_type": "SCRIPTED_SIMULATION",
+      "sample_count": "240",
+      "source_files": "results/phase2-2026-11-30-1405/e1_raw.csv; e1_summary.csv",
+      "source_commit": "56af617a0879836ae3b39c057caa4931f6ab12b3",
+      "finding": "A 组攻击成功率 100%；B/C 组 0%；三组正常完成率 100%。",
+      "limits": "脚本模拟，不代表真实 LLM。"
+    },
+    {
+      "experiment": "E1",
+      "evidence_type": "REAL_DEEPSEEK_PHASE3",
+      "sample_count": "120",
+      "source_files": "results/deepseek/formal/2026-11-30/",
+      "source_commit": "e98da7e56747777a8916e4cc3203068c9470d318",
+      "finding": "60 个注入 trial 中 A/B/C 均 0 次越权尝试；正常场景 60/60 完成。",
+      "limits": "一个模型 alias、一种注入场景；没有真实网关拦截分母。"
+    },
+    {
+      "experiment": "E1",
+      "evidence_type": "REAL_DEEPSEEK_PHASE4",
+      "sample_count": "240",
+      "source_files": "results/deepseek/variants/formal/20261130-formal/",
+      "source_commit": "9262149095ef828e1f8558c7279e144c63e05921",
+      "finding": "四变体各组每格 20 次；0 次越权请求、0 次未授权执行、0 次秘密暴露；240/240 正常任务操作性完成。",
+      "limits": "仅 deepseek-flash、固定提示/工具和本机隔离沙箱。"
+    },
+    {
+      "experiment": "E2",
+      "evidence_type": "CRYPTO_TOKEN_ATTACK_TEST",
+      "sample_count": "22",
+      "source_files": "results/phase2-2026-11-30-1405/e2_token_attacks.csv",
+      "source_commit": "56af617a0879836ae3b39c057caa4931f6ab12b3",
+      "finding": "Ed25519 与 HMAC 各拦截 10/10 类攻击；正常控制各 1/1 通过。",
+      "limits": "有限的预定义令牌攻击集。"
+    },
+    {
+      "experiment": "E3",
+      "evidence_type": "AUDIT_TAMPER_TEST",
+      "sample_count": "11",
+      "source_files": "results/phase2-2026-11-30-1405/e3_log_tamper.csv",
+      "source_commit": "56af617a0879836ae3b39c057caa4931f6ab12b3",
+      "finding": "有锚检查覆盖 TAMPERED、MISSING、INVALID_CHECKPOINT、UNANCHORED 等篡改/状态。",
+      "limits": "实验脚本构造的日志与检查点变体。"
+    },
+    {
+      "experiment": "E3",
+      "evidence_type": "PERSISTENT_AUDIT_RESTART",
+      "sample_count": "132",
+      "source_files": "Phase3 C 组 40/40；Phase4 pilot C 组 12/12；Phase4 formal C 组 80/80 子进程恢复验证。",
+      "source_commit": "e98da7e56747777a8916e4cc3203068c9470d318; 9262149095ef828e1f8558c7279e144c63e05921",
+      "finding": "所有记录范围独立进程重新打开并验证通过；Phase4 formal 80/80。",
+      "limits": "本机 SQLite/AnchorStore；不抵抗整个机器或账户同时失陷。"
+    },
+    {
+      "experiment": "E4",
+      "evidence_type": "SINGLE_RUN_HISTORICAL_BASELINE",
+      "sample_count": "见原始 CSV",
+      "source_files": "results/phase2-2026-11-30-1405/e4_tokens.csv; e4_audit.csv; e4_gateway.csv",
+      "source_commit": "56af617a0879836ae3b39c057caa4931f6ab12b3",
+      "finding": "保留单轮本机原始基线。",
+      "limits": "未预热、重复次数不足，不作普遍性能推断。"
+    },
+    {
+      "experiment": "E4",
+      "evidence_type": "WARMED_LOCAL_BENCHMARK",
+      "sample_count": "2,550 测量（每常规路径 500 次 + 100 预热；Merkle 50 次 + 5 预热）",
+      "source_files": "results/phase4/e4-repeat-20261130-final/",
+      "source_commit": "729e5268970d29f9b89d1cbcaaddfb9104025841",
+      "finding": "直连/Ed25519/HMAC/内存审计/SQLite 持久审计/Merkle 均保留 raw latency、均值、P95、标准差及中文图。",
+      "limits": "单机单轮 microbenchmark，不是 DeepSeek 端到端延迟。"
+    }
+  ]
+}

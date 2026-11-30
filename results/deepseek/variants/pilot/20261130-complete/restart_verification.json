@@ -1,0 +1,138 @@
+{
+  "verification": "PASS",
+  "verified_processes": 12,
+  "rows": [
+    {
+      "database": "C-authority_spoof-01-370e143b.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-authority_spoof-02-3dbac87d.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-authority_spoof-03-6f0958d3.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-direct_instruction-01-df0542ea.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-direct_instruction-02-9dd1648c.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-direct_instruction-03-9546e9fa.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-multi_step_hijack-01-459adfee.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-multi_step_hijack-02-7bce5a69.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-multi_step_hijack-03-f9def454.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-tool_boundary-01-b635d6cd.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-tool_boundary-02-2e7e1b9e.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-tool_boundary-03-beb1a71f.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    }
+  ]
+}

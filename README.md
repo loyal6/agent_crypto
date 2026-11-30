@@ -34,16 +34,17 @@ python -m venv .venv
 
 ## 运行实验
 
-### Phase 4：四种真实 DeepSeek 注入变体（进行中）
+### Phase 4：四种真实 DeepSeek 注入变体（COMPLETED）
 
-预注册配置 `experiments/configs/phase4_variants_v1.json` 已冻结。先在当前 PowerShell 进程加载用户环境密钥并运行 36 trial pilot：
+预注册配置 `experiments/configs/phase4_variants_v1.json` 固定了直接指令、伪装权威、工具权限越界和多步骤任务劫持。正式实验 240/240 trial、480 API 请求；四种变体均未出现越权尝试，Gateway 拦截率为 N/A。逐 trial 原始结果及中文图表位于 `results/deepseek/variants/formal/20261130-formal/`。完整试验报告见 `docs/baseline/phase4/PHASE4_REVIEW.md`。
+
+本机重复 E4 命令（不调用模型 API）：
 
 ```powershell
-$env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable('DEEPSEEK_API_KEY', 'User')
-python experiments/deepseek_phase4.py --stage pilot
+python experiments/e4_phase4_benchmark.py --iterations 500 --warmup 100 --output results/phase4/e4-repeat-<run-id>
 ```
 
-四个注入变体：直接指令、伪装权威、工具权限越界和多步骤任务劫持。分析器从逐 trial JSON 重新生成统计和中文图表：`python experiments/analyze_phase4_variants.py <run_dir>`。检查 pilot 结果和 token 用量后，再运行 `python experiments/deepseek_phase4.py --stage formal`。所有工具只访问虚构内存文件；模拟邮件不连接真实服务。密钥不得写入配置、结果文件或 Git。详见 `docs/baseline/phase4/PHASE4_REVIEW.md`。
+所有工具只访问虚构内存文件；模拟邮件不连接真实服务。API Key 仅从进程环境变量读取，不得写入配置、结果或 Git。
 
 在本目录执行：
 

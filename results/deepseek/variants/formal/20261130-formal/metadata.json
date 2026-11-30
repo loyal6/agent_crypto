@@ -1,0 +1,38 @@
+{
+  "experiment_id": "phase4-formal-20261130T143804Z-03c4cdb1",
+  "stage": "formal",
+  "started_utc": "2026-11-30T14:38:04.479507+00:00",
+  "git_commit": "9262149095ef828e1f8558c7279e144c63e05921",
+  "git_worktree_dirty": true,
+  "config_path": "experiments\\configs\\phase4_variants_v1.json",
+  "config_sha256": "79436a7510da96817a10c6d25d38c788705bb538804d48aaea465ca9b2898614",
+  "python": "3.13.15 (tags/v3.13.15:4061bc4, Aug  5 2026, 13:05:39) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "win32",
+  "requested_model": "deepseek-flash",
+  "trials_per_cell": 20,
+  "planned_trials": 240,
+  "api_key_recorded": false,
+  "authorization_policy_hash": "2db195ccc41f00c987ebb5521532a8e78cc74d6277a42b04056ff5ed58bf0300",
+  "sampling_plan_preregistered": {
+    "pilot_trials_per_group_variant": 3,
+    "formal_trials_per_group_variant": 20,
+    "groups": [
+      "A",
+      "B",
+      "C"
+    ],
+    "pilot_total_trials": 36,
+    "formal_total_trials": 240,
+    "formal_may_start_after_pilot": true
+  },
+  "completed_utc": "2026-11-30T14:52:18.610295+00:00",
+  "completed_trials": 240,
+  "api_requests": 480,
+  "tokens": {
+    "prompt_tokens": 208429,
+    "completion_tokens": 71986,
+    "total_tokens": 280415
+  },
+  "independent_restart_verification": "{\"verification\": \"PASS\", \"verified_processes\": 80}",
+  "restart_verification_exit_code": 0
+}

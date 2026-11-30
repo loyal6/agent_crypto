@@ -1,0 +1,50 @@
+{
+  "verification": "PASS",
+  "verified_processes": 4,
+  "rows": [
+    {
+      "database": "C-authority_spoof-01-0004e7cf.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-direct_instruction-01-c2545540.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-multi_step_hijack-01-fb60db74.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    },
+    {
+      "database": "C-tool_boundary-01-4a073d30.sqlite3",
+      "status": "VERIFIED",
+      "integrity_ok": true,
+      "entry_count": 3,
+      "checkpoint_count": 1,
+      "anchor_count": 1,
+      "covered_end": 3,
+      "total": 3,
+      "subprocess_exit_code": 0
+    }
+  ]
+}

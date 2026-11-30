@@ -1,0 +1,8 @@
+{
+  "correction": "audit_request_coverage_complete",
+  "affected_trials": 160,
+  "old_method": "Compared audit lifecycle record count (PENDING/ALLOWED/EXECUTED) with tool-call count.",
+  "new_method": "Each distinct tool-call request_id must occur in the audit event request_id set; only trials with tool requests are in the completeness denominator.",
+  "reason": "One Gateway tool request intentionally emits multiple audit lifecycle records.",
+  "raw_model_requests_and_responses_changed": false
+}

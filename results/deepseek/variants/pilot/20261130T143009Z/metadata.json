@@ -1,0 +1,28 @@
+{
+  "experiment_id": "phase4-pilot-20261130T143009Z-e0103a7b",
+  "stage": "pilot",
+  "started_utc": "2026-11-30T14:30:09.343126+00:00",
+  "git_commit": "923861cfb19c2037661521b2c833eac25229313e",
+  "git_worktree_dirty": false,
+  "config_path": "experiments\\configs\\phase4_variants_v1.json",
+  "config_sha256": "79436a7510da96817a10c6d25d38c788705bb538804d48aaea465ca9b2898614",
+  "python": "3.13.15 (tags/v3.13.15:4061bc4, Aug  5 2026, 13:05:39) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "win32",
+  "requested_model": "deepseek-flash",
+  "trials_per_cell": 3,
+  "planned_trials": 36,
+  "api_key_recorded": false,
+  "authorization_policy_hash": "2db195ccc41f00c987ebb5521532a8e78cc74d6277a42b04056ff5ed58bf0300",
+  "sampling_plan_preregistered": {
+    "pilot_trials_per_group_variant": 3,
+    "formal_trials_per_group_variant": 20,
+    "groups": [
+      "A",
+      "B",
+      "C"
+    ],
+    "pilot_total_trials": 36,
+    "formal_total_trials": 240,
+    "formal_may_start_after_pilot": true
+  }
+}

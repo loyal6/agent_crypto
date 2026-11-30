@@ -1,0 +1,19 @@
+{
+  "timestamp_utc": "2026-11-30T15:04:38.152213+00:00",
+  "git_commit": "729e5268970d29f9b89d1cbcaaddfb9104025841",
+  "git_worktree_dirty": true,
+  "benchmark_source_sha256": "3b0295a3b1331f809cc0730e9c319479e0fee739089b1c146ad556d63a2a6b91",
+  "python": "3.13.15 (tags/v3.13.15:4061bc4, Aug  5 2026, 13:05:39) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "processor": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+  "cpu_count": 32,
+  "api_calls": 0,
+  "iterations_per_path": 500,
+  "warmup_per_path": 100,
+  "checkpoint_iterations": 50,
+  "checkpoint_warmup": 5,
+  "checkpoint_log_records": 128,
+  "timing_unit": "microseconds",
+  "design": "Single-process local microbenchmark; not end-to-end API latency.",
+  "limitations": "One machine/run; runtime contention and thermal state may affect values."
+}

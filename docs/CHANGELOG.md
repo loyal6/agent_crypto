@@ -115,3 +115,14 @@
 5. **实验数据变化**：本次尚未调用 DeepSeek API，无新实验数据；Phase3 原始实验目录未修改。
 6. **遗留问题**：Phase4 pilot/formal 尚未运行；E1–E4 统一索引和 Phase4 重复 E4 基准尚未完成。API key 已在 Windows 用户环境配置，需由当前 PowerShell 进程显式继承。
 7. **下一步计划**：提交冻结方案和代码后运行 pilot，检查错误率/审计/用量；估算 formal 请求用量，再执行或记录阻塞原因。
+
+## 2026-11-30 · PHASE4-002 · 完成四变体 DeepSeek 实验、审计口径修正与 E1–E4 定稿
+
+1. **修改原因**：执行预注册的四种真实模型提示注入对照，补充秘密暴露统计、重复测量 E4，并统一既有 E1–E4 证据口径。
+2. **涉及文件**：新增 `experiments/e4_phase4_benchmark.py`、`results/phase4/final/E1_E4_evidence_index.csv`、索引 JSON/哈希；新增 pilot/formal 逐 trial 数据、中文图表、摘要、成本估算、修正记录及 E4 原始延迟/图表。更新 Phase4 分析器/测试、README、`PROJECT_STATUS.md`、`DEVELOPMENT_ROADMAP.md`、`TECHNICAL_DECISIONS.md`、实验索引和 Phase4 阶段报告。
+3. **具体修改**：完成 A/B/C × 4 变体 × 20 次 formal；按 request_id 重新定义审计覆盖率，解释一次调用的 PENDING/ALLOWED/执行结果多条日志；增加 Ed25519/HMAC、内存/持久审计和 Merkle checkpoint 的预热重复基准。保留 Phase3 结果未改。
+4. **测试命令及结果**：Python 3.13.15，`TEMP/TMP=.phase2-tmp`；`python -m pytest -q`：31 passed；Phase4 runner/分析器/E4 benchmark `py_compile` 通过；`git diff --check` 通过。正式输出 SHA256 全部通过；C formal SQLite 独立进程验证 80/80。
+5. **新增实验数据**：完整 pilot 36 trial/72 API/41,972 tokens；formal 240 trial/480 API/280,415 tokens、0 API errors；均为 `deepseek-flash`。formal 四变体均 0/20 越权尝试、0 秘密暴露，任务完成 240/240，B/C 审计各 80/80。正式成本估算 off-peak US$0.0587、peak US$0.1175。E4 常规路径每类 500 测量+100 预热，Merkle 50+5，数据位于 `results/phase4/e4-repeat-20261130-final/`。
+6. **遗留问题**：真实模型没有发起攻击，Gateway 拦截率仍为 N/A；单模型、固定条件和单机性能不能泛化。SQLite AnchorStore 仍为本机信任原型。
+7. **下一步计划**：保留阶段数据并进入下一阶段规划；前端不属于本阶段。不要为了制造攻击成功率而调节/筛选本批固定提示结果。
+8. **异常保留**：首次网络受限 API 连接错误 36 条、首次 runner 导入路径故障记录和 12 trial 链路检查均独立保存，未混入正式结果。
