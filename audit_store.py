@@ -80,6 +80,12 @@ class SQLiteAnchorStore(AnchorStore):
             row = db.execute("SELECT checkpoint_json FROM anchors ORDER BY end_seq DESC LIMIT 1").fetchone()
         return json.loads(row[0]) if row else None
 
+    def checkpoint_by_id(self, checkpoint_id: str) -> dict | None:
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute("SELECT checkpoint_json FROM anchors WHERE checkpoint_id=?",
+                             (checkpoint_id,)).fetchone()
+        return json.loads(row[0]) if row else None
+
     def list_checkpoints(self) -> list[dict]:
         with closing(sqlite3.connect(self.path)) as db:
             rows = db.execute("SELECT checkpoint_json FROM anchors ORDER BY end_seq").fetchall()
@@ -264,8 +270,14 @@ class PersistentAuditLog(AuditLog):
             raise AuditStorageError("audit store integrity is not trusted; writes blocked")
         self.store.write_checkpoint(checkpoint, self.anchor_store)
 
-    def verify(self):
-        anchored = self.anchor_store.latest_checkpoint()
+    def verify(self, checkpoint_id=None):
+        """Verify against the newest anchor or a selected historical anchor."""
+        anchored = (self.anchor_store.checkpoint_by_id(checkpoint_id)
+                    if checkpoint_id is not None else self.anchor_store.latest_checkpoint())
+        if checkpoint_id is not None and anchored is None:
+            return {"ok": False, "status": "INVALID_CHECKPOINT", "index": 0,
+                    "reason": "requested checkpoint is not in the anchor store",
+                    "covered_end": 0, "total": len(self.entries)}
         if anchored is None:
             result = verify_log(self.entries, self.checkpoints, self.public_key)
             if result["status"] == "VERIFIED" and self.entries:

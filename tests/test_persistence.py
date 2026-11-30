@@ -154,6 +154,8 @@ def test_appended_entries_are_unanchored_until_checkpoint(tmp_path):
     assert log.verify()["status"] == "VERIFIED"
     log.append({"request_id": "tail", "n": 4})
     assert log.verify()["status"] == "UNANCHORED"
+    historical = log.anchor_store.list_checkpoints()[0]
+    assert log.verify(checkpoint_id=historical["checkpoint_id"])["status"] == "UNANCHORED"
     log.checkpoint()
     assert log.verify()["status"] == "VERIFIED"
 
@@ -236,6 +238,23 @@ def test_gateway_replay_counter_restored_from_persistent_log(tmp_path):
     assert "replay" in replay["error"]
     assert len(calls) == 1
     assert log.request_status(replay["request_id"]) == "DENIED"
+
+
+def test_tool_exception_is_persisted_as_failed(tmp_path):
+    from auth_service import AuthService
+    from gateway import Gateway
+
+    log, _, _ = new_log(tmp_path, "tool-failure")
+    auth = AuthService()
+
+    def fail():
+        raise RuntimeError("sandbox tool failed")
+
+    gateway = Gateway(auth.verifier(), {"tool": fail}, log)
+    token = auth.issue("a", ["tool"])
+    response = gateway.call(token, "a", "tool", {})
+    assert not response["ok"] and response["execution_status"] == "FAILED"
+    assert log.request_status(response["request_id"]) == "FAILED"
 
 
 def test_subprocess_restart_loads_history_and_verifies(tmp_path):

@@ -140,14 +140,17 @@ class Gateway:
                          "deny", reason, jti, execution_status="DENIED",
                          validation_result="DENIED", requested_at=requested_at)
         except AuditUnavailable:
-            return {"ok": False, "error": "audit unavailable", "request_id": request_id}
-        return {"ok": False, "error": reason, "request_id": request_id}
+            return {"ok": False, "error": "audit unavailable", "request_id": request_id,
+                    "execution_status": "DENIED"}
+        return {"ok": False, "error": reason, "request_id": request_id,
+                "execution_status": "DENIED"}
 
     def call(self, token, session, tool, args) -> dict:
         request_id = uuid.uuid4().hex
         requested_at = self.clock()
         if self.audit is None:
-            return {"ok": False, "error": "audit unavailable", "request_id": request_id}
+            return {"ok": False, "error": "audit unavailable", "request_id": request_id,
+                    "execution_status": "DENIED"}
 
         # Lock spans authorization, use consumption, intent logging and execution.
         # It guarantees max_uses and ordered audit writes only in this process.
@@ -160,7 +163,8 @@ class Gateway:
                              requested_at=requested_at)
             except AuditUnavailable:
                 return {"ok": False, "error": "audit unavailable",
-                        "request_id": request_id, "execution_status": "DENIED"}
+                        "request_id": request_id, "execution_status": "DENIED",
+                        "executed": False}
             try:
                 claims = self.verifier.verify(token)
                 jti = self._trusted_jti(claims)
@@ -184,7 +188,7 @@ class Gateway:
                              requested_at=requested_at)
             except AuditUnavailable:
                 return {"ok": False, "error": "audit unavailable", "request_id": request_id,
-                        "execution_status": "DENIED"}
+                        "execution_status": "FAILED", "executed": False}
             self.uses[key] = self.uses.get(key, 0) + 1
 
             try:
