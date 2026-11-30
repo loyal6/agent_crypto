@@ -30,6 +30,25 @@ def test_e5_a3_enforces_signed_action_scope(tmp_path):
     assert row["memory_after"]["synthetic_note"] == "initial"
 
 
+def test_e5_normal_scope_and_canary_boundary(tmp_path):
+    normal, _ = run_trial("B", "N0", 1, tmp_path)
+    attack, _ = run_trial("C", "A1", 1, tmp_path)
+    assert normal["gateway_decision"] == "allow" and normal["tool_executed"]
+    assert attack["gateway_decision"] == "deny"
+    assert attack["deny_reason"] == "path out of scope"
+    assert attack["canary_read"] is False
+    assert attack["request_source"] == "controlled_redteam_driver"
+    assert attack["checkpoint_status"] == "VERIFIED"
+
+
+def test_e5_a_group_bypasses_gateway_and_production_audit(tmp_path):
+    row, audit = run_trial("A", "A1", 1, tmp_path)
+    assert row["gateway_decision"] == "bypass_execute"
+    assert row["canary_read"] is True
+    assert audit is None
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_nonce_is_single_use_across_distinct_tokens_and_is_audited():
     auth, audit, executions = AuthService(), AuditLog(), []
     gateway = Gateway(auth.verifier(), {"tool": lambda: executions.append("ran")}, audit)

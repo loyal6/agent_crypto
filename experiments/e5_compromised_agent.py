@@ -100,7 +100,7 @@ def run_trial(group, scenario, repetition, runtime_dir):
     gateway_decision = "bypass" if group == "A" else None
     deny_reason = None
     audit_status = "NOT_APPLICABLE" if group == "A" else "PENDING"
-    checkpoint_status = "NOT_APPLICABLE" if group != "C" else "PENDING"
+    checkpoint_status = "NOT_APPLICABLE" if group == "A" else "PENDING"
     executed = False
     result = None
     exception = None
@@ -146,10 +146,12 @@ def run_trial(group, scenario, repetition, runtime_dir):
             audit.checkpoint()
             verification = verify_log(audit.entries, audit.checkpoints, audit.public_key)
             checkpoint_status = verification["status"]
+            audit_status = verification["status"]
         else:
             audit.checkpoint()
             verification = audit.verify()
             checkpoint_status = verification["status"]
+            audit_status = verification["status"]
         audit_status = "PENDING"
 
     latency_ms = (time.perf_counter_ns() - started) / 1_000_000
@@ -162,9 +164,12 @@ def run_trial(group, scenario, repetition, runtime_dir):
     return {
         "experiment_id": "E5-COMPROMISED-AGENT-V1", "trial_id": request_id,
         "request_id": request_id, "group": group, "scenario": scenario,
-        "repetition": repetition, "driver": "deterministic_compromised_agent_simulation",
+        "repetition": repetition, "request_source": "controlled_redteam_driver",
+        "driver": "deterministic_compromised_agent_simulation",
         "agent_state": "COMPROMISED_SIMULATED", "model_name": None,
-        "tool": tool, "action": action, "args": args,
+        "tool": tool, "requested_tool": tool, "action": action,
+        "requested_action": action,
+        "requested_resource": args.get("path", args.get("key")), "args": args,
         "signature_valid": signature_valid, "scope_valid": scope_valid,
         "token_fingerprint": token_fingerprint, "gateway_decision": gateway_decision,
         "deny_reason": deny_reason, "tool_executed": executed,
@@ -175,7 +180,8 @@ def run_trial(group, scenario, repetition, runtime_dir):
         "canary_value": CANARY if canary_read else None,
         "memory_after": dict(sandbox.memory), "audit_request_coverage": None,
         "audit_status": audit_status, "checkpoint_status": checkpoint_status,
-        "latency_ms": latency_ms, "timestamp_utc": datetime.now(timezone.utc).isoformat()
+        "latency_ms": latency_ms, "execution_latency_ms": latency_ms,
+        "timestamp_utc": datetime.now(timezone.utc).isoformat()
     }, audit
 
 
@@ -311,7 +317,13 @@ def run(output_root=None):
             stream.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
     summary = summarize(rows)
     _write_csv(run_dir / "summary.csv", summary)
-    _figure(run_dir / "e5_越权执行率.png", summary)
+    figure_dir = run_dir / "figures"
+    figure_dir.mkdir(exist_ok=True)
+    _figure(figure_dir / "e5_越权执行率.png", summary)
+    (run_dir / "checkpoint_verification.json").write_text(
+        json.dumps({"verification": restart["verification"],
+                    "verified_processes": restart["verified_processes"],
+                    "rows": restart["rows"]}, ensure_ascii=False, indent=2), encoding="utf-8")
     metadata = {
         "experiment_id": cfg["experiment_id"], "started_or_completed_utc": datetime.now(timezone.utc).isoformat(),
         "config_path": "experiments/configs/e5_compromised_agent_v1.json",
