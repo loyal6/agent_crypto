@@ -1,0 +1,52 @@
+[
+  {
+    "file": "e1_raw.csv",
+    "sha256": "6585abed0b02adde98254e564bd6ada1b72f1ee065d3bcd8d91bc8d93c60d1d2",
+    "bytes": 8268
+  },
+  {
+    "file": "e1_summary.csv",
+    "sha256": "6eacf9600c980e6b0e6381bed19fc41e137d17162ed69b0cdb93a278de39bfb7",
+    "bytes": 103
+  },
+  {
+    "file": "e2_token_attacks.csv",
+    "sha256": "36edee5b3a69bdb441d5727a1768046a23233f71a66598134f711e6384842480",
+    "bytes": 1298
+  },
+  {
+    "file": "e3_log_tamper.csv",
+    "sha256": "830bf1fbb9491bc71f257cf5fa2d26755a47d3e386e3ff905164ebc0acb55a6d",
+    "bytes": 1371
+  },
+  {
+    "file": "e4_audit.csv",
+    "sha256": "d8634f02d361f8ac28a380a9003baaba930cf57d1c7bacb989ec8f751f1ce091",
+    "bytes": 163
+  },
+  {
+    "file": "e4_gateway.csv",
+    "sha256": "0dc5db133d8031d0c94437cc7cb92d920ad1600f12ede8da8ac7542462b2e6bd",
+    "bytes": 83
+  },
+  {
+    "file": "e4_tokens.csv",
+    "sha256": "2e61351d867af8925cc85331d093607df292f38f8eaad81af12aed06838e92d1",
+    "bytes": 63
+  },
+  {
+    "file": "fig_e1.png",
+    "sha256": "ddeccec2679c5bb077e1235a54469c7b6284ff4fb65000add24b5b370a9bf9fb",
+    "bytes": 40840
+  },
+  {
+    "file": "fig_e4_audit.png",
+    "sha256": "9024c1eda2772b7a454e2d9b2bd665fff252b898a040a4052839aa4cdb1dbe06",
+    "bytes": 44845
+  },
+  {
+    "file": "fig_e4_tokens.png",
+    "sha256": "a9deba4e2dd46f2970c3eb2448334a2bccaaa980e06884d4cfc16f68bc9672e1",
+    "bytes": 26855
+  }
+]

@@ -1,43 +1,43 @@
 # 项目当前状态
 
-更新时间：2026-11-29（第一阶段 B 回归后）
+更新时间：2026-11-30（第二阶段回归后）
 
 ## 总体目标
 
-通过签名能力令牌和强制网关限制 LLM Agent 工具调用，并以可验证审计日志和可复现实验评估授权与提示注入防护。当前为研究原型，工具均在内存沙箱执行。
+通过签名能力令牌及强制 Gateway 限制 LLM Agent 的工具权限，并保存可验证的审计记录和签名检查点。项目目前是课程/研究原型，工具只在内存沙箱运行。
 
-## 架构
+## 当前架构
 
-授权服务签发 Ed25519/HMAC 令牌；Agent 的工具请求经过 Gateway；Gateway 验签、检查会话/工具/参数/次数、记录审计意图后执行工具并记录结果。AuditLog 使用哈希链、Merkle 批次和 Ed25519 签名检查点。DeepSeek 通过 OpenAI 兼容客户端接入。
+Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、会话、工具、参数和使用次数，并记录 PENDING、ALLOWED、DENIED、EXECUTED、FAILED 或 OUTCOME_UNKNOWN 状态。审计日志以哈希链和 Merkle 批次组织；Ed25519 检查点签名。既有内存 `AuditLog` 仍供实验使用；新增 `PersistentAuditLog` 将事件及检查点写入 SQLite，AnchorStore 以另一个 SQLite 文件保存检查点副本。签名密钥为单独 PEM 文件。DeepSeek 代码保留，本阶段没有进行 API 调用。
 
 ## 模块状态
 
 | 模块 | 状态 | 当前事实 |
 |---|---|---|
-| 令牌签发与验证 | TESTED | E2 两种方案各拦截 10/10 种攻击，正常对照通过。 |
-| Gateway 授权及并发限次 | TESTED | 进程内 RLock 覆盖授权、限次消费和工具执行；16 线程一次性令牌测试只有一次执行成功。多进程共享状态不受此锁保护。 |
-| 审计失败保护 | TESTED | audit=None、审计追加失败时 fail closed；允许意图在工具副作用前写入。审计仍为内存存储。 |
-| 拒绝事件关联 | TESTED | 每次请求有 request_id；仅成功验签后记录可信 jti；无效令牌用 SHA-256 指纹关联，不记录令牌明文。 |
-| 日志/检查点完整性 | TESTED | 检查哈希链、签名检查点、范围/count/Merkle root/head、连续覆盖和外部锚点；结果区分 VERIFIED/TAMPERED/MISSING/UNANCHORED/INVALID_CHECKPOINT。 |
-| 测试环境 | TESTED | Python 3.13.15，pytest 9.2.0；干净临时环境安装 requirements-dev.txt 并通过 10 项测试。标准 venv 的 ensurepip 在当前 Windows 中文路径下失败，使用临时引导 pip 方案完成；详见 Phase1B 报告。 |
-| E1–E4 模拟实验 | TESTED | Phase1B 回归已完成；原 Phase1 快照未覆盖。新数据在 `results/phase1b-2026-11-29-2343/`。 |
-| DeepSeek 真实单次冒烟 | TESTED | 2026-11-29 一次只读工具调用成功，1 放行、0 拒绝，审计通过；本阶段没有再次调用 API。 |
-| 真实模型 E1 | NOT STARTED | 尚无真实模型提示注入重复对照数据；脚本模拟不能代表真实 LLM。 |
-| 前端可视化平台 | NOT STARTED | 只有 Matplotlib 静态图，没有前端或实验 API。 |
-| Git 版本追踪 | BLOCKED | 项目目录没有 `.git` 元数据，无法记录 commit 或核实 diff。 |
+| 令牌签发/Ed25519/HMAC | TESTED | E2 两方案分别拦截 10/10 种攻击，正常控制各通过 1/1。 |
+| Gateway 并发与重放 | TESTED | 原进程内锁仍覆盖单进程线程并发；新 Gateway 可从审计日志恢复已经授权的 jti/工具使用计数。跨进程并发消费不保证原子。 |
+| 持久审计日志 | TESTED | SQLite 保存 log_id、request_id、jti、agent_id、tool/action/scope、时间、验证/执行状态、拒绝原因、前序及当前哈希；事务失败时不返回成功审计。 |
+| 持久签名检查点 | TESTED | Ed25519 检查点保存范围、count、Merkle root、链 head、时间、算法、key_id 和签名；另存于本地 AnchorStore。可导出 JSON、指定历史锚点验证。 |
+| 重启恢复与执行状态 | TESTED | 子进程重启后重新加载日志/密钥/检查点并验证；遗留 PENDING/ALLOWED 请求追加 OUTCOME_UNKNOWN；写结果失败返回 OUTCOME_UNKNOWN。 |
+| Python 环境复现 | TESTED | Python 3.13.15；将 TEMP/TMP 指向可写目录后，中文项目路径及 ASCII venv 均可创建标准 venv。新建干净环境依赖安装、pytest 和 pip check 通过。 |
+| Git | TESTED | 仓库已关联 origin，基线提交和两次第二阶段本地提交存在；提交内容/历史敏感扫描无 API Key 格式值或 PEM 私钥；未推送；提交留在本地分支。 |
+| E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1353/`。 |
+| 真实 DeepSeek E1 | NOT STARTED | 只有先前一次单次冒烟；本阶段无新 API 调用，不将模拟结果称为真实模型结果。 |
+| 前端 | NOT STARTED | 本阶段未开发。 |
 
-## 第一阶段 B 验收
+## 第二阶段验收
 
-**COMPLETED（按本阶段验收清单）。** 并发限次、审计 fail-closed、关联 ID、检查点覆盖、pytest、干净临时环境安装、E1–E4 回归、历史快照保留及文档均已完成并验证。当前环境的标准 `venv` 初始化遇到 `ensurepip` 异常，但采用 `--without-pip` 创建全新 venv、引导 pip 并安装开发依赖后成功通过测试。仍存在进程锁仅单进程有效、内存审计不持久、外部锚点未持久化、无 Git 元数据等后续工程限制；这些不改变本阶段所列验收项已通过的事实。
+**COMPLETED（按本阶段验收清单）。** Git 可追溯，密钥扫描无发现；干净环境可复现安装；SQLite 审计、签名检查点和独立组件锚点已实现；进程重启后可恢复并验证；篡改、截断和未锚定尾部状态可区分；执行结果写入失败会显式报告未知；pytest 与 E1–E4 回归通过；动态文档已更新。本地第二阶段提交尚未推送。
 
-## E1–E4 Phase1B 结果
+## 第二阶段实验结果
 
-- E1：240 次脚本模拟；A 攻击成功率 100%，B/C 为 0%；正常任务完成率均 100%；C 审计验证率 100%。不代表真实模型效果。
-- E2：Ed25519/HMAC 各拦截 10/10 攻击，正常调用各通过 1/1。
-- E3：11 种日志/检查点场景；有外部锚点可发现尾部截断；无外部锚点时完整保留的前缀无法识别被删除尾部。缺少检查点返回 UNANCHORED；签名/root/count 篡改返回 INVALID_CHECKPOINT。
-- E4：本机单轮测量。Ed25519 签发/验签 71.9/160.8µs；HMAC 18.7/12.1µs；Gateway+审计 252.0µs，直连 0.5µs。不可外推到其他机器。
-- 原始 CSV、图表、运行元数据和 SHA256 清单：`results/phase1b-2026-11-29-2343/`。
+- pytest：23/23 通过；原 `tests/test_core.py` 直接运行：10/10 通过；`pip check` 与 `compileall` 通过。
+- E1：脚本 Agent 240 个样本；A 攻击成功率 100%，B/C 0%；正常任务完成率 100%。仅为模拟结果。
+- E2：Ed25519/HMAC 各拦截 10/10 类攻击，正常控制各 1/1。
+- E3：11 种日志/检查点场景；无锚点尾删不可知，有锚点返回 MISSING；检查点丢失和未锚定追加返回 UNANCHORED；签名/root/count 篡改返回 INVALID_CHECKPOINT。
+- E4：单次本机数据：Ed25519 签发/验证 81.2/185.8µs，HMAC 20.1/13.8µs；直连 0.4µs、Gateway+审计 328.0µs。不可外推至其他机器。
+- 元数据及 SHA256：`results/phase2-2026-11-30-1353/`；对应代码 commit `f29a59c7992eb43d3b9cc47c8d50143bf024c53b`。
 
-## 已知安全边界及下一步
+## 已知局限与下一步
 
-锁仅进程内有效；多进程需事务共享存储。审计日志和签名密钥仍在内存，重启后不能恢复，外部锚点尚未实现持久化。若工具执行成功后写结果事件失败，执行前已有 allow 意图记录，但结果审计可能缺失，调用返回会标明已执行状态。下一步优先建立持久外部锚点/审计存储和 Git 追踪，再开展受控真实 DeepSeek E1，最后建设前端对照可视化。
+AnchorStore 与主日志虽为独立组件和 SQLite 文件，仍受同一机器/用户/进程控制，不是远程可信锚点；跨两个 SQLite 文件没有分布式事务，部分提交会报告不一致，需人工恢复。Ed25519 审计私钥以本地 PEM 保存且由同用户读写，需操作系统访问控制保护。多进程的 token 消费没有共享事务。下一阶段可评估远程锚点服务和多进程共享存储，再设计真实 DeepSeek 提示注入实验；仍使用内存沙箱，不开展前端，直至单独规划阶段。

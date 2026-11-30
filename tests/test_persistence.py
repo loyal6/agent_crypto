@@ -264,11 +264,11 @@ def test_subprocess_restart_loads_history_and_verifies(tmp_path):
     code_write = '''from audit_store import PersistentAuditLog,SQLiteAnchorStore
 import sys
 a=SQLiteAnchorStore(sys.argv[2]);l=PersistentAuditLog(sys.argv[1],batch=2,anchor_store=a,signing_key_path=sys.argv[3])
-l.append({"request_id":"sub-1","execution_status":"EXECUTED"});l.append({"request_id":"sub-2","execution_status":"EXECUTED"});print(l.log_id,l.verify()["status"])
+l.append({"request_id":"unfinished","decision":"allow","execution_status":"ALLOWED"});l.append({"request_id":"completed","execution_status":"EXECUTED"});print(l.log_id,l.verify()["status"])
 '''
     code_read = '''from audit_store import PersistentAuditLog,SQLiteAnchorStore
 import sys
-a=SQLiteAnchorStore(sys.argv[2]);l=PersistentAuditLog(sys.argv[1],batch=2,anchor_store=a,signing_key_path=sys.argv[3]);print(l.log_id,l.verify()["status"],len(l.entries))
+a=SQLiteAnchorStore(sys.argv[2]);l=PersistentAuditLog(sys.argv[1],batch=2,anchor_store=a,signing_key_path=sys.argv[3]);l.checkpoint();print(l.log_id,l.verify()["status"],len(l.entries),l.request_status("unfinished"))
 '''
     env = os.environ.copy()
     env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
@@ -276,7 +276,7 @@ a=SQLiteAnchorStore(sys.argv[2]);l=PersistentAuditLog(sys.argv[1],batch=2,anchor
         p = subprocess.run([sys.executable, "-c", code, str(db), str(anchor_path), str(key)],
                            capture_output=True, text=True, env=env, timeout=20)
         assert p.returncode == 0, p.stderr
-    assert p.stdout.split()[1:] == ["VERIFIED", "2"]
+    assert p.stdout.split()[1:] == ["VERIFIED", "3", "OUTCOME_UNKNOWN"]
 
 
 def test_process_exit_inside_sqlite_write_rolls_back_partial_batch(tmp_path):

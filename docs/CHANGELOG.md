@@ -72,3 +72,14 @@
 5. **实验数据变化**：E1 240 次，A 攻击率 100%、B/C 0%、正常完成均 100%；E2 Ed25519/HMAC 各拦截 10/10；E3 11 场景，有锚点可检测截断，缺检查点为 UNANCHORED，签名/root/count 篡改为 INVALID_CHECKPOINT；E4 网关+审计 252.0µs/调用、直连 0.5µs。数据/图表/元数据/哈希在 `results/phase1b-2026-11-29-2343/`。Phase1A 快照未改。
 6. **遗留问题**：进程锁不支持跨进程；审计与密钥仍为内存状态，外部锚点未持久化；无外部锚点时尾部截断不可见；工具执行后的结果事件写入失败仍可能导致审计结果不完整；标准 venv ensurepip 在当前路径异常；无 Git 元数据。
 7. **下一步**：第一阶段 B 验收清单已全部满足并标记 COMPLETED。后续排查 Windows `ensurepip` 初始化异常，建设持久外部锚点与共享存储方案，恢复 Git 追踪，再开展受控真实 DeepSeek E1。
+
+
+## 2026-11-30 · PHASE2-001 · 工程复现与持久化审计原型
+
+1. **修改原因**：用户已建立并推送 GitHub 仓库；第二阶段要求实现可复现安装、SQLite 审计/检查点持久化、重启恢复和明确执行状态。
+2. **涉及文件**：`audit.py`、`audit_store.py`、`gateway.py`、`tests/test_persistence.py`、`requirements-windows-py313.lock.txt`、`.gitignore`、`README.md`、`docs/PROJECT_STATUS.md`、`docs/CHANGELOG.md`、`docs/DEVELOPMENT_ROADMAP.md`、`docs/TECHNICAL_DECISIONS.md`、`docs/experiments/README.md`、`docs/baseline/phase2/PHASE2_REVIEW.md`；新增 `results/phase2-2026-11-30-1349/` 和最终回归 `results/phase2-2026-11-30-1353/`。
+3. **具体修改**：保留内存 AuditLog；新增 SQLiteAuditStore 与单独文件 SQLiteAnchorStore；检查点包含 Ed25519 签名、key_id、算法、批次范围/count/root/head/时间；重启时验证日志与锚点、恢复签名密钥及限次计数、将未完成状态补记为 OUTCOME_UNKNOWN。Gateway 持久记录 PENDING→ALLOWED/DENIED→EXECUTED/FAILED；最终结果无法写入时显式返回 OUTCOME_UNKNOWN。新增 Windows Python 3.13 锁文件，README 记录 TEMP/TMP workaround；`.gitignore` 忽略 SQLite/PEM。没有调用 DeepSeek API。
+4. **测试命令及结果**：新建 Python 3.13.15 venv，设置可写 TEMP/TMP 后 `python -m venv` 和 `python -m pip install -r requirements-dev.txt` 成功；新环境 `python -m pytest -q` 为 23 passed，原 `tests/test_core.py` 直接运行 10/10，`pip check` 无冲突，`compileall` 成功。敏感扫描覆盖工作树、暂存内容和现有 Git 历史，未发现符合检测规则的 API Key 格式或 PEM 私钥。
+5. **新增实验数据**：E1 240 个脚本模拟样本，A 组攻击率 100%、B/C 0%、正常完成率均 100%；E2 Ed25519/HMAC 各拦截 10/10；E3 11 种场景；E4 单轮 Gateway+审计 328.0µs、直连 0.4µs。最终 CSV、PNG、元数据与 SHA256 在 `results/phase2-2026-11-30-1353/`；代码版本 `f29a59c7992eb43d3b9cc47c8d50143bf024c53b`。
+6. **遗留问题**：AnchorStore 与主库仍在同一机器/账户信任域；跨数据库提交不是分布式事务；签名密钥以本地 PEM 保存；多进程并发消费尚无共享事务；E1 仍是脚本模拟、E4 仍是单轮本机测量。
+7. **下一步**：如需更强信任边界，接入远程不可变锚点；多进程部署前实现事务型共享 max_uses；然后设计真实 DeepSeek E1 实验。本地提交保留在分支，未推送。第二阶段按验收清单标记 COMPLETED。

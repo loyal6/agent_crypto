@@ -30,3 +30,14 @@ Phase 1 结果及文件哈希快照位于 `docs/baseline/2026-11-29-phase1/`；�
 - 测试：pytest 10/10；E1 scripted 240 样本（A 100%、B/C 0%，正常完成均 100%）；E2 Ed25519/HMAC 各拦截 10/10；E3 11 个攻击/边界案例；E4 网关+审计 252.0µs/次，直连 0.5µs。
 - E3 状态输出区分检查点无效、缺失和未锚定；无外部锚点时尾部截断会保留为 VERIFIED，明确展示外部锚点的必要性。
 - DeepSeek API 本轮未调用；Phase1A 快照和既有 DeepSeek 冒烟记录保留原样。
+
+
+## Phase2 E1–E4 回归（2026-11-30）
+
+- **最终快照**：`results/phase2-2026-11-30-1353/`，含 E1–E4 原始 CSV、图表、`experiment_metadata.json` 和 `SHA256SUMS.json`。实验代码 commit：`f29a59c7992eb43d3b9cc47c8d50143bf024c53b`。另保留较早开发回归快照 `phase2-2026-11-30-1349/`，不要将其和最终运行混为一组。
+- **环境/验证**：Python 3.13.15；cryptography 50.0.2、matplotlib 3.11.2、pandas 3.1.1、openai 3.60.0、pytest 9.2.0；干净环境安装通过；23 项 pytest 通过。
+- **E1**：脚本 Agent 240 样本；A 攻击成功率 100%，B/C 为 0%，正常完成率均 100%。该结果为模拟，不是 DeepSeek 结果。
+- **E2**：Ed25519/HMAC 各 10/10 攻击拦截、正常对照各 1/1。
+- **E3**：11 个修改/缺失/截断/检查点场景；尾部截断只有锚点时可检测；缺检查点和未锚定追加为 UNANCHORED；检查点签名、Merkle Root、count 篡改为 INVALID_CHECKPOINT。
+- **E4**：单轮本机结果；Ed25519 签发/验证 81.2/185.8µs，HMAC 20.1/13.8µs；直连 0.4µs、Gateway+审计 328.0µs。
+- **持久化测试**：SQLite 子进程重启、密钥/日志/检查点恢复、proof、字段 schema、审计及锚点失败回滚、重复 checkpoint、进程在事务中退出、历史篡改/尾部截断和执行状态未知测试在 pytest 报告中。没有调用 DeepSeek API。
