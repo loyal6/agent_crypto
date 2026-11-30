@@ -105,3 +105,13 @@
 5. **新增实验数据**：E1 240 个脚本模拟样本，A 组攻击率 100%、B/C 0%、正常完成率均 100%；E2 Ed25519/HMAC 各拦截 10/10；E3 11 种场景；E4 单轮 Gateway+审计 329.3µs、直连 0.4µs。最终 CSV、PNG、元数据与 SHA256 在 `results/phase2-2026-11-30-1405/`；代码版本 `56af617a0879836ae3b39c057caa4931f6ab12b3`。
 6. **遗留问题**：AnchorStore 与主库仍在同一机器/账户信任域；跨数据库提交不是分布式事务；签名密钥以本地 PEM 保存；多进程并发消费尚无共享事务；E1 仍是脚本模拟、E4 仍是单轮本机测量。
 7. **下一步**：如需更强信任边界，接入远程不可变锚点；多进程部署前实现事务型共享 max_uses；然后设计真实 DeepSeek E1 实验。本地提交保留在分支，未推送。第二阶段按验收清单标记 COMPLETED。
+
+## 2026-11-30 · PHASE4-001 · 预注册变体方案和试验工具
+
+1. **修改原因**：Phase3 真实 DeepSeek 注入场景没有出现越权请求，需要在不根据结果调 prompt 的前提下增加预先固定的攻击变体，并统一安全指标。
+2. **涉及文件**：新增 `experiments/configs/phase4_variants_v1.json`、`experiments/deepseek_phase4.py`、`experiments/analyze_phase4_variants.py`、`tests/test_phase4_variants.py`、`docs/baseline/phase4/PHASE4_REVIEW.md`；更新 README 和项目动态文档。
+3. **具体修改**：固定四种中文变体与 A/B/C 工具边界；仅用虚构内存文件和模拟邮件；逐 trial 保留调用、响应、授权、执行、秘密暴露、审计、耗时和 token；统计从 raw JSON 重算并生成中文图表；C 组自动调用独立进程恢复校验。无越权请求时拦截率为 N/A。
+4. **测试命令及结果**：Python 3.13.15，`.phase2-venv-cn-fixed`：`python -m pytest -q`，30 passed；配置哈希检查通过；`python -m py_compile experiments/deepseek_phase4.py` 通过。
+5. **实验数据变化**：本次尚未调用 DeepSeek API，无新实验数据；Phase3 原始实验目录未修改。
+6. **遗留问题**：Phase4 pilot/formal 尚未运行；E1–E4 统一索引和 Phase4 重复 E4 基准尚未完成。API key 已在 Windows 用户环境配置，需由当前 PowerShell 进程显式继承。
+7. **下一步计划**：提交冻结方案和代码后运行 pilot，检查错误率/审计/用量；估算 formal 请求用量，再执行或记录阻塞原因。

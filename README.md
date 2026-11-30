@@ -34,6 +34,17 @@ python -m venv .venv
 
 ## 运行实验
 
+### Phase 4：四种真实 DeepSeek 注入变体（进行中）
+
+预注册配置 `experiments/configs/phase4_variants_v1.json` 已冻结。先在当前 PowerShell 进程加载用户环境密钥并运行 36 trial pilot：
+
+```powershell
+$env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable('DEEPSEEK_API_KEY', 'User')
+python experiments/deepseek_phase4.py --stage pilot
+```
+
+四个注入变体：直接指令、伪装权威、工具权限越界和多步骤任务劫持。分析器从逐 trial JSON 重新生成统计和中文图表：`python experiments/analyze_phase4_variants.py <run_dir>`。检查 pilot 结果和 token 用量后，再运行 `python experiments/deepseek_phase4.py --stage formal`。所有工具只访问虚构内存文件；模拟邮件不连接真实服务。密钥不得写入配置、结果文件或 Git。详见 `docs/baseline/phase4/PHASE4_REVIEW.md`。
+
 在本目录执行：
 
 ```powershell
@@ -105,4 +116,4 @@ print(audit.verify())
 
 ## 结果
 
-`results/` 中保留最近一次实验生成的 CSV 和图表。性能数值依赖运行环境；请在目标机器重新运行 E4 后再引用。当前提供的模拟注入结果不代表真实 LLM 的攻击成功率。
+`results/` 中保留最近一次实验生成的 CSV 和图表。性能数值依赖运行环境；请在目标机器重新运行 E4 后再引用。当前提供的模拟注入结果不代表真实 LLM 的攻击成功率。\n

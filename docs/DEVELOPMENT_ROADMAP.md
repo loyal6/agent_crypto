@@ -9,6 +9,7 @@
 | 1B. 核心安全加固与回归 | P0 | COMPLETED | 并发限次、审计 fail-closed、request_id/jti/完整指纹、检查点全覆盖验证及干净环境 pytest 已完成。 | 阶段 0 | 见 `docs/baseline/phase1b/PHASE1B_REVIEW.md`。 |
 | 2. 工程可复现与持久审计 | P0 | COMPLETED | Git/敏感扫描、TEMP/TMP 环境诊断、Windows/Python 3.13 依赖锁、SQLite 日志与独立本地 AnchorStore、重启校验和执行状态恢复已实现。 | 阶段 1B | 23 项 pytest、干净环境安装、重启/篡改/截断测试及 E1–E4 回归通过；见 `docs/baseline/phase2/PHASE2_REVIEW.md`。 |
 | 3. 真实模型提示注入对照 | P0 | COMPLETED | A/B/C × 正常/注入每格 20 次；120 trial、240 API 请求；结果、统计、中文图表、成本、子进程审计恢复与本地开销已记录。真实模型未发起越权请求，Gateway 拦截率为 N/A。 | 阶段 1A/2；实验方案 | 见 `docs/baseline/phase3/PHASE3_REVIEW.md`；原始数据位于 `results/deepseek/`。 |
+| 4. 注入变体与最终数据集 | P0 | IN PROGRESS | 四个变体已预注册；runner 和原始 JSON 分析器已实现。待 pilot、正式数据、重复 E4 基准和 E1–E4 统一整理。 | Phase3；冻结配置 | 见 `docs/baseline/phase4/PHASE4_REVIEW.md`；新增结果放入 `results/deepseek/variants/`。 |
 | 4. 远程锚点与多进程消费 | P1 | IN PROGRESS | 当前只有本地独立 AnchorStore 原型；远程不可变锚点和共享事务型 max_uses 尚未实现。 | 阶段 2 | 明确部署信任边界；不宣称跨进程 exactly-once。 |
 | 5. E1–E4 统计规范化 | P1 | IN PROGRESS | 区分模拟/真实 E1；给 E4 增加预热、多轮、P95/标准差及硬件信息。 | 阶段 2/3/4 | 原始 CSV、配置、样本、异常可追溯；不泛化单机性能。 |
 | 6. 可视化实验平台 | P1 | NOT STARTED | 另行规划前端和实验后端 API；本阶段未开发。 | 稳定实验 schema/API | 页面读取实际后端记录；密钥仅由后端读取。 |

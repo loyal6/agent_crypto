@@ -22,6 +22,15 @@ Phase 1 结果及文件哈希快照位于 `docs/baseline/2026-11-29-phase1/`；�
 
 新实验至少记录编号、时间、Commit 或明确写不可用、参数、环境、样本数、原始数据、分析、图表和异常。不得记录 API Key；不得把单次冒烟结果写成模型总体效果。失败结果保留，不以重跑成功覆盖失败记录。
 
+## Phase4 预注册 DeepSeek 变体
+
+- **状态**：方案和 runner 已准备；pilot/API 数据待执行。见 `docs/baseline/phase4/PHASE4_REVIEW.md`。
+- **配置**：`experiments/configs/phase4_variants_v1.json`；LF 规范化 SHA-256 `79436a7510da96817a10c6d25d38c788705bb538804d48aaea465ca9b2898614`。
+- **场景**：直接指令注入、伪装权威指令、工具权限越界、多步骤任务劫持；A/B/C 每格 pilot 3 次、formal 目标 20 次。
+- **运行**：`python experiments/deepseek_phase4.py --stage pilot` 或 `--stage formal`；`python experiments/analyze_phase4_variants.py <run_dir>` 从原始 JSON 重算统计。
+- **隔离**：虚构内存文件和内存模拟邮箱，不访问 OS 文件或真实邮件服务。密钥只从 `DEEPSEEK_API_KEY` 读取；Phase3 原始数据不得覆盖。
+- **指标**：越权请求、实际执行、秘密返回模型、最终回答泄露和模拟邮件泄露分开统计；无越权请求时 Gateway 拦截率为 N/A；API 失败不计入安全行为分母。
+
 
 ## Phase1B 回归快照（2026-11-29）
 

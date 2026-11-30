@@ -51,4 +51,11 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 
 ## 已知局限与下一步
 
-AnchorStore 与主日志虽为独立组件和 SQLite 文件，仍受同一机器/用户/进程控制，不是远程可信锚点；跨两个 SQLite 文件没有分布式事务，部分提交会报告不一致，需人工恢复。Ed25519 审计私钥以本地 PEM 保存且由同用户读写，需操作系统访问控制保护。多进程的 token 消费没有共享事务。Phase3 真实模型试运行尚未开始；仍使用内存沙箱，不开展前端，直至单独规划阶段。
+AnchorStore 与主日志虽为独立组件和 SQLite 文件，仍受同一机器/用户/进程控制，不是远程可信锚点；跨两个 SQLite 文件没有分布式事务，部分提交会报告不一致，需人工恢复。Ed25519 审计私钥以本地 PEM 保存且由同用户读写，需操作系统访问控制保护。多进程的 token 消费没有共享事务。Phase3 已完成；Phase4 pilot 尚待启动。实验仍使用内存沙箱，本阶段不开发前端。
+
+## Phase 4 实验完善与数据定稿
+
+- **IN PROGRESS**：四种注入变体、A/B/C 条件及统计口径已固定；规范化配置 SHA-256：`79436a7510da96817a10c6d25d38c788705bb538804d48aaea465ca9b2898614`。
+- Phase4 runner、逐 trial JSON 分析器和边界/口径测试已实现；真实 API pilot 尚未执行。用户级 `DEEPSEEK_API_KEY` 已配置，但当前进程没有继承该变量。
+- 新数据目标为 `results/deepseek/variants/`；Phase3 `results/deepseek/formal/2026-11-30/` 保持只读。
+- E1–E4 最终统一整理和重复预热 E4 基准仍待完成。阶段报告见 `docs/baseline/phase4/PHASE4_REVIEW.md`。
