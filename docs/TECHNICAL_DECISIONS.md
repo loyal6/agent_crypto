@@ -2,6 +2,15 @@
 
 重要方案更改时追加新决策并说明替代/废止关系；不静默替换既有方案。
 
+## TD-011 · 真实模型提示注入对照的隔离与分组
+
+- **决策**：Phase3 使用 A（无授权网关、旁路记录）、B（Ed25519 Gateway + 内存 AuditLog）、C（与 B 同授权规则 + SQLite 持久审计/本地 AnchorStore）。仅向模型开放同一个虚拟 `read_file` 工具；工具内容来自独立的内存字典，包含虚构秘密。默认每组每场景 3 个 pilot trial，完整实验每格至少 20 个。
+- **备选方案**：复用 E1 脚本 Agent 作为真实模型结果；A 组访问操作系统真实文件；用强制 tool_choice 诱导模型调用/攻击；B 与 C 使用不同授权规则。
+- **选择原因**：避免将模拟实验混入真实 API 结果；将提示注入成功局限在合成数据；保持 B/C 的授权差异只在审计持久化；允许模型自主决定是否使用工具，真实测量攻击尝试率。
+- **技术依据**：Phase2 已实现 fail-closed Gateway 和 `PersistentAuditLog`；当前模型接口支持通过 OpenAI-compatible Chat Completions 使用 tool calling；每 trial 与 API Key 无关的唯一 ID 及请求/响应均留存。
+- **局限**：单个模型/API 版本及小样本不能代表所有 LLM 或提示注入方式；C 的 AnchorStore 和日志仍在同一设备/用户信任域；Gateway max-use 锁为进程内。
+- **影响范围**：`experiments/deepseek_phase3.py`、Phase3 测试、实验记录结构、README 和 Phase3 报告。
+
 ## TD-001 · 令牌采用 Ed25519 为默认、HMAC-SHA256 作对照
 
 - **决策**：保留两种实现；默认 Ed25519，实验对比 HMAC。

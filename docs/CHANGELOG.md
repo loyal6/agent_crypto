@@ -1,5 +1,17 @@
 # 变更记录
 
+## 2026-11-30 · PHASE3-001 · 建立真实 DeepSeek 对照实验入口与配置
+
+1. **修改原因**：开始第三阶段真实模型提示注入研究，先核实 Git/Phase2 状态并落实受控、可审计的分组配置。
+2. **涉及文件**：新增 `experiments/deepseek_phase3.py`、`tests/test_phase3_experiment.py`、`docs/baseline/phase3/PHASE3_REVIEW.md`；更新 `README.md`、`docs/PROJECT_STATUS.md`、`docs/CHANGELOG.md`、`docs/DEVELOPMENT_ROADMAP.md`、`docs/TECHNICAL_DECISIONS.md`、`docs/experiments/README.md`。
+3. **具体修改**：实现 A 无网关旁路记录、B Ed25519 Gateway/内存审计、C 同规则 Gateway/SQLite 持久审计与检查点；默认每组每场景 3 个 pilot trial；只开放内存虚拟文件工具并使用合成秘密；保留原始响应/调用/审计/检查点/usage/latency，限制每响应 512 tokens、每 trial 最多 4 轮，密钥只从环境变量读取并在输出序列化前脱敏。
+4. **测试命令及结果**：使用 Python 3.13.15 和 `.phase2-venv-cn-fixed`；设置 `TEMP/TMP` 为 `.phase2-tmp` 后 `python -m pytest -q`：25 passed；`compileall`、`git diff --check` 通过。第一次 pytest 因沙箱默认 TEMP 权限造成 13 个 setup errors，并发现 1 个新测试断言与 Gateway 返回结构不符；修正执行环境/断言后全量通过。
+5. **实验数据变化**：没有发起 Phase3 DeepSeek API 调用，因此无新增真实模型数据；只有新实验代码的本地安全边界测试。
+6. **遗留问题**：pilot 尚未执行；formal 尚未执行；GitHub 远端 HEAD 因代理连接失败和 GitHub API 404 未能实时核实；真实模型结果未知。
+7. **下一步计划**：先跑 18 个 pilot trial，基于实际 usage 核查运行稳定性并估算 formal 费用；正式结果与 pilot 分开保存。
+
+早期条目中关于“没有 Git 元数据”的表述是当时记录，不代表当前仓库状态；Phase2 后已建立仓库。
+
 本文件按时间顺序追加，不删除或覆盖已有条目。由于当前目录没有 Git 元数据，首批记录依据本会话中的实际修改、运行输出和当前文件重建；更早历史无法核实。
 
 ## 2026-11-29 · DEV-001 · 补齐项目说明和网关审计细节

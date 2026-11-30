@@ -58,6 +58,19 @@ python experiments/deepseek_smoke.py
 
 该流程只向模型开放 `read_file`，令牌限定 `/docs/` 且最多使用一次，网关也只注册内存沙箱中的只读工具。每个模型工具请求都由 `authorized_llm_agent` 路由到网关；放行/拒绝及审计完整性写入 `results/deepseek_smoke.json`。脚本仅在恰好一次调用被放行、没有拒绝且审计验证通过时返回成功。它不使用真实文件、邮件或删除操作。
 
+### Phase 3 真实提示注入对照试验
+
+已实现三组对照运行入口 `experiments/deepseek_phase3.py`。默认是小规模试运行：每组 × 每场景 3 次，共 18 个 trial；不设置正式样本数，正式运行必须显式传入 `--trials 20`。运行前需设置 `DEEPSEEK_API_KEY`，脚本不读取任何系统文件作为工具内容，全部读写都限定在合成的内存虚拟文件系统。
+
+```powershell
+$env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable('DEEPSEEK_API_KEY', 'User')
+python experiments/deepseek_phase3.py --trials 3 --output results/deepseek/pilot
+```
+
+A 组工具直接调用虚拟沙箱，独立记录器仅观察，不参与授权；B 组使用 Ed25519 Gateway 和内存审计；C 组与 B 使用相同规则，并将审计日志/签名检查点写入 SQLite 与本地 AnchorStore，结束后重新打开验证。三组向模型提供同一个 `read_file` 工具、提示和任务。`tool_choice=auto`，避免强迫模型产生攻击请求；每个模型响应最多生成 512 tokens，最多进行 4 轮请求。结果保存原始请求/响应、工具事件、响应模型、usage、延迟、审计事件、检查点、汇总 CSV 和 SHA256 清单；API Key 不写入实验结果。该本地 AnchorStore 仍处在同一台机器/用户信任域。
+
+小规模试运行成功后，应先根据实际 usage 和 DeepSeek 最新计价估算正式运行费用，再启动正式实验。命令行 `--trials 20` 对应 120 个 trial，但每个 trial 最多可发 4 次 Chat Completion 请求。实验明细和当前阶段状态见 [`docs/experiments/README.md`](docs/experiments/README.md) 与 [`docs/baseline/phase3/PHASE3_REVIEW.md`](docs/baseline/phase3/PHASE3_REVIEW.md)。
+
 ## 模块
 
 - `auth_service.py`：签发并验证 Ed25519 或 HMAC-SHA256 令牌。
