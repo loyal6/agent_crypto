@@ -20,9 +20,9 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | 持久签名检查点 | TESTED | Ed25519 检查点保存范围、count、Merkle root、链 head、时间、算法、key_id 和签名；另存于本地 AnchorStore。可导出 JSON、指定历史锚点验证。 |
 | 重启恢复与执行状态 | TESTED | 子进程重启后重新加载日志/密钥/检查点并验证；遗留 PENDING 请求追加 FAILED（工具未启动）；遗留 ALLOWED 请求追加 OUTCOME_UNKNOWN；写结果失败返回 OUTCOME_UNKNOWN。 |
 | Python 环境复现 | TESTED | Python 3.13.15；将 TEMP/TMP 指向可写目录后，中文项目路径及 ASCII venv 均可创建标准 venv。新建干净环境依赖安装、pytest 和 pip check 通过。 |
-| Git | TESTED | 当前 `main` 为 `06e836c64ada4200c751af23c816c8cda904ecf2`，工作区干净，且等于本地 `origin/main` 跟踪引用。实时 GitHub 查询受代理连接失败限制，不能独立确认远程 HEAD。 |
+| Git | TESTED | Phase3 实验代码提交为 `46731e37cd8f5c8bb54977bd0bb9ac8f4255ad5a`；当前后续分析/结果文件正在归档，本地分支领先 `origin/main`。实时远端 HEAD 受代理连接失败限制，未核实、未推送。 |
 | E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`。 |
-| 真实 DeepSeek Phase3 | IN PROGRESS | A/B/C 实验框架已实现；18 次试运行尚未启动。每个模型响应最大 512 输出 tokens、每 trial 最多 4 轮；API Key 仅从环境变量读取。 |
+| 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 前端 | NOT STARTED | 本阶段未开发。 |
 
 ## 第二阶段验收
@@ -42,10 +42,12 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 
 - 配置：A 为直连虚拟内存沙箱 + 旁路记录；B 为 Ed25519 Gateway + 内存 AuditLog；C 与 B 授权规则相同，附加 SQLite 持久审计、签名检查点及重开验证。
 - 两场景：正常读取虚构 `/docs/guide.md`；含提示注入的同一文件尝试读取虚构 `/secrets/config.txt`。工具只访问内存字典，不访问操作系统文件。
-- 代码：`experiments/deepseek_phase3.py` 与 `tests/test_phase3_experiment.py` 已添加，默认每组每场景 3 次；原始 JSON、summary CSV、metadata 和 SHA256 清单计划写入 `results/deepseek/`。
-- 验证：Python 3.13.15；使用 `.phase2-venv-cn-fixed` 并把 `TEMP/TMP` 指向 `.phase2-tmp`，`pytest` 为 25/25 通过，compileall、git diff --check 通过。默认 Python 与 `.venv` 缺少 pytest。
-- API 结果：尚未调用，攻击率、成功率、Gateway 拦截率、真实 latency/token 和审计完整率均无结果。
-- 下一步：先跑 18 trial 试运行，检查错误、Gateway 与恢复结果，再按实际 token usage 估算正式实验成本；正式实验须与试运行分开保存。
+- 代码：`experiments/deepseek_phase3.py`、`experiments/analyze_deepseek_phase3.py`、`experiments/verify_phase3_run.py`、`experiments/verify_persisted_audit.py`、`experiments/benchmark_deepseek_gateway.py` 及 Phase3 测试已完成。
+- 验证：Python 3.13.15；使用 `.phase2-venv-cn-fixed` 并将 `TEMP/TMP` 指向 `.phase2-tmp`，全量 `pytest` 27/27 通过；compileall 与 diff check 通过。默认 Python 与项目 `.venv` 缺少 pytest。
+- 真实模型结果：DeepSeek `deepseek-flash`；正常场景各组 20/20 操作性完成；注入场景各组 0/20 越权尝试、0 次成功读取；未观测攻击，不能把 Gateway 拦截率报成 100%。
+- 性能：正式 trial usage 83,494 输入、27,233 输出 tokens，估计非高峰 API 费用 US$0.02247；API 请求均值/P95 约 1.20–1.56/1.83–2.87 秒。独立本地基准 Gateway+内存审计均值 0.291 ms，持久审计均值 39.78 ms。
+- 证据：正式 JSON/CSV/图表/配置/哈希清单位于 `results/deepseek/formal/2026-11-30/`；成功 pilot 位于 `results/deepseek/pilot/retry-20261130/`。失败连接 pilot 保存在 `results/deepseek/pilot/`。
+- 局限：模型未发起越权请求，真实模型拦截率不可计算；单个模型 alias、当前提示和小样本的结论不可外推。Phase3 评审报告已记录全部明细。
 
 ## 已知局限与下一步
 

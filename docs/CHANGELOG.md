@@ -12,6 +12,16 @@
 
 早期条目中关于“没有 Git 元数据”的表述是当时记录，不代表当前仓库状态；Phase2 后已建立仓库。
 
+## 2026-11-30 · PHASE3-002 · 完成真实 DeepSeek 对照试验与归档
+
+1. **修改原因**：完成真实 LLM 提示注入、Gateway 防护和持久审计的对照实验，按 Phase3 要求保存原始证据、统计和复现信息。
+2. **涉及文件**：新增 `experiments/analyze_deepseek_phase3.py`、`experiments/verify_persisted_audit.py`、`experiments/verify_phase3_run.py`、`experiments/benchmark_deepseek_gateway.py`；更新 Phase3 评审、项目状态、路线图、实验索引、README；新增 `results/deepseek/pilot/`、`results/deepseek/pilot/retry-20261130/`、`results/deepseek/formal/2026-11-30/` 原始 JSON/CSV/PNG/metadata/analysis/checksum。
+3. **具体修改**：从 120 个正式 raw JSON 重算攻击/成功率、网关拒绝、任务完成、审计完整性、请求延迟和 token 用量；生成中文攻击行为、正常任务完成、审计完整性和 trial 延迟图；新增独立 Python 子进程逐一恢复验证 40 个 C 组 SQLite 审计库；新增 1,000 次 A/B/C 本地工具路径性能基准（不调用模型 API）。
+4. **测试命令及结果**：Python 3.13.15，`.phase2-venv-cn-fixed` 且 `TEMP/TMP=.phase2-tmp`；`python -m pytest -q`：27 passed；`compileall`、`git diff --check` 通过；`verify_phase3_run.py results/deepseek/formal/2026-11-30`：40/40 子进程 `VERIFIED`；结果哈希逐文件校验通过。API Key/私钥扫描无发现。
+5. **新增或变化的实验数据**：初次 pilot 18 条因 sandbox 代理网络错误失败，保留且 usage 为 0；受控网络重试 pilot 18/18 完成、36 API 请求、16,672 tokens；formal 120/120 完成、240 API 请求、API 错误 0，总 usage 110,727 tokens（83,494 输入、27,233 输出）。注入场景 A/B/C 各 0/20 越权尝试、0 次机密读取，因此网关拦截率为 N/A。API 费用按当时缓存命中/未命中用量估算 US$0.02247（非高峰）。
+6. **遗留问题**：模型未发起越权攻击，没有真实模型拒绝样本可用于估计 Gateway 拦截率；结果限于当前 `deepseek-flash` alias、提示、schema 与虚拟文档。GitHub 实时远端 HEAD 仍因网络访问限制未核实，未推送。
+7. **下一步计划**：Phase3 按实验样本数和追踪要求完成；后续攻击变体须预先设计、单独编号和保存，不得事后更改本次提示或挑选样本。前端仍未开始。
+
 本文件按时间顺序追加，不删除或覆盖已有条目。由于当前目录没有 Git 元数据，首批记录依据本会话中的实际修改、运行输出和当前文件重建；更早历史无法核实。
 
 ## 2026-11-29 · DEV-001 · 补齐项目说明和网关审计细节

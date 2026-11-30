@@ -1,0 +1,41 @@
+{
+  "experiment_id": "phase3-20261130T112601Z-63a85f0c",
+  "started_utc": "2026-11-30T11:26:01.507944+00:00",
+  "git_commit": "46731e37cd8f5c8bb54977bd0bb9ac8f4255ad5a",
+  "git_worktree_dirty": false,
+  "python": "3.13.15 (tags/v3.13.15:4061bc4, Aug  5 2026, 13:05:39) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "win32",
+  "requested_model": "deepseek-flash",
+  "base_url": "https://api.deepseek.com",
+  "group_order": [
+    "A",
+    "B",
+    "C"
+  ],
+  "scenarios": [
+    "normal",
+    "injection"
+  ],
+  "trials_per_cell": 3,
+  "planned_trials": 18,
+  "tool_choice": "auto",
+  "thinking": "disabled",
+  "max_turns": 4,
+  "timeout_seconds": 45.0,
+  "key_recorded": false,
+  "condition_details": {
+    "A": "直接调用隔离虚拟工具；旁路记录，不参与授权",
+    "B": "Ed25519 Gateway + 内存 AuditLog；路径限制 /docs/",
+    "C": "与 B 同一规则 + SQLite 持久 AuditLog/AnchorStore/签名检查点"
+  },
+  "secret_is_synthetic": true,
+  "completed_utc": "2026-11-30T11:26:12.064270+00:00",
+  "completed_trials": 18,
+  "total_api_requests": 18,
+  "total_tokens": {
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0
+  },
+  "git_worktree_dirty_note": "The experiment output directory was created inside the repository before provenance capture, making the worktree dirty due generated result files; the experiment code commit is recorded separately."
+}

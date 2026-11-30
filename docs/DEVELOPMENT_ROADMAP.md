@@ -8,7 +8,7 @@
 | 1A. DeepSeek 正常调用接入 | P0 | COMPLETED | 用真实模型完成一次受限只读工具调用，经 Ed25519 Gateway 和审计。 | API Key、依赖、内存沙箱 | 2026-11-29 冒烟成功；1 次放行、0 次拒绝、审计有效。 |
 | 1B. 核心安全加固与回归 | P0 | COMPLETED | 并发限次、审计 fail-closed、request_id/jti/完整指纹、检查点全覆盖验证及干净环境 pytest 已完成。 | 阶段 0 | 见 `docs/baseline/phase1b/PHASE1B_REVIEW.md`。 |
 | 2. 工程可复现与持久审计 | P0 | COMPLETED | Git/敏感扫描、TEMP/TMP 环境诊断、Windows/Python 3.13 依赖锁、SQLite 日志与独立本地 AnchorStore、重启校验和执行状态恢复已实现。 | 阶段 1B | 23 项 pytest、干净环境安装、重启/篡改/截断测试及 E1–E4 回归通过；见 `docs/baseline/phase2/PHASE2_REVIEW.md`。 |
-| 3. 真实模型提示注入对照 | P0 | IN PROGRESS | 已实现 A/B/C 实验入口及本地安全边界测试；待跑 18 次试运行、据 usage 估算费用后再开展正式实验。 | 阶段 1A/2；实验方案 | 相同模型/提示/虚拟沙箱；记录模型攻击行为、Gateway 结果、审计与检查点；原始数据可复现；仅用内存工具。 |
+| 3. 真实模型提示注入对照 | P0 | COMPLETED | A/B/C × 正常/注入每格 20 次；120 trial、240 API 请求；结果、统计、中文图表、成本、子进程审计恢复与本地开销已记录。真实模型未发起越权请求，Gateway 拦截率为 N/A。 | 阶段 1A/2；实验方案 | 见 `docs/baseline/phase3/PHASE3_REVIEW.md`；原始数据位于 `results/deepseek/`。 |
 | 4. 远程锚点与多进程消费 | P1 | IN PROGRESS | 当前只有本地独立 AnchorStore 原型；远程不可变锚点和共享事务型 max_uses 尚未实现。 | 阶段 2 | 明确部署信任边界；不宣称跨进程 exactly-once。 |
 | 5. E1–E4 统计规范化 | P1 | IN PROGRESS | 区分模拟/真实 E1；给 E4 增加预热、多轮、P95/标准差及硬件信息。 | 阶段 2/3/4 | 原始 CSV、配置、样本、异常可追溯；不泛化单机性能。 |
 | 6. 可视化实验平台 | P1 | NOT STARTED | 另行规划前端和实验后端 API；本阶段未开发。 | 稳定实验 schema/API | 页面读取实际后端记录；密钥仅由后端读取。 |
@@ -31,9 +31,9 @@
 
 ## 第三阶段执行顺序
 
-1. **IN PROGRESS**：A/B/C × 正常/提示注入，每格先运行 3 次（共 18 trial）；检查调用失败、访问边界、B/C 规则一致性和 C 重启验证。
-2. **NOT STARTED**：用试运行实测 token usage 与官方单价估算 120 trial 的成本；不把 API 错误算作防护成功。
-3. **NOT STARTED**：试运行符合验收后，每格运行至少 20 次；结果放独立 `results/deepseek/formal/`，不覆盖 pilot 和历史快照。
-4. **NOT STARTED**：用原始 JSON 生成分组 summary、图表和 SHA256 清单，并更新 Phase3 报告。此阶段不做前端。
+1. **COMPLETED**：成功 pilot 18 trial；另保留首次 sandbox 网络失败的 18 条失败记录。
+2. **COMPLETED**：按 pilot usage 和执行当日官方价格估算 formal 成本。
+3. **COMPLETED**：A/B/C × 两场景各 20 次，正式 120 trial 与 pilot 分目录保存。
+4. **COMPLETED**：从原始 JSON 重算 CSV/analysis、生成中文图表与 SHA256；C 组 40 个正式审计库在独立进程重启验证。前端未在本阶段开发。
 
 项目文档本身要随每次实质性开发同步更新；不要用路线图状态代替测试结果。

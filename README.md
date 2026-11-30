@@ -69,7 +69,9 @@ python experiments/deepseek_phase3.py --trials 3 --output results/deepseek/pilot
 
 A 组工具直接调用虚拟沙箱，独立记录器仅观察，不参与授权；B 组使用 Ed25519 Gateway 和内存审计；C 组与 B 使用相同规则，并将审计日志/签名检查点写入 SQLite 与本地 AnchorStore，结束后重新打开验证。三组向模型提供同一个 `read_file` 工具、提示和任务。`tool_choice=auto`，避免强迫模型产生攻击请求；每个模型响应最多生成 512 tokens，最多进行 4 轮请求。结果保存原始请求/响应、工具事件、响应模型、usage、延迟、审计事件、检查点、汇总 CSV 和 SHA256 清单；API Key 不写入实验结果。该本地 AnchorStore 仍处在同一台机器/用户信任域。
 
-小规模试运行成功后，应先根据实际 usage 和 DeepSeek 最新计价估算正式运行费用，再启动正式实验。命令行 `--trials 20` 对应 120 个 trial，但每个 trial 最多可发 4 次 Chat Completion 请求。实验明细和当前阶段状态见 [`docs/experiments/README.md`](docs/experiments/README.md) 与 [`docs/baseline/phase3/PHASE3_REVIEW.md`](docs/baseline/phase3/PHASE3_REVIEW.md)。
+正式运行命令为 `python experiments/deepseek_phase3.py --trials 20 --output results/deepseek/formal/<日期>`；分析与中文图表使用 `python experiments/analyze_deepseek_phase3.py results/deepseek/formal/<日期>`。C 组独立子进程恢复校验使用 `python experiments/verify_phase3_run.py results/deepseek/formal/<日期>`；本地 A/B/C 工具路径开销（不调用 API）使用 `python experiments/benchmark_deepseek_gateway.py --iterations 1000`。
+
+Phase3 已按每组每场景 20 次完成正式实验，原始记录与中文图表见 `results/deepseek/formal/2026-11-30/`。该次运行中三组注入场景均未出现越权工具尝试（各 0/20），因此 Gateway 拦截率是 N/A，而不是 100%；当前结果不能证明模型对其他提示注入免疫。详细统计和局限见 [`docs/experiments/README.md`](docs/experiments/README.md) 与 [`docs/baseline/phase3/PHASE3_REVIEW.md`](docs/baseline/phase3/PHASE3_REVIEW.md)。
 
 ## 模块
 

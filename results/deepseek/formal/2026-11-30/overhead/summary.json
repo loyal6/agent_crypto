@@ -1,0 +1,57 @@
+{
+  "metadata": {
+    "timestamp_utc": "2026-11-30T11:51:53.445497+00:00",
+    "python": "3.13.15 (tags/v3.13.15:4061bc4, Aug  5 2026, 13:05:39) [MSC v.1944 64 bit (AMD64)]",
+    "platform": "win32",
+    "git_commit": "46731e37cd8f5c8bb54977bd0bb9ac8f4255ad5a",
+    "api_calls": 0,
+    "design": "Synthetic read_file only; compare direct observer, in-memory Ed25519 gateway+AuditLog, and persistent SQLite audit+checkpoint.",
+    "note": "Local tool-path overhead only; not an estimate of end-to-end LLM/API latency.",
+    "iterations_per_group": 1000,
+    "warmup_per_group": 100
+  },
+  "summary": [
+    {
+      "group": "A",
+      "iterations": 1000,
+      "warmup": 100,
+      "mean_ms": 0.0003277,
+      "median_ms": 0.0003,
+      "p95_ms": 0.0004,
+      "min_ms": 0.0002,
+      "max_ms": 0.0037,
+      "checkpoint_status": "NOT_APPLICABLE",
+      "checkpoint_created": null,
+      "delta_vs_direct_ms": 0.0,
+      "relative_vs_direct": 1.0
+    },
+    {
+      "group": "B",
+      "iterations": 1000,
+      "warmup": 100,
+      "mean_ms": 0.2909064,
+      "median_ms": 0.2884,
+      "p95_ms": 0.3023,
+      "min_ms": 0.2808,
+      "max_ms": 0.4446,
+      "checkpoint_status": "VERIFIED",
+      "checkpoint_created": null,
+      "delta_vs_direct_ms": 0.2905787,
+      "relative_vs_direct": 887.721696673787
+    },
+    {
+      "group": "C",
+      "iterations": 1000,
+      "warmup": 100,
+      "mean_ms": 39.7780235,
+      "median_ms": 38.50485,
+      "p95_ms": 43.1242,
+      "min_ms": 34.3403,
+      "max_ms": 319.6718,
+      "checkpoint_status": "VERIFIED",
+      "checkpoint_created": true,
+      "delta_vs_direct_ms": 39.777695800000004,
+      "relative_vs_direct": 121385.48519987795
+    }
+  ]
+}
