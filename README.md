@@ -16,9 +16,21 @@
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
+python -m pytest -q
 ```
 
-干净环境验证使用 Python 3.13.15、`requirements-dev.txt`（pytest 9.2.0；cryptography 50.0.2、pandas 3.1.1、matplotlib 3.11.2、openai 3.60.0）。在本项目当前 Windows 中文路径下，标准 `venv` 的 `ensurepip` 初始化失败；Phase1B 用 `--without-pip` 创建临时 venv 并引导安装 pip 后完成依赖安装和 pytest 验证。该路径相关问题尚未解决，故不能据此声称标准命令在所有环境可直接使用。具体记录见 `docs/baseline/phase1b/PHASE1B_REVIEW.md`。
+如 `venv` 初始化提示 `ensurepip` 失败，先检查 `%TEMP%`/`%TMP%` 是否可写。当前受限环境的已复现错误为 `PermissionError: [Errno 13]`，wheel 被复制到系统临时目录时失败；中文项目路径与 ASCII venv 路径均会发生。将临时目录设为项目内可写目录后，两种路径均成功：
+
+```powershell
+New-Item -ItemType Directory -Force .phase2-tmp | Out-Null
+$env:TEMP = (Resolve-Path .phase2-tmp).Path
+$env:TMP = $env:TEMP
+python -m venv .venv
+```
+
+随后按上面的命令激活环境、安装依赖并运行 pytest。若暂时无法使用标准 ensurepip，可先用 `python -m venv --without-pip .venv` 创建环境，再从可用 pip wheelhouse 引导安装 pip；不要直接从未经验证的网络脚本安装 pip。
+
+已记录一份针对 **Windows x64 / Python 3.13** 的完整依赖锁 `requirements-windows-py313.lock.txt`，基于 Python 3.13.15 测试环境的 `pip freeze`。需要完全复现该版本组合时运行 `python -m pip install -r requirements-windows-py313.lock.txt`。通用 `requirements-dev.txt` 仍用于其他受支持 Python 环境。当前执行沙箱禁止访问配置的本地 PyPI 代理，因此本轮未能从索引再次下载依赖；Phase1B 的干净环境安装记录仍可查阅。
 
 ## 运行实验
 
@@ -57,9 +69,24 @@ python experiments/deepseek_smoke.py
 
 ## 安全边界与解释
 
-工具网关按用户预先签发的权限强制执行限制，不能阻止授权范围内的误用。Ed25519 网关只需公钥；HMAC 网关必须持有共享密钥。审计检查点由进程内随机生成的密钥签名，若要抵抗整个日志尾部被删除，最新检查点必须保存在日志系统之外。E3 中对重算哈希链后的篡改，检查点可定位到受影响批次起点，不保证定位到批次内的精确记录。项目不覆盖授权服务被攻破、私钥泄露或侧信道攻击。
+工具网关按用户预先签发的权限强制执行限制，不能阻止授权范围内的误用。Ed25519 网关只需公钥；HMAC 网关必须持有共享密钥。E3 中对重算哈希链后的篡改，检查点可定位到受影响批次起点，不保证定位到批次内的精确记录。项目不覆盖授权服务被攻破、私钥泄露或侧信道攻击。
 
-Gateway 对令牌使用计数和审计调用的同步锁只保证单进程内原子性；多进程部署需要共享的事务型存储。Gateway 在审计未配置或审计写入失败时会拒绝工具执行。审计仍是内存日志，进程退出后不具备持久化保证。
+Gateway 的进程内锁只保证单进程线程间使用次数互斥；使用 `PersistentAuditLog` 时会在重启后从持久审计记录恢复已授权的令牌使用次数，但多进程并发仍需共享的事务型消费接口。Gateway 在审计未配置或执行前审计写入失败时会拒绝工具执行。
+
+## 持久化审计原型
+
+Gateway 可直接使用 `audit_store.PersistentAuditLog`：
+
+```python
+from audit_store import PersistentAuditLog
+
+audit = PersistentAuditLog("results/audit.sqlite3", batch=8)
+# 将 audit 传给 Gateway；需要停机前封存当前部分批次时调用：
+audit.checkpoint()
+print(audit.verify())
+```
+
+主日志存入 SQLite；签名检查点副本写入独立的 `AnchorStore` SQLite 文件，并可导出 JSON。Ed25519 签名密钥保存在独立 PEM 文件，数据库、锚点和密钥均由 `.gitignore` 排除。此“独立”仅指组件/文件分离，仍处于同一用户、进程和机器信任域；不抵抗整台机器或同一账户同时失陷。重启后加载状态并验证；遗留的 `PENDING`/`ALLOWED` 请求记为 `OUTCOME_UNKNOWN`。跨数据库提交无法提供分布式 exactly-once；冲突/部分提交会报告缺失或完整性错误，需人工恢复。
 
 ## 结果
 

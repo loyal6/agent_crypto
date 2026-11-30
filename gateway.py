@@ -19,6 +19,12 @@ class Gateway:
     def __init__(self, verifier, tools: dict, audit=None, clock=time.time):
         self.verifier, self.tools, self.audit, self.clock = verifier, tools, audit, clock
         self.uses = {}  # (jti, tool) -> consumed uses; protected by _lock
+        # Rebuild one-time-use state from durable allow decisions after restart.
+        for entry in getattr(audit, "entries", ()):
+            rec = entry.get("rec", {}) if isinstance(entry, dict) else {}
+            if rec.get("decision") == "allow" and rec.get("jti") and rec.get("tool"):
+                key = (rec["jti"], rec["tool"])
+                self.uses[key] = self.uses.get(key, 0) + 1
         # Process-local only. Multiple processes need shared transactional storage.
         self._lock = threading.RLock()
 
@@ -103,33 +109,43 @@ class Gateway:
             raise TokenError("recipient not allowed")
 
     def _record(self, session, tool, args, token, request_id,
-                decision, reason, jti=None):
+                decision, reason, jti=None, execution_status="PENDING",
+                validation_result="PENDING", scope=None, requested_at=None):
         if self.audit is None:
             raise AuditUnavailable("audit is not configured")
         try:
             self.audit.append({
                 "request_id": request_id,
                 "session": session,
+                "agent_id": session,
                 "tool": tool,
+                "action": tool,
+                "scope": scope,
+                "requested_at": self.clock() if requested_at is None else requested_at,
                 "args_digest": self._fingerprint(args),
                 "token": self._fingerprint(token),
                 "jti": jti,
                 "decision": decision,
+                "validation_result": validation_result,
+                "execution_status": execution_status,
                 "reason": reason,
             })
         except Exception as exc:
             raise AuditUnavailable("audit write failed") from exc
 
-    def _reject(self, session, tool, args, token, request_id, reason, jti=None):
+    def _reject(self, session, tool, args, token, request_id, reason, jti=None,
+                requested_at=None):
         try:
             self._record(session, tool, args, token, request_id,
-                         "deny", reason, jti)
+                         "deny", reason, jti, execution_status="DENIED",
+                         validation_result="DENIED", requested_at=requested_at)
         except AuditUnavailable:
             return {"ok": False, "error": "audit unavailable", "request_id": request_id}
         return {"ok": False, "error": reason, "request_id": request_id}
 
     def call(self, token, session, tool, args) -> dict:
         request_id = uuid.uuid4().hex
+        requested_at = self.clock()
         if self.audit is None:
             return {"ok": False, "error": "audit unavailable", "request_id": request_id}
 
@@ -138,25 +154,37 @@ class Gateway:
         with self._lock:
             claims = None
             try:
+                self._record(session, tool, args, token, request_id,
+                             "pending", "request received; authorization pending",
+                             execution_status="PENDING", validation_result="PENDING",
+                             requested_at=requested_at)
+            except AuditUnavailable:
+                return {"ok": False, "error": "audit unavailable",
+                        "request_id": request_id, "execution_status": "DENIED"}
+            try:
                 claims = self.verifier.verify(token)
                 jti = self._trusted_jti(claims)
                 key = self._check_claims(claims, session, tool, args)
             except TokenError as exc:
                 jti = self._trusted_jti(claims)
                 return self._reject(session, tool, args, token, request_id,
-                                    str(exc), jti)
+                                    str(exc), jti, requested_at)
             except Exception:
                 # Malformed but correctly signed claim structures must fail closed.
                 jti = self._trusted_jti(claims)
                 return self._reject(session, tool, args, token, request_id,
-                                    "malformed authorization request", jti)
+                                    "malformed authorization request", jti, requested_at)
 
             # Write an immutable authorization event before any tool side effect.
             try:
                 self._record(session, tool, args, token, request_id,
-                             "allow", "authorized; execution pending", jti)
+                             "allow", "authorized; execution pending", jti,
+                             execution_status="ALLOWED", validation_result="ALLOWED",
+                             scope=claims.get("constraints", {}).get(tool, {}),
+                             requested_at=requested_at)
             except AuditUnavailable:
-                return {"ok": False, "error": "audit unavailable", "request_id": request_id}
+                return {"ok": False, "error": "audit unavailable", "request_id": request_id,
+                        "execution_status": "DENIED"}
             self.uses[key] = self.uses.get(key, 0) + 1
 
             try:
@@ -164,18 +192,37 @@ class Gateway:
             except Exception as exc:
                 try:
                     self._record(session, tool, args, token, request_id,
-                                 "error", str(exc), jti)
+                             "error", str(exc), jti, execution_status="FAILED",
+                             validation_result="ALLOWED", requested_at=requested_at)
                 except AuditUnavailable:
+                    self._record_outcome_unknown(session, tool, args, token, request_id,
+                                                 jti, requested_at, "failure outcome write failed")
                     return {"ok": False, "error": "audit unavailable after tool error",
-                            "request_id": request_id}
+                            "request_id": request_id, "execution_status": "OUTCOME_UNKNOWN"}
                 return {"ok": False, "error": f"tool error: {exc}",
-                        "request_id": request_id}
+                        "request_id": request_id, "execution_status": "FAILED"}
 
             try:
                 self._record(session, tool, args, token, request_id,
-                             "result", "tool completed", jti)
+                             "result", "tool completed", jti,
+                             execution_status="EXECUTED", validation_result="ALLOWED",
+                             requested_at=requested_at)
             except AuditUnavailable:
-                # The pre-execution allow event remains as an auditable intent.
+                self._record_outcome_unknown(session, tool, args, token, request_id,
+                                             jti, requested_at, "result event write failed")
                 return {"ok": False, "error": "audit unavailable after execution",
-                        "request_id": request_id, "executed": True}
-            return {"ok": True, "result": result, "request_id": request_id}
+                        "request_id": request_id, "executed": True,
+                        "execution_status": "OUTCOME_UNKNOWN"}
+            return {"ok": True, "result": result, "request_id": request_id,
+                    "execution_status": "EXECUTED"}
+
+    def _record_outcome_unknown(self, session, tool, args, token, request_id,
+                                jti, requested_at, reason):
+        try:
+            self._record(session, tool, args, token, request_id,
+                         "outcome_unknown", reason, jti,
+                         execution_status="OUTCOME_UNKNOWN",
+                         validation_result="ALLOWED", requested_at=requested_at)
+        except AuditUnavailable:
+            # Earlier PENDING/ALLOWED event remains durable; recovery marks it unknown.
+            pass

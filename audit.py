@@ -1,6 +1,9 @@
 """审计日志：哈希链 + Merkle 树 + 签名检查点，以及完整性验证和包含证明。"""
 import time
 import threading
+import uuid
+import hashlib
+from cryptography.hazmat.primitives import serialization
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -9,7 +12,14 @@ from common import canon, sha256
 from merkle import inclusion_proof, leaf_hash, merkle_root, verify_inclusion
 
 ZERO = b"\x00" * 32
-CP_FIELDS = ("start", "end", "count", "root", "head")
+CP_FIELDS = ("checkpoint_id", "start", "end", "count", "root", "head",
+             "created_at", "sig_alg", "key_id")
+
+
+def _public_key_id(public_key):
+    raw = public_key.public_bytes(serialization.Encoding.Raw,
+                                  serialization.PublicFormat.Raw)
+    return hashlib.sha256(raw).hexdigest()
 
 
 class AuditLog:
@@ -21,6 +31,30 @@ class AuditLog:
         self.entries, self.checkpoints = [], []
         self.batch, self.clock, self._cp_end = batch, clock, 0
         self._lock = threading.RLock()
+        self.log_id = uuid.uuid4().hex
+        self.key_id = hashlib.sha256(self.public_key.public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw)).hexdigest()
+
+    def _persist_entry(self, entry, checkpoint=None):
+        """Persistence hook; in-memory AuditLog intentionally remains a no-op."""
+
+    def _persist_checkpoint(self, checkpoint):
+        """Persistence hook for an explicit checkpoint call."""
+
+    def _make_checkpoint(self):
+        start, end = self._cp_end, len(self.entries)
+        if end == start:
+            return None
+        body = {"checkpoint_id": uuid.uuid4().hex,
+                "start": start, "end": end, "count": end - start,
+                "root": merkle_root(self._leaves(start, end)).hex(),
+                "head": self.entries[end - 1]["hash"],
+                "created_at": round(self.clock(), 3),
+                "sig_alg": "Ed25519", "key_id": self.key_id}
+        cp = dict(body, sig=self._sk.sign(canon(body)).hex())
+        self.checkpoints.append(cp)
+        self._cp_end = end
+        return cp
 
     # ---- 哈希链：h_i = SHA256(h_{i-1} || 记录_i) ----
     def append(self, rec: dict) -> None:
@@ -28,22 +62,34 @@ class AuditLog:
             prev = bytes.fromhex(self.entries[-1]["hash"]) if self.entries else ZERO
             rec = dict(rec, seq=len(self.entries), ts=round(self.clock(), 3),
                        prev=prev.hex())
-            self.entries.append({"rec": rec, "hash": sha256(prev + canon(rec)).hex()})
+            entry = {"rec": rec, "hash": sha256(prev + canon(rec)).hex()}
+            old_cp_end = self._cp_end
+            self.entries.append(entry)
+            checkpoint = None
             if len(self.entries) - self._cp_end >= self.batch:
-                self.checkpoint()
+                checkpoint = self._make_checkpoint()
+            try:
+                self._persist_entry(entry, checkpoint)
+            except Exception:
+                self.entries.pop()
+                if checkpoint is not None:
+                    self.checkpoints.pop()
+                    self._cp_end = old_cp_end
+                raise
 
     # ---- 检查点：对一批记录建 Merkle 树，并对根签名 ----
     def checkpoint(self):
         with self._lock:
-            start, end = self._cp_end, len(self.entries)
-            if end == start:
+            old_cp_end = self._cp_end
+            cp = self._make_checkpoint()
+            if cp is None:
                 return None
-            root = merkle_root(self._leaves(start, end))
-            body = {"start": start, "end": end, "count": end - start,
-                    "root": root.hex(), "head": self.entries[end - 1]["hash"]}
-            cp = dict(body, sig=self._sk.sign(canon(body)).hex())
-            self.checkpoints.append(cp)
-            self._cp_end = end
+            try:
+                self._persist_checkpoint(cp)
+            except Exception:
+                self.checkpoints.pop()
+                self._cp_end = old_cp_end
+                raise
             return cp
 
     def _leaves(self, start, end, entries=None):
@@ -65,10 +111,13 @@ def verify_proof(public_key, p: dict) -> bool:
     """第三方只需要公钥、证明和那条记录的哈希，就能确认记录在日志里。"""
     try:
         cp = p["checkpoint"]
-        if (not isinstance(cp["start"], int) or not isinstance(cp["end"], int)
-                or not isinstance(cp["count"], int)
+        if (not isinstance(cp["start"], int) or isinstance(cp["start"], bool)
+                or not isinstance(cp["end"], int) or isinstance(cp["end"], bool)
+                or not isinstance(cp["count"], int) or isinstance(cp["count"], bool)
                 or cp["end"] <= cp["start"]
-                or cp["count"] != cp["end"] - cp["start"]):
+                or cp["count"] != cp["end"] - cp["start"]
+                or cp["sig_alg"] != "Ed25519"
+                or cp["key_id"] != _public_key_id(public_key)):
             return False
         public_key.verify(bytes.fromhex(cp["sig"]), canon({k: cp[k] for k in CP_FIELDS}))
         path = []
@@ -136,6 +185,9 @@ def verify_log(entries, checkpoints, public_key, anchor=None) -> dict:
             return result("INVALID_CHECKPOINT", covered_end, "malformed checkpoint", covered_end)
         try:
             start, end, count = cp["start"], cp["end"], cp["count"]
+            if (cp["sig_alg"] != "Ed25519"
+                    or cp["key_id"] != _public_key_id(public_key)):
+                raise ValueError("unsupported signature algorithm")
             sig = bytes.fromhex(cp["sig"])
             public_key.verify(sig, canon({k: cp[k] for k in CP_FIELDS}))
         except (InvalidSignature, KeyError, TypeError, ValueError):

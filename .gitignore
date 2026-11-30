@@ -1,5 +1,8 @@
 .venv/
 .phase1b-venv/
+.phase2-venv*/
+.phase2-tmp/
+.phase2-pytest-*/
 venv/
 __pycache__/
 *.py[cod]
@@ -9,3 +12,7 @@ __pycache__/
 !.env.example
 *.pem
 *.key
+*.sqlite3
+*.sqlite3-*
+*.db
+*.tmp
