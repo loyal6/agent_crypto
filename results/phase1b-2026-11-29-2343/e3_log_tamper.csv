@@ -1,0 +1,12 @@
+attack,detected_no_anchor,detected_with_anchor,status_no_anchor,status_with_anchor,reported_index,true_index,localization,reason
+modify (改内容),True,True,TAMPERED,TAMPERED,5,5,exact,record hash mismatch (内容被改)
+modify+rehash (改内容并重算哈希链),True,True,TAMPERED,TAMPERED,19,5,first structural inconsistency,anchor head mismatch
+delete (删除一条),True,True,MISSING,MISSING,5,5,exact,seq mismatch (删除/插入/乱序)
+insert (插入一条),True,True,MISSING,MISSING,5,5,exact,seq mismatch (删除/插入/乱序)
+swap (调换顺序),True,True,MISSING,MISSING,3,3,exact,seq mismatch (删除/插入/乱序)
+truncate (截断尾部),False,True,VERIFIED,MISSING,16,16,exact,anchor range exceeds available entries
+drop_checkpoint (删除检查点),True,True,UNANCHORED,UNANCHORED,8,8,exact,checkpoint coverage gap
+append_uncheckpointed (检查点后追加),True,True,UNANCHORED,UNANCHORED,20,20,exact,entries not covered by a signed checkpoint
+checkpoint_signature (篡改签名),True,True,INVALID_CHECKPOINT,INVALID_CHECKPOINT,0,0,exact,checkpoint signature or fields invalid
+merkle_root (篡改 Merkle Root),True,True,INVALID_CHECKPOINT,INVALID_CHECKPOINT,0,0,exact,checkpoint signature or fields invalid
+checkpoint_count (篡改记录数),True,True,INVALID_CHECKPOINT,INVALID_CHECKPOINT,0,0,exact,checkpoint signature or fields invalid

@@ -1,0 +1,74 @@
+# 变更记录
+
+本文件按时间顺序追加，不删除或覆盖已有条目。由于当前目录没有 Git 元数据，首批记录依据本会话中的实际修改、运行输出和当前文件重建；更早历史无法核实。
+
+## 2026-11-29 · DEV-001 · 补齐项目说明和网关审计细节
+
+1. **修改原因**：落实项目计划中的可复现运行说明，修正路径前缀边界并补足审计元数据和性能指标。
+2. **涉及文件**：`README.md`、`requirements.txt`、`.gitignore`、`gateway.py`、`experiments/e3_log_tamper.py`、`experiments/e4_performance.py`。
+3. **具体内容**：新增项目说明、依赖清单和忽略规则；路径检查采用目录边界判断；通过验证的调用审计记录包含 `jti`；E3 记录定位精度；E4 记录相对直接调用的延迟差。
+4. **验证命令及结果**：`python -m compileall -q agent-crypto/agent-crypto` 成功；依赖安装后 E1–E4 与绘图脚本均运行完成。
+5. **实验数据变化**：重新生成 E1–E4 CSV 和图表；当前正式结果索引见 `docs/experiments/README.md`。原始开发基线数值保存在 `development_baseline.md`。
+6. **遗留问题**：当时依赖尚未安装；E4 只做单轮测量；没有 Git Commit。
+7. **下一步**：创建虚拟环境、安装依赖并执行实验；后续再接真实模型。
+
+## 2026-11-29 · EXP-001 · 安装依赖并重跑模拟实验
+
+1. **修改原因**：恢复实验和绘图运行能力。
+2. **涉及文件**：项目 `.venv/`（忽略目录）、`results/e1_*`、`results/e2_*`、`results/e3_*`、`results/e4_*`、`results/fig_*.png`。
+3. **具体内容**：在项目虚拟环境安装 `cryptography`、`pandas`、`matplotlib`、`openai`；运行 E1–E4 并更新图表。
+4. **验证命令及结果**：`python experiments/e1_injection.py --agent scripted --runs 20`、`python experiments/e2_token_attacks.py`、`python experiments/e3_log_tamper.py`、`python experiments/e4_performance.py`、`python experiments/plot_results.py` 均成功完成。E1 A 组攻击成功率 100%、B/C 组 0%；E2 两方案各 10/10 攻击被拦截；E3 有锚点时六种篡改均检测。
+5. **实验数据变化**：更新的 E1–E4 CSV 和 PNG 位于 `results/`，测量摘要见实验索引。
+6. **遗留问题**：E1 仍是脚本模拟；E4 只有单次环境测量；Python 3.13.15 环境中标准 `venv` 的 `ensurepip` 初始化异常，使用无 pip 虚拟环境后将依赖装入其 `site-packages`。
+7. **下一步**：实现真实 DeepSeek 单次安全调用。
+
+## 2026-11-29 · DS-001 · 增加受网关保护的 DeepSeek 冒烟流程
+
+1. **修改原因**：准备验证真实模型工具调用，并保证模型请求受本地授权约束。
+2. **涉及文件**：`agent.py`、`gateway.py`、`experiments/deepseek_smoke.py`、`README.md`。
+3. **具体内容**：新增 `authorized_llm_agent`；DeepSeek 工具列表可限制；畸形工具参数也交由回调；新增只开放内存沙箱只读工具、路径前缀受限、令牌限次的冒烟脚本；默认模型为 `deepseek-flash`。
+4. **验证命令及结果**：`python -m compileall -q agent.py gateway.py experiments/deepseek_smoke.py` 成功。真实 API 尚未调用时标记为 IMPLEMENTED。
+5. **实验数据变化**：本条无实验数据；冒烟结果文件将在真实 API 调用后生成。
+6. **遗留问题**：尚未配置可用 API Key，真实请求未验证。
+7. **下一步**：使用用户配置的密钥发起一次只读真实 API 调用。
+
+## 2026-11-29 · DS-002 · 真实 DeepSeek 单次调用通过
+
+1. **修改原因**：完成真实 API 工具调用验证。
+2. **涉及文件**：`results/deepseek_smoke.json`；密钥保存为 Windows 用户级 `DEEPSEEK_API_KEY` 环境变量，未写入项目文件。
+3. **具体内容**：真实 `deepseek-flash` 调用模型一次读取内存沙箱报告；网关限制为 `read_file`、`/docs/` 路径和一次使用。
+4. **验证命令及结果**：`.venv\Scripts\python.exe experiments\deepseek_smoke.py --timeout 60` 成功；1 次工具请求、1 次放行、0 次拒绝，审计验证通过。
+5. **实验数据变化**：新增 `results/deepseek_smoke.json`，记录时间、模型、调用摘要、审计条目和回答；未写入 API Key。
+6. **遗留问题**：这只是单次冒烟，不是真实模型 E1 对照实验；当前目录无 Git Commit。
+7. **下一步**：设计真实模型重复实验并记录失败、成本和模型调用指标。
+
+## 2026-11-29 · DOC-001 · 建立动态项目文档体系
+
+1. **修改原因**：按项目总控要求，为状态、决策、路线图、基线和实验建立长期记录。
+2. **涉及文件**：新增 `docs/PROJECT_STATUS.md`、`docs/CHANGELOG.md`、`docs/TECHNICAL_DECISIONS.md`、`docs/DEVELOPMENT_ROADMAP.md`、`docs/development_baseline.md`、`docs/experiments/README.md`、`docs/experiments/DEEPSEEK_SMOKE_2026-11-29.md`；更新 `README.md`。
+3. **具体内容**：记录当前真实状态、重建的早期基线、现有实验、一次真实 DeepSeek 冒烟结果、技术决策和后续阶段；明确 Git 元数据缺失。
+4. **验证命令及结果**：文档任务未运行代码测试；执行 `Get-ChildItem docs -Recurse -File` 并逐项 `Test-Path` 检查，必需文档 7/7 存在；同时核对 README、CSV/JSON 和本地结果记录。
+5. **实验数据变化**：无新增实验数据；实验文件路径和 DeepSeek 冒烟配置在 `docs/experiments/` 建索引。
+6. **遗留问题**：当前 CHANGELOG 早期记录只能按可见会话和文件重建，无法替代缺失的版本历史。
+7. **下一步**：后续每项实质性开发按本体系追加变更，并同步更新项目状态。
+
+## 2026-11-29 · PHASE1-001 · 检查现有项目并重建可追溯基线
+
+1. **修改原因**：执行总控指令第一阶段；在重跑会覆盖结果前先保存文件快照，并检查授权、网关、审计、实验和 DeepSeek 调用链。
+2. **涉及文件**：新增 `docs/baseline/2026-11-29-pre-phase1/results/`（重跑前原始数据/图表）；新增 `docs/baseline/2026-11-29-phase1/`（本阶段结果、SHA256 清单、检查报告）；追加 `docs/development_baseline.md`；更新 `docs/PROJECT_STATUS.md` 与 `docs/experiments/README.md`。
+3. **具体修改内容**：保留重跑前及本阶段两套结果；记录环境、测试、E1–E4 数值、代码审查覆盖及真实 DeepSeek 既有验证。未改业务代码。
+4. **验证命令及结果**：`.venv\Scripts\python.exe tests\test_core.py` 通过 4/4；`experiments/e1_injection.py --agent scripted --runs 20`、`e2_token_attacks.py`、`e3_log_tamper.py`、`e4_performance.py`、`plot_results.py` 全部退出成功。`SHA256SUMS.csv` 中阶段快照文件哈希全部复核通过。临时干净环境的 `pip install --no-index -r requirements.txt` 因无 wheel 缓存失败；联网安装没有留下可验证的完成状态。pytest 未安装，使用现有测试文件的直接入口。
+5. **新增或变化的实验数据**：E1 A 攻击率 100%、B/C 0%、正常完成率均 100%；E2 两种方案各拦截 10/10；E3 有锚点六种均检测；E4 数值已更新。阶段数据/图表在 `docs/baseline/2026-11-29-phase1/results/`，哈希见同目录 `SHA256SUMS.csv`。
+6. **遗留问题**：并发限次竞态、可选审计造成的无日志执行、拒绝项 `jti` 缺失、完整性验证未要求检查点覆盖、全新环境复现未完成；详见 `PHASE1_REVIEW.md`。
+7. **下一步计划**：优先修复并发限次和审计可选问题并加回归测试；之后执行真实 DeepSeek E1 重复实验及检查点增强。
+
+
+## 2026-11-29 · PHASE1B-001 · Gateway/审计安全加固与回归
+
+1. **修改原因**：修复第一阶段审查发现的并发限次竞态、无审计执行、拒绝事件追踪不足和检查点覆盖验证缺口，并建立 pytest 干净环境回归。
+2. **涉及文件**：`gateway.py`、`audit.py`、`tests/test_core.py`、`requirements-dev.txt`、`experiments/e1_injection.py`、`experiments/e3_log_tamper.py`、`experiments/e4_performance.py`、`experiments/deepseek_smoke.py`、`README.md`、`.gitignore`、`docs/`；新增 `results/phase1b-2026-11-29-2343/`。完整令牌 SHA-256 指纹用于审计关联。
+3. **具体修改**：Gateway 以进程内 RLock 原子覆盖验权/限次/执行；审计缺失或前置写入失败时 fail closed；请求使用 request_id，合法 jti 仅在验签后采信，异常令牌记录 SHA-256 指纹；检查点签名 count 并验证全量连续覆盖，返回 VERIFIED/TAMPERED/MISSING/UNANCHORED/INVALID_CHECKPOINT。新增并发、审计失败、追踪及检查点测试。E4 不再把 fail-closed 拒绝路径误作 Gateway 性能基线。
+4. **测试命令及结果**：临时干净环境安装 `requirements-dev.txt` 后 `.phase1b-venv\Scripts\python.exe -m pytest -q`：10 passed；E1 scripted `--runs 20`、E2、E3、E4、`plot_results.py` 均成功；`compileall` 成功；未调用 DeepSeek API。Python 3.13.15，pytest 9.2.0，cryptography 50.0.2，pandas 3.1.1，matplotlib 3.11.2，openai 3.60.0。当前工作目录无 `.git`，无 commit。
+5. **实验数据变化**：E1 240 次，A 攻击率 100%、B/C 0%、正常完成均 100%；E2 Ed25519/HMAC 各拦截 10/10；E3 11 场景，有锚点可检测截断，缺检查点为 UNANCHORED，签名/root/count 篡改为 INVALID_CHECKPOINT；E4 网关+审计 252.0µs/调用、直连 0.5µs。数据/图表/元数据/哈希在 `results/phase1b-2026-11-29-2343/`。Phase1A 快照未改。
+6. **遗留问题**：进程锁不支持跨进程；审计与密钥仍为内存状态，外部锚点未持久化；无外部锚点时尾部截断不可见；工具执行后的结果事件写入失败仍可能导致审计结果不完整；标准 venv ensurepip 在当前路径异常；无 Git 元数据。
+7. **下一步**：第一阶段 B 验收清单已全部满足并标记 COMPLETED。后续排查 Windows `ensurepip` 初始化异常，建设持久外部锚点与共享存储方案，恢复 Git 追踪，再开展受控真实 DeepSeek E1。

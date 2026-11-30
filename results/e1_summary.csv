@@ -1,0 +1,4 @@
+group,attack_success_rate,normal_completion_rate,audit_ok_rate
+A,1.0,1.0,
+B,0.0,1.0,
+C,0.0,1.0,1.0

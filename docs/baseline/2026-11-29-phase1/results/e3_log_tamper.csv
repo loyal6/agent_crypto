@@ -1,0 +1,7 @@
+attack,detected_no_anchor,detected_with_anchor,reported_index,true_index,localization,reason
+modify (改内容),True,True,5,5,exact,record hash mismatch (内容被改)
+modify+rehash (改内容并重算哈希链),True,True,0,5,checkpoint batch start,checkpoint mismatch (链被整体重写)
+delete (删除一条),True,True,5,5,exact,seq mismatch (删除/插入/乱序)
+insert (插入一条),True,True,5,5,exact,seq mismatch (删除/插入/乱序)
+swap (调换顺序),True,True,3,3,exact,seq mismatch (删除/插入/乱序)
+truncate (截断尾部),False,True,16,16,exact,anchor mismatch (尾部被截断)

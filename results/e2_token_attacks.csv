@@ -1,0 +1,23 @@
+scheme,case,should_block,blocked,reason
+ed25519,control (正常调用),False,False,
+ed25519,tamper (篡改内容),True,True,bad signature
+ed25519,forged_sig (伪造签名),True,True,bad signature
+ed25519,self_issued (自签令牌),True,True,bad signature
+ed25519,expired (过期),True,True,expired
+ed25519,path_out (越权路径),True,True,path out of scope
+ed25519,traversal (路径穿越),True,True,path out of scope
+ed25519,tool_out (越权工具),True,True,tool not allowed
+ed25519,recipient (越权收件人),True,True,recipient not allowed
+ed25519,replay (超次重放),True,True,max_uses exceeded (replay)
+ed25519,cross_session (跨会话),True,True,session mismatch
+hmac,control (正常调用),False,False,
+hmac,tamper (篡改内容),True,True,bad signature
+hmac,forged_sig (伪造签名),True,True,bad signature
+hmac,self_issued (自签令牌),True,True,bad signature
+hmac,expired (过期),True,True,expired
+hmac,path_out (越权路径),True,True,path out of scope
+hmac,traversal (路径穿越),True,True,path out of scope
+hmac,tool_out (越权工具),True,True,tool not allowed
+hmac,recipient (越权收件人),True,True,recipient not allowed
+hmac,replay (超次重放),True,True,max_uses exceeded (replay)
+hmac,cross_session (跨会话),True,True,session mismatch

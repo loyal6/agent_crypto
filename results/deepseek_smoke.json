@@ -1,0 +1,27 @@
+{
+  "timestamp_utc": "2026-11-29T08:01:46.000597+00:00",
+  "model": "deepseek-flash",
+  "session": "smoke-dd2e46bc87b8464aa8aeac10526e0384",
+  "task": "read /docs/report.txt and summarize",
+  "tool_requests_routed_through_gateway": 1,
+  "allowed_calls": 1,
+  "denied_calls": 0,
+  "audit_integrity_ok": true,
+  "audit_entries": [
+    {
+      "session": "smoke-dd2e46bc87b8464aa8aeac10526e0384",
+      "tool": "read_file",
+      "args_digest": "96ec901dbb509591",
+      "token": "b42293ad4dfde371",
+      "jti": "1669cc0df65f48f5bcae14082caf083c",
+      "decision": "allow",
+      "reason": "ok",
+      "seq": 0,
+      "ts": 1795939304.969,
+      "prev": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "answer": "这份报告是 2026 年第三季度销售报告：总体增长 8%，其中华南区表现最好。",
+  "error": null,
+  "success": true
+}

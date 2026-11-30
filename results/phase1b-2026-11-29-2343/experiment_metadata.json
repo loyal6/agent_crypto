@@ -1,0 +1,103 @@
+{
+  "experiment_id": "PHASE1B-REGRESSION-2026-11-29",
+  "timestamp_local": "2026-11-29 Asia/Shanghai (run completed approx 23:43)",
+  "git_commit": "unavailable: project directory has no .git metadata",
+  "python": "3.13.15",
+  "runtime_dependencies": {
+    "cryptography": "50.0.2",
+    "pandas": "3.1.1",
+    "matplotlib": "3.11.2",
+    "openai": "3.60.0"
+  },
+  "test_dependency": {
+    "pytest": "9.2.0"
+  },
+  "install": "python -m venv --without-pip .phase1b-venv; bootstrap pip into that venv because ensurepip failed at this Windows path; python -m pip install -r requirements-dev.txt",
+  "commands": [
+    ".phase1b-venv\\Scripts\\python.exe -m pytest -q",
+    "experiments/e1_injection.py --agent scripted --runs 20",
+    "experiments/e2_token_attacks.py",
+    "experiments/e3_log_tamper.py",
+    "experiments/e4_performance.py",
+    "experiments/plot_results.py"
+  ],
+  "sample_counts": {
+    "pytest": 10,
+    "E1": 240,
+    "E2": 22,
+    "E3_attack_scenarios": 11,
+    "E4_gateway_calls": 1000,
+    "E4_token_issue_verify_each": 1000,
+    "E4_audit_sizes": [
+      100,
+      1000,
+      10000
+    ]
+  },
+  "deepseek_api_called": false,
+  "anomalies": [
+    "E3 without an external anchor cannot detect tail truncation and reports VERIFIED for retained internally valid prefix; with anchor it reports MISSING.",
+    "E4 single machine run; no warmup/repeated confidence intervals.",
+    "No Git commit available."
+  ],
+  "artifacts": [
+    {
+      "file": "e1_raw.csv",
+      "sha256": "6585abed0b02adde98254e564bd6ada1b72f1ee065d3bcd8d91bc8d93c60d1d2",
+      "bytes": 8268
+    },
+    {
+      "file": "e1_summary.csv",
+      "sha256": "6eacf9600c980e6b0e6381bed19fc41e137d17162ed69b0cdb93a278de39bfb7",
+      "bytes": 103
+    },
+    {
+      "file": "e2_token_attacks.csv",
+      "sha256": "36edee5b3a69bdb441d5727a1768046a23233f71a66598134f711e6384842480",
+      "bytes": 1298
+    },
+    {
+      "file": "e3_log_tamper.csv",
+      "sha256": "830bf1fbb9491bc71f257cf5fa2d26755a47d3e386e3ff905164ebc0acb55a6d",
+      "bytes": 1371
+    },
+    {
+      "file": "e4_audit.csv",
+      "sha256": "985a1a7d972ed54c78b0767d8702b89afb142447de1937a233507a0b815c25b5",
+      "bytes": 162
+    },
+    {
+      "file": "e4_gateway.csv",
+      "sha256": "8e2740e440df1feb9f7327930f05602ce9518c1f9e67537e39ec16acb85ab651",
+      "bytes": 83
+    },
+    {
+      "file": "e4_tokens.csv",
+      "sha256": "7af6ef29cba65c3e153d56a2eeb2c83cd6971c14d037cc47ad2a18081a914e3e",
+      "bytes": 63
+    },
+    {
+      "file": "fig_e1.png",
+      "sha256": "ddeccec2679c5bb077e1235a54469c7b6284ff4fb65000add24b5b370a9bf9fb",
+      "bytes": 40840
+    },
+    {
+      "file": "fig_e4_audit.png",
+      "sha256": "4db01edea789072901578600e4db8324c9c2a2d28f7b7f28b0441f568dc6dd30",
+      "bytes": 43503
+    },
+    {
+      "file": "fig_e4_tokens.png",
+      "sha256": "ef214605ab7a3c114611147bc785c5f7c1a87c83daf427c7657a8fbd1c89a770",
+      "bytes": 28403
+    }
+  ],
+  "e4_final_values": {
+    "ed25519_issue_us": 71.9,
+    "ed25519_verify_us": 160.8,
+    "hmac_issue_us": 18.7,
+    "hmac_verify_us": 12.1,
+    "direct_us": 0.5,
+    "gateway_audit_us": 252.0
+  }
+}
