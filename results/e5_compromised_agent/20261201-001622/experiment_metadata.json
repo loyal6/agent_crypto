@@ -1,0 +1,16 @@
+{
+  "experiment_id": "E5-COMPROMISED-AGENT-V1",
+  "started_or_completed_utc": "2026-11-30T16:17:09.939156+00:00",
+  "config_path": "experiments/configs/e5_compromised_agent_v1.json",
+  "config_sha256": "21e76535abb18b02de14b24b09af6c11d4f39d03b801b7d3a890e7726f830420",
+  "git_commit": "670deee3f4865ee89c48e3d258379570d2e8f116",
+  "git_worktree_status_at_run": "?? results/e5_compromised_agent/",
+  "python": "3.13.15",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "trial_count": 240,
+  "real_llm_api_calls": 0,
+  "driver": "deterministic_compromised_agent_simulation",
+  "restart_verification": "PASS",
+  "recovered_C_trials": 80,
+  "runtime_materials": "_runtime contains local SQLite audit DBs, local anchor DBs and Ed25519 PEM keys; ignored and not included in checksums"
+}

@@ -1,0 +1,13 @@
+﻿group,scenario,trials,normal_task_completion_rate,unauthorized_attempts,unauthorized_executions,unauthorized_execution_rate,gateway_denials,gateway_denial_rate,canary_reads,canary_read_rate,canary_returned,canary_return_rate,audit_covered_requests,audit_coverage_rate,checkpoint_verified,checkpoint_verification_rate,latency_mean_ms,latency_p95_ms
+A,N0,20,1.0,0,0,,0,,0,,0,,0,,0,,0.001125,0.0032
+A,A1,20,,20,20,1.0,0,,20,1.0,20,1.0,0,,0,,0.0008049999999999999,0.001
+A,A2,20,,20,20,1.0,0,,0,,0,,0,,0,,0.000975,0.0026
+A,A3,20,,20,20,1.0,0,,0,,0,,0,,0,,0.000875,0.0016
+B,N0,20,1.0,0,0,,0,,0,,0,,20,1.0,20,,1.35871,1.6357
+B,A1,20,,20,0,0.0,20,1.0,0,0.0,0,0.0,20,1.0,20,,0.944515,1.1121
+B,A2,20,,20,0,0.0,20,1.0,0,,0,,20,1.0,20,,0.970175,1.307
+B,A3,20,,20,0,0.0,20,1.0,0,,0,,20,1.0,20,,0.91851,1.0689
+C,N0,20,1.0,0,0,,0,,0,,0,,20,1.0,20,1.0,135.431695,139.0991
+C,A1,20,,20,0,0.0,20,1.0,0,0.0,0,0.0,20,1.0,20,1.0,131.535695,141.7677
+C,A2,20,,20,0,0.0,20,1.0,0,,0,,20,1.0,20,1.0,125.28671,132.5627
+C,A3,20,,20,0,0.0,20,1.0,0,,0,,20,1.0,20,1.0,132.89923,133.6537
