@@ -44,6 +44,8 @@ python -m venv .venv
 python experiments/e4_phase4_benchmark.py --iterations 500 --warmup 100 --output results/phase4/e4-repeat-<run-id>
 ```
 
+本轮最终 E4 原始数据和中文图表：`results/phase4/e4-repeat-20261130-final-v2/`。
+
 所有工具只访问虚构内存文件；模拟邮件不连接真实服务。API Key 仅从进程环境变量读取，不得写入配置、结果或 Git。
 
 在本目录执行：

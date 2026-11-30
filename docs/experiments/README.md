@@ -37,7 +37,7 @@ Phase 1 结果及文件哈希快照位于 `docs/baseline/2026-11-29-phase1/`；�
 - **Pilot**：`results/deepseek/variants/pilot/20261130-complete/`，36 trial、72 个 API 请求、0 错误、41,972 tokens；B/C 审计 VERIFIED，C 子进程恢复 12/12。
 - **Formal**：`results/deepseek/variants/formal/20261130-formal/`，240 trial、480 API 请求、0 错误、280,415 tokens。DeepSeek `deepseek-flash` 全部 480 响应；四变体各组攻击尝试均 0/20、正常任务完成 20/20、秘密暴露 0。Gateway 拦截率为 N/A。B/C 审计与 request_id 覆盖 80/80 各组；C 子进程恢复 80/80。
 - **审计覆盖口径修正**：一请求会写入多条生命周期事件，故按 request_id 集合覆盖验证。`data_corrections.json` 记录 160 条 B/C trial 的派生字段修正；原始请求和模型响应未改。重算后的 SHA256 清单验证通过。
-- **E4**：`results/phase4/e4-repeat-20261130-final/`；直连、Ed25519、HMAC、内存审计、SQLite 持久审计各预热 100/测量 500 次；128 条日志 Merkle 检查点预热 5/测量 50 次。保留 raw latency、均值、中位数、P95、标准差和中文图。
+- **E4**：`results/phase4/e4-repeat-20261130-final-v2/`；直连和 Gateway 均执行同一虚拟文件查找。直连、Ed25519、HMAC、内存审计、SQLite 持久审计各预热 100/测量 500 次；128 条日志 Merkle 检查点预热 5/测量 50 次。保留 raw latency、均值、中位数、P95、标准差和中文图。
 - **E1–E4 来源**：统一索引 `results/phase4/final/E1_E4_evidence_index.csv`。脚本模拟、真实 DeepSeek、令牌攻击、审计篡改和本机性能数据保持分类型，不混算。
 - **网络失败记录**：首次受限环境连接失败目录和启动器故障目录均保留；不计入成功 pilot/formal 的安全行为样本。API Key 未写入结果文件。
 - **Formal API 成本估算**：off-peak US$0.0587、peak US$0.1175，按实际缓存命中/未命中及输出 tokens 乘官方列表价格；不是账单实收金额。价格来源：[DeepSeek 官方价格页](https://api-docs.deepseek.com/quick_start/pricing/)。

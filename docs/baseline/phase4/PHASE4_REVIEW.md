@@ -34,13 +34,13 @@
 - **E1 真实 API**：Phase3 120 条及 Phase4 240 条均单独保留。Phase4 四种变体合计 0/240 越权尝试、240/240 正常任务完成；不能据此推断其他模型或提示。
 - **E2 令牌安全**：Phase2 Ed25519 和 HMAC 各拦截 10/10 种预定义攻击，正常对照各 1/1 通过。
 - **E3 审计完整性**：Phase2 保留 11 种篡改/边界案例；Phase3 C 组 40/40、Phase4 pilot C 组 12/12、Phase4 formal C 组 80/80 的持久审计子进程恢复均验证通过。不同集合不合并成同一攻击率。
-- **E4 重复测量**：每常规路径预热 100 次、测量 500 次；128 条日志 Merkle 检查点与验证预热 5 次、测量 50 次。最终本机 mean/P95：直连 0.151/0.2 µs；Ed25519 验证 193.5/206.7 µs；HMAC 验证 16.3/18.1 µs；Gateway+内存审计 298.8/306.3 µs；Gateway+SQLite 审计 36,636/41,260 µs；Merkle 检查点+验证 2,180/2,351 µs。SQLite 抖动较明显，不能外推到其他机器或生产并发负载。
+- **E4 重复测量**：直连和 Gateway 路径均执行同一个虚拟内存文件字典查找。每常规路径预热 100 次、测量 500 次；128 条日志 Merkle 检查点与验证预热 5 次、测量 50 次。最终本机 mean/P95：直连 0.142/0.2 µs；Ed25519 验证 159.9/192.3 µs；HMAC 验证 12.4/14.0 µs；Gateway+内存审计 267.0/421.4 µs；Gateway+SQLite 审计 32,086.9/35,630.4 µs；Merkle 检查点+验证 1,952.7/2,893.7 µs。SQLite 和检查点有可见波动，不能外推到其他机器或生产并发负载。
 - 来源清单：`results/phase4/final/E1_E4_evidence_index.csv`。原始 Phase2 快照未覆盖，Phase3 原始目录未修改。
 
 ## 文件与验证
 
 - Phase4 pilot、formal 原始逐 trial JSON、汇总 CSV、分析 JSON、中文图表、配置哈希、检查点与 `SHA256SUMS.json` 位于 `results/deepseek/variants/`。
-- E4 原始逐次延迟、摘要、环境元数据、中文图表和 SHA256 位于 `results/phase4/e4-repeat-20261130-final/`。
+- E4 最终原始逐次延迟、摘要、环境元数据、中文图表和 SHA256 位于 `results/phase4/e4-repeat-20261130-final-v2/`；首轮对照测量也保留在相邻目录。基准代码 commit：`1e999f42182cb7e1e2aa34b4c882dcddb413f811`。
 - E1–E4 来源索引及哈希位于 `results/phase4/final/`。
 - 正式目录 SHA-256 清单验证通过；C formal 80/80 子进程验证通过；E4 Gateway 内存/持久审计和 Merkle 检查点均 VERIFIED。
 - pytest：31/31 通过；Phase4 代码 `py_compile` 和 `git diff --check` 通过。

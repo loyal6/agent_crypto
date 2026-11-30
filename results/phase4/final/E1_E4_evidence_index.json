@@ -69,9 +69,9 @@
       "experiment": "E4",
       "evidence_type": "WARMED_LOCAL_BENCHMARK",
       "sample_count": "2,550 测量（每常规路径 500 次 + 100 预热；Merkle 50 次 + 5 预热）",
-      "source_files": "results/phase4/e4-repeat-20261130-final/",
-      "source_commit": "729e5268970d29f9b89d1cbcaaddfb9104025841",
-      "finding": "直连/Ed25519/HMAC/内存审计/SQLite 持久审计/Merkle 均保留 raw latency、均值、P95、标准差及中文图。",
+      "source_files": "results/phase4/e4-repeat-20261130-final-v2/",
+      "source_commit": "1e999f42182cb7e1e2aa34b4c882dcddb413f811",
+      "finding": "同一虚拟文件查找；直连、Ed25519、HMAC、内存审计、持久审计、Merkle 检查点；raw latency、均值、P95、标准差和中文图。",
       "limits": "单机单轮 microbenchmark，不是 DeepSeek 端到端延迟。"
     }
   ]
