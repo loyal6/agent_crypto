@@ -315,13 +315,20 @@ class PersistentAuditLog(AuditLog):
             if request_id:
                 latest[request_id] = rec
         for rec in latest.values():
-            if rec.get("execution_status") in {"PENDING", "ALLOWED"}:
+            prior_status = rec.get("execution_status")
+            if prior_status in {"PENDING", "ALLOWED"}:
                 recovered = {key: value for key, value in rec.items()
                              if key not in {"seq", "ts", "prev"}}
-                recovered.update(decision="outcome_unknown",
-                                 validation_result=rec.get("validation_result", "UNKNOWN"),
-                                 execution_status="OUTCOME_UNKNOWN",
-                                 reason="process restarted before execution outcome was durably recorded")
+                if prior_status == "PENDING":
+                    recovered.update(decision="failed",
+                                     validation_result="PENDING",
+                                     execution_status="FAILED",
+                                     reason="process restarted before authorization completed; tool execution had not started")
+                else:
+                    recovered.update(decision="outcome_unknown",
+                                     validation_result=rec.get("validation_result", "ALLOWED"),
+                                     execution_status="OUTCOME_UNKNOWN",
+                                     reason="process restarted after authorization but before execution outcome was durably recorded")
                 self.append(recovered)
 
     def request_status(self, request_id):

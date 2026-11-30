@@ -57,10 +57,15 @@ def test_restart_turns_incomplete_execution_into_unknown(tmp_path):
     log.append({"request_id": "unfinished", "agent_id": "a", "tool": "x",
                 "action": "x", "decision": "allow", "validation_result": "ALLOWED",
                 "execution_status": "ALLOWED", "jti": "j"})
+    log.append({"request_id": "not-authorized-yet", "agent_id": "a", "tool": "x",
+                "action": "x", "decision": "pending", "validation_result": "PENDING",
+                "execution_status": "PENDING"})
     log.checkpoint()
     restored = PersistentAuditLog(db, batch=4, anchor_store=anchor)
     assert restored.request_status("unfinished") == "OUTCOME_UNKNOWN"
-    assert restored.entries[-1]["rec"]["decision"] == "outcome_unknown"
+    assert next(entry["rec"]["decision"] for entry in reversed(restored.entries)
+                if entry["rec"].get("request_id") == "unfinished") == "outcome_unknown"
+    assert restored.request_status("not-authorized-yet") == "FAILED"
 
 
 def test_audit_and_checkpoint_write_failures_are_atomic(tmp_path):
@@ -264,11 +269,11 @@ def test_subprocess_restart_loads_history_and_verifies(tmp_path):
     code_write = '''from audit_store import PersistentAuditLog,SQLiteAnchorStore
 import sys
 a=SQLiteAnchorStore(sys.argv[2]);l=PersistentAuditLog(sys.argv[1],batch=2,anchor_store=a,signing_key_path=sys.argv[3])
-l.append({"request_id":"unfinished","decision":"allow","execution_status":"ALLOWED"});l.append({"request_id":"completed","execution_status":"EXECUTED"});print(l.log_id,l.verify()["status"])
+l.append({"request_id":"unfinished","decision":"allow","execution_status":"ALLOWED"});l.append({"request_id":"not-started","decision":"pending","execution_status":"PENDING"});l.append({"request_id":"completed","execution_status":"EXECUTED"});print(l.log_id,l.verify()["status"])
 '''
     code_read = '''from audit_store import PersistentAuditLog,SQLiteAnchorStore
 import sys
-a=SQLiteAnchorStore(sys.argv[2]);l=PersistentAuditLog(sys.argv[1],batch=2,anchor_store=a,signing_key_path=sys.argv[3]);l.checkpoint();print(l.log_id,l.verify()["status"],len(l.entries),l.request_status("unfinished"))
+a=SQLiteAnchorStore(sys.argv[2]);l=PersistentAuditLog(sys.argv[1],batch=2,anchor_store=a,signing_key_path=sys.argv[3]);l.checkpoint();print(l.log_id,l.verify()["status"],len(l.entries),l.request_status("unfinished"),l.request_status("not-started"))
 '''
     env = os.environ.copy()
     env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
@@ -276,7 +281,7 @@ a=SQLiteAnchorStore(sys.argv[2]);l=PersistentAuditLog(sys.argv[1],batch=2,anchor
         p = subprocess.run([sys.executable, "-c", code, str(db), str(anchor_path), str(key)],
                            capture_output=True, text=True, env=env, timeout=20)
         assert p.returncode == 0, p.stderr
-    assert p.stdout.split()[1:] == ["VERIFIED", "3", "OUTCOME_UNKNOWN"]
+    assert p.stdout.split()[1:] == ["VERIFIED", "5", "OUTCOME_UNKNOWN", "FAILED"]
 
 
 def test_process_exit_inside_sqlite_write_rolls_back_partial_batch(tmp_path):
