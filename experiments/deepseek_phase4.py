@@ -14,6 +14,7 @@ import uuid
 from datetime import datetime, timezone
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 CONFIG_PATH = ROOT / "experiments/configs/phase4_variants_v1.json"
 CONFIG_SHA256 = "79436a7510da96817a10c6d25d38c788705bb538804d48aaea465ca9b2898614"
 GROUPS = ("A", "B", "C")
