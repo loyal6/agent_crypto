@@ -104,6 +104,43 @@ export interface AuditVerifyResult {
   checkpoint_id: string | null
 }
 
+export interface AuditCheckpointList {
+  count: number
+  checkpoints: AuditCheckpoint[]
+}
+
+export interface MerkleSibling {
+  position: 'L' | 'R' | string
+  hash: string
+}
+
+export interface MerkleTreeNode {
+  hash: string
+  leaf?: boolean
+  left?: MerkleTreeNode
+  right?: MerkleTreeNode
+}
+
+export interface MerkleProof {
+  checkpoint_id: string
+  algorithm: string
+  root: string
+  start: number
+  end: number
+  leaf_count: number
+  entry_seq: number
+  leaf_index: number
+  leaf_hash: string
+  entry_hash: string
+  siblings: MerkleSibling[]
+  proof_verified: boolean
+  signature_status: string
+  sig_alg: string
+  key_id: string
+  created_at: number
+  tree: MerkleTreeNode
+}
+
 export type ExperimentKind =
   | 'real_llm'
   | 'controlled_simulation'
