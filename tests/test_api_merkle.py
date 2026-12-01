@@ -75,6 +75,19 @@ def test_non_power_of_two_proofs_verify(client, app, leaf_index):
     assert verify_proof(audit.public_key, proof) is True
 
 
+def test_leaf_index_is_relative_to_checkpoint_start(client, app):
+    audit = app.state.audit_service.audit
+    for i in range(9):
+        audit.append({"request_id": f"r{i}", "tool": "t"})
+    checkpoint = audit.checkpoint()
+    assert checkpoint["start"] == 8
+    body = client.get(f"/api/audit/checkpoints/{checkpoint['checkpoint_id']}/merkle",
+                      params={"leaf_index": 0}).json()
+    assert body["ok"] is True
+    assert body["data"]["entry_seq"] == 8
+    assert body["data"]["leaf_index"] == 0
+
+
 def test_leaf_index_out_of_range_is_422(client, app):
     audit = app.state.audit_service.audit
     audit.append({"request_id": "r", "tool": "t"})

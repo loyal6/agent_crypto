@@ -216,11 +216,12 @@ class AuditApiService:
         if merkle_root(leaves).hex() != checkpoint["root"]:
             raise ServiceError("AUDIT_STORAGE_ERROR",
                                "checkpoint root does not match stored entries", 409)
-        index = start if leaf_index is None else leaf_index
-        if isinstance(index, bool) or not isinstance(index, int) \
-                or not start <= index < end:
+        position = 0 if leaf_index is None else leaf_index
+        if isinstance(position, bool) or not isinstance(position, int) \
+                or not 0 <= position < len(leaves):
             raise ServiceError("BAD_REQUEST",
                                "leaf_index is outside this checkpoint", 422)
+        index = start + position
         try:
             proof = self.audit.prove(index)
         except (KeyError, StopIteration, ValueError) as exc:
@@ -242,8 +243,8 @@ class AuditApiService:
             "end": end,
             "leaf_count": len(leaves),
             "entry_seq": index,
-            "leaf_index": index - start,
-            "leaf_hash": leaves[index - start].hex(),
+            "leaf_index": position,
+            "leaf_hash": leaves[position].hex(),
             "entry_hash": proof["entry_hash"],
             "siblings": [{"position": side, "hash": digest}
                          for side, digest in proof["proof"]],
