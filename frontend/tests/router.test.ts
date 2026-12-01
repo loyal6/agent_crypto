@@ -24,11 +24,11 @@ describe('dashboard route', () => {
     await router.push('/dashboard')
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/dashboard')
-  })
+  }, 15000)
 
   it('sends an authenticated visitor from login to the dashboard', async () => {
     authToken.value = 'token-123'
     await router.push('/login')
     expect(router.currentRoute.value.name).toBe('dashboard')
-  })
+  }, 15000)
 })

@@ -9,7 +9,15 @@ import {
   type TokenClaims
 } from '@/api/authorization'
 import { useAuthorization } from '@/composables/useAuthorization'
-import { classifyGatewayEnvelope, gatewayWasAuthorized, maskToken, parseArgsObject, parseCsvList } from '@/utils/authorization'
+import {
+  buildAuthorizationSummary,
+  classifyGatewayEnvelope,
+  formatTtl,
+  gatewayWasAuthorized,
+  maskToken,
+  parseArgsObject,
+  parseCsvList
+} from '@/utils/authorization'
 
 vi.mock('@/api/authorization', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/authorization')>()
@@ -79,6 +87,19 @@ describe('authorization drafts and classification', () => {
     expect(maskToken('')).toBe('未提供')
     expect(maskToken('123456789012345678901234567890')).toContain('已隐藏')
     expect(maskToken('short-token')).not.toContain('short-token')
+  })
+
+  it('builds the live authorization summary from current form values', () => {
+    expect(formatTtl(300)).toBe('5 分钟')
+    expect(formatTtl(30)).toBe('30 秒')
+    expect(formatTtl(3600)).toBe('1 小时')
+    expect(buildAuthorizationSummary('demo-agent', 300, [
+      { tool: 'read_file', pathPrefix: '/docs/', actionsAllow: 'read', maxUses: '1' }
+    ])).toBe('授予 demo-agent：在 /docs/ 范围内使用 read_file 执行 read 操作，最多使用 1 次。有效期 5 分钟。')
+    expect(buildAuthorizationSummary('', 30, [
+      { tool: 'send_email', toAllow: 'me@school.edu, ops@school.edu', actionsAllow: '', maxUses: '' }
+    ])).toBe('授予 未命名 Agent：向 me@school.edu、ops@school.edu 使用 send_email 执行 send 操作。有效期 30 秒。')
+    expect(buildAuthorizationSummary('demo-agent', 300, [])).toContain('尚未选择工具')
   })
 
   it('keeps authorization decision and execution status separate', () => {

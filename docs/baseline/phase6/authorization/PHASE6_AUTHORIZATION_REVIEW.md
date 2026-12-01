@@ -1,5 +1,7 @@
 # Phase6 第四阶段报告 · Authorization 授权中心
 
+> 历史验收记录。页面已在第二轮 UX Polish 中重组为三阶段工作台，最新审查见 `PHASE6_AUTHORIZATION_UX_REVIEW.md`；本文件保留第四阶段功能与安全验收事实。
+
 日期：2026-12-01
 状态：COMPLETED（Authorization 单页验收）
 范围：仅 `/authorization`；Agent Lab、Audit Center、Experiment Analysis 未开发。后端未修改。

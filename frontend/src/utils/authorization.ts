@@ -91,3 +91,42 @@ export function outcomeLabel(outcome: GatewayOutcome): string {
   if (outcome === 'ERROR') return '请求异常或响应不完整'
   return '尚未调用'
 }
+
+export function formatTtl(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '未设置'
+  if (seconds % 3600 === 0) return `${seconds / 3600} 小时`
+  if (seconds % 60 === 0) return `${seconds / 60} 分钟`
+  if (seconds < 60) return `${seconds} 秒`
+  return `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`
+}
+
+export interface SummaryRuleInput {
+  tool: string
+  pathPrefix?: string
+  toAllow?: string
+  actionsAllow?: string
+  maxUses?: string
+}
+
+function describeRule(rule: SummaryRuleInput): string {
+  const action = parseCsvList(rule.actionsAllow || '').join('、') || canonicalAction(rule.tool)
+  const path = (rule.pathPrefix || '').trim()
+  const recipients = parseCsvList(rule.toAllow || '')
+  const scope = path
+    ? `在 ${path} 范围内`
+    : recipients.length
+      ? `向 ${recipients.join('、')} `
+      : '在未限定资源范围内'
+  const limit = rule.maxUses?.trim() ? `，最多使用 ${rule.maxUses.trim()} 次` : ''
+  return `${scope}使用 ${rule.tool} 执行 ${action} 操作${limit}`
+}
+
+export function buildAuthorizationSummary(
+  agentId: string,
+  ttlSeconds: number,
+  rules: SummaryRuleInput[]
+): string {
+  const agent = agentId.trim() || '未命名 Agent'
+  if (!rules.length) return `尚未选择工具，无法生成授权摘要（有效期 ${formatTtl(ttlSeconds)}）。`
+  return `授予 ${agent}：${rules.map(describeRule).join('；')}。有效期 ${formatTtl(ttlSeconds)}。`
+}

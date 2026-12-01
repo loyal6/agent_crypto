@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-12-01（Phase6 第四阶段：Authorization 授权中心）
+更新时间：2026-12-01（Phase6 第四阶段 + Authorization UX Polish）
 
 ## 总体目标
 
@@ -85,6 +85,21 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - **测试与构建**：`npm test` **42 passed / 6 files**（Authorization 13 项 + router authorization 断言）；`npm run build` 成功，AuthorizationView JS 28.85 KB、CSS 10.50 KB；浏览器 1920/1366/1024/768 四档 `scrollWidth === clientWidth`，`localStorage/sessionStorage` 均为 0，URL 不含 Token。
 - **截图**：`docs/baseline/phase6/authorization/`，含空状态、签发+验证、二次确认、执行完成、拒绝、INVALID、EXPIRED、FAILED 与四档响应式；截图中的 Token 已默认掩码。
 - **已知 GAP/quirk**：同一 Token 同一 tool 只允许一次 nonce 授权，`max_uses>1` 不能实现同一 tool 重复调用，第二次会先触发 `AUTH_REPLAY_DETECTED`，页面已明示，不承诺可重复调用；后端无独立“tool 不在令牌”错误码，复用 `AUTH_SCOPE_DENIED`；`OUTCOME_UNKNOWN` 需要审计写入失败等异常路径，普通 UI 无法稳定构造，目前只有单元分类测试，未做浏览器实测；无 `iat`/`nonce` 返回，页面显示“未提供”。
+
+## Phase6 Authorization UX Polish（第二轮）
+
+- **状态：COMPLETED（UX 优化）**。不新增功能、不修改后端、密码学逻辑、Token 生命周期或实验数据，仅重组 `/authorization` 的信息架构与呈现。
+- **信息架构**：原 01 签发 / 02 权限声明 / 03 验签 / 04 Gateway 四等权卡片，改为“阶段一 配置授权 → 阶段二 验证与调用 → 阶段三 执行结果”；原四区能力全部保留，凭证声明、验签技术说明、请求预览和原始 JSON 收入折叠区。
+- **流程与摘要**：顶部流程条“配置权限 → 签发凭证 → 验证调用 → 查看结果”只根据真实 `issued`、`token`、`verifyState`、`gatewayOutcome` 更新，未自行宣称成功；配置区下方摘要由当前表单的 Agent、tools、TTL、path_prefix/to_allow/actions_allow/max_uses 动态生成，TTL 显示为“5 分钟 / 30 秒 / 1 小时”。
+- **视觉层级**：保留深色科技风、蓝色、卡片、Element Plus 与 StatusTag；正文约 14px、辅助文字不低于 12px、阶段标题 18px；API 路径以 12px 低对比度弱化；结果区使用独立 hero 展示“授权判定 / 执行状态 / 拒绝或错误原因”，成功时真实 `data.result` 占视觉中心；技术 request_id、executed 与原始响应默认折叠。
+- **状态区分**：`EXECUTED` 显示“授权通过，工具执行成功”；`FAILED` 显示“授权通过，但工具执行失败”并明确“不是授权拒绝”；`DENIED` 显示“授权拒绝 / 未执行”；`OUTCOME_UNKNOWN` 显示“执行结果未知”；传输或解析异常显示“API 请求失败 / 授权未判定”。授权判定只由 `execution_status` 与 `gatewayWasAuthorized` 推导，前端不构造结果。
+- **交互**：场景按钮只填充参数，不清空此前结果；表单或 Token 变化后保留上次结果并显示“以下仍是上一次调用的结果”stale 提示；每次 Gateway 调用仍需二次确认；签发后提示可进入验证或调用；清空页面令牌同时清除结果与折叠状态。
+- **Token 安全**：完整 Token 仍默认掩码，只有点击“显示完整 Token”才展开；验证输入为密码型；不写 localStorage/sessionStorage/Pinia、不进 URL/console；折叠区保留 claims、constraints 与原始 JSON；离开页面或刷新后 Token 不恢复。
+- **测试与构建**：`npm test` **48 passed / 7 files**（原 42 项全部保留，新增动态摘要/TTL 断言与 `AuthorizationResult` 5 项组件断言）；`npm run build` 成功，AuthorizationView JS 33.00 KB、CSS 21.09 KB；Element Plus 396.16 KB、ECharts 492.56 KB 未新增依赖。
+- **真实浏览器验收（2026-12-01）**：Edge headless + Vite + Uvicorn，1366×768 与 1920×1080 各跑一轮“签发 → 验签 → 允许执行 → 重复调用拒绝 → 换 Token 后工具 FAILED”；两轮各 3 次 Gateway 请求、3 次主动确认，无自动连续调用。`docScrollWidth === clientWidth`，`localStorage/sessionStorage` 均为 0，URL 不含 Token；控制台 0 JS 错误。1024/768 空状态走查无横向溢出。折叠区实测可展开，完整 Token 可显示/隐藏，刷新后跳转 `/login?redirect=/authorization` 且无 Token 残留。
+- **截图**：新增/更新 `authorization-{1366,1920}.png`、`authorization-issued-*`、`authorization-verified-*`、`authorization-executed-*`、`authorization-denied-*`、`authorization-failed-*`、`authorization-confirm-*`，以及 `authorization-details-1366.png`；全部来自真实运行页面，Token 已默认掩码。
+- **审查记录**：`docs/baseline/phase6/authorization/PHASE6_AUTHORIZATION_UX_REVIEW.md`。
+- **遗留**：`OUTCOME_UNKNOWN` 仍无浏览器稳定构造路径；`max_uses>1` 仍受 nonce 同工具单次限制；无 Token 撤销/列表接口；旧版 INVALID/EXPIRED 截图保留为上一阶段证据，本轮未重新生成。
 
 
 

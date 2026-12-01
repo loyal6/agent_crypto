@@ -1,5 +1,20 @@
 # 变更记录
 
+## 2026-12-01 · PHASE6-006 · Authorization 三阶段 UX 优化
+
+1. **修改原因**：上一版 Authorization 是四个等权技术卡片，说明文字与原始 JSON 挤占注意力，用户必须阅读大量技术细节才能理解“Token 验签”和“Gateway 授权”的区别；本轮只做信息架构与视觉层级优化，不新增功能、不改后端密码学与授权逻辑。
+2. **涉及文件**：修改 `frontend/src/views/AuthorizationView.vue`、`frontend/src/utils/authorization.ts`、`frontend/src/components/authorization/AuthorizationResult.vue`（新增）、`frontend/tests/authorization.test.ts`、`frontend/tests/authorization-result.test.ts`（新增）、`docs/PROJECT_STATUS.md`、`docs/CHANGELOG.md`、`docs/DEVELOPMENT_ROADMAP.md`、`docs/frontend/FRONTEND_DESIGN.md`；新增 `docs/baseline/phase6/authorization/PHASE6_AUTHORIZATION_UX_REVIEW.md` 与运行截图。后端、路由、API 封装、Token 生命周期与实验数据未修改。
+3. **具体修改**：
+   - 页面改为三阶段：配置授权（Agent、Tools、TTL、逐工具 path_prefix/to_allow/actions_allow/max_uses）→ 验证与调用（紧凑验签状态 + Gateway 调用表单）→ 执行结果（授权/执行 hero）。原“当前权限声明”与详细验签结果保留在折叠区，不删除能力。
+   - 新增动态授权摘要：由当前表单真实值生成，无工具时明确提示“尚未选择工具”；TTL 格式化为 5 分钟/30 秒/1 小时。复杂 nonce、max_uses 限制移入 tooltip 与安全说明折叠区。
+   - 顶部新增“配置权限 → 签发凭证 → 验证调用 → 查看结果”流程条，状态只随真实 `issued`/`activeToken`/`verifyState`/`gatewayOutcome` 更新；增加“受控 Mock Tool 演示，非真实 LLM 自主调用”边界标签。
+   - 抽出 `AuthorizationResult.vue`：分别展示授权判定、工具执行状态、`request_id`、拒绝/错误原因与真实 `data.result`；成功结果以工具返回正文为视觉中心；`EXECUTED`、`DENIED`、`FAILED`、`OUTCOME_UNKNOWN`、请求异常严格分开；原始 envelope 与技术字段默认折叠。
+   - 场景切换不再清空上一次结果，改为显示 stale 提示；每次 Gateway 调用仍需二次确认；Token 默认掩码、验证输入密码型、不持久化、不进 URL/console；离开页面或清空按钮清除状态。显式注册 `ElCollapse`/`ElCollapseItem`/`ElTooltip`，修复折叠组件在真实页面未解析的问题。
+4. **测试命令及结果**：`npm test` **48 passed / 7 files**（原 42 项全部保留；新增动态摘要/TTL 断言与 AuthorizationResult 5 项组件断言）；`npm run build` 成功，AuthorizationView JS 33.00 KB、CSS 21.09 KB，Element Plus 396.16 KB，ECharts 492.56 KB，未新增依赖。真实 Uvicorn + Vite + Edge headless：1366×768 与 1920×1080 各完成签发→验签→EXECUTED→AUTH_REPLAY_DETECTED→换 Token 后 FAILED；两轮各 3 次 Gateway 请求、对应 3 次主动确认；四档 `scrollWidth === clientWidth`，`localStorage/sessionStorage=0`，URL 无 Token，控制台 0 JS 错误；折叠展开、Token 显示/隐藏、刷新回登录均实测。
+5. **实验数据变化**：无。未调用 DeepSeek，未重跑 E5，未修改 `results/`、后端密钥或审计数据库。
+6. **遗留问题/GAP**：`OUTCOME_UNKNOWN` 仍无普通 UI 稳定构造路径；`max_uses>1` 仍受 nonce 同工具单次限制；无 Token 撤销/列表接口；旧版 INVALID/EXPIRED 截图保留为上一阶段证据，本轮未重新生成。
+7. **下一步计划**：继续按 Agent Lab → Audit Center → Experiment Analysis 开发；Authorization 的三阶段工作台与结果状态组件作为后续页面交互基线。
+
 ## 2026-12-01 · PHASE6-005 · 完成 Authorization 授权中心
 
 1. **修改原因**：Phase6 前三阶段只有登录、连接验证与 Dashboard；需要把已有 Ed25519 令牌、Token verify 与 Gateway 授权能力做成可交互页面，同时防止把前端表单、`VERIFIED` 或 HTTP 200 误当成最终授权结果。
