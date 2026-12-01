@@ -53,6 +53,7 @@ def test_gateway_allows_authorized_read_and_writes_audit(client):
     body = response.json()
     assert body["ok"] is True
     assert body["data"]["execution_status"] == "EXECUTED"
+    assert body["data"]["executed"] is True
     assert "2026 年第三季度销售报告" in body["data"]["result"]
     request_id = body["data"]["request_id"]
     events = client.get("/api/audit/events", params={"request_id": request_id}).json()

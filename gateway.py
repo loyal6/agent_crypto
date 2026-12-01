@@ -266,7 +266,7 @@ class Gateway:
                         "request_id": request_id, "executed": True,
                         "execution_status": "OUTCOME_UNKNOWN"}
             return {"ok": True, "result": result, "request_id": request_id,
-                    "execution_status": "EXECUTED"}
+                    "executed": True, "execution_status": "EXECUTED"}
 
     def _record_outcome_unknown(self, session, tool, args, token, request_id,
                                 action, jti, requested_at, reason, nonce=None):
