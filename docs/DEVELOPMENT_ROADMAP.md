@@ -14,7 +14,7 @@
 | 5. 实验后端与执行接口 | P1 | COMPLETED | FastAPI 19 个 API 路由已完成：system/auth/gateway/audit/experiments/results/deepseek；统一 envelope、request_id、本地 token、Host/Origin 校验、单进程 loopback；DeepSeek 历史只读查询与受限单次实时调用（未真实消耗 API）。 | 实验 schema 稳定；E5 | 95 项 pytest、live uvicorn 冒烟、OpenAPI 19 路径、无通用执行路由与导出目录限制通过；见 `docs/baseline/phase5/PHASE5_REVIEW.md`。 |
 | 后续：远程锚点与多进程消费 | P1 | IN PROGRESS | 当前只有本地独立 AnchorStore 原型；远程不可变锚点和共享事务型 max_uses 尚未实现。 | 阶段 2 | 明确部署信任边界；不宣称跨进程 exactly-once。 |
 | Phase4：E1–E4 统计规范化 | P1 | COMPLETED | 区分模拟/真实 E1，保留 E2/E3 基线，E4 增加预热、重复测量、P95/标准差及环境元数据。 | 阶段 2/3/4 | `results/phase4/final/E1_E4_evidence_index.csv`；不泛化单机性能。 |
-| 6. 可视化实验平台 | P1 | IN PROGRESS | 第一阶段冻结 21 条 API 契约与五页架构；第二阶段补实验文件/Merkle proof 两个只读接口、修复 `executed`，并初始化 Vue 3 + TS + Vite 项目；第三阶段完成 Dashboard（真实 API、request_id 去重、来源标签、2 图、四档响应式）。其余四个业务页面未开发。 | 稳定实验 schema/API；Phase5 | 真实 LLM 与受控模拟显示为独立模式；前端不能传入工具函数或命令；Merkle 树与 proof 必须来自后端；Dashboard 不伪造统计。 |
+| 6. 可视化实验平台 | P1 | IN PROGRESS | 第一阶段冻结 21 条 API 契约与五页架构；第二阶段补实验文件/Merkle proof 两个只读接口、修复 `executed`，并初始化 Vue 3 + TS + Vite 项目；第三阶段完成 Dashboard，并完成统计口径修正（请求/事件/授权决策三分、重放不冒充越权）、事件阶段命名与详情长摘要复制，前端测试 28 passed。其余四个业务页面未开发。 | 稳定实验 schema/API；Phase5 | 真实 LLM 与受控模拟显示为独立模式；前端不能传入工具函数或命令；Merkle 树与 proof 必须来自后端；Dashboard 不伪造统计，窗口数据不宣称全局。 |
 | 7. 集成与部署质量 | P1 | NOT STARTED | 扩展运行入口、API/恢复测试、运行手册和安全配置。 | 阶段 3–6 | 干净环境、核心回归和实验入口持续通过。 |
 
 ## 阶段依赖
@@ -30,7 +30,7 @@
 2. 多进程部署前，将令牌 max_uses 消费迁移到共享事务型存储。
 3. 后续实验记录 Git commit；第二阶段本地提交由项目维护者按团队流程推送。
 4. 规划真实 DeepSeek 提示注入对照时严格使用内存沙箱，区分模型攻击尝试、网关拦截和任务完成；本阶段未调用 API。
-5. 前端可视化已进入 Phase6：契约与架构、脚手架、Dashboard 已完成；下一步按 Agent Lab → Authorization → Audit Center → Experiment Analysis 开发。
+5. 前端可视化已进入 Phase6：契约与架构、脚手架、Dashboard 已完成，并修正请求/事件/授权决策三套统计口径；下一步按 Agent Lab → Authorization → Audit Center → Experiment Analysis 开发。
 
 ## 第三阶段执行顺序
 

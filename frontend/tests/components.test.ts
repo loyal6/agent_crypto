@@ -35,8 +35,16 @@ describe('StatusTag', () => {
   const tagStub = { props: ['type'], template: '<span class="tag"><slot /></span>' }
 
   it('translates backend execution status without inventing new states', () => {
-    const denied = mount(StatusTag, { props: { status: 'DENIED' }, global: { stubs: { ElTag: tagStub } } })
-    expect(denied.text()).toBe('已拒绝')
+    const labels: Record<string, string> = {
+      PENDING: '授权处理中',
+      ALLOWED: '授权通过',
+      EXECUTED: '执行完成',
+      DENIED: '已拒绝'
+    }
+    for (const [status, label] of Object.entries(labels)) {
+      const wrapper = mount(StatusTag, { props: { status }, global: { stubs: { ElTag: tagStub } } })
+      expect(wrapper.text()).toBe(label)
+    }
     const unknown = mount(StatusTag, { props: { status: 'SOMETHING_NEW' }, global: { stubs: { ElTag: tagStub } } })
     expect(unknown.text()).toBe('SOMETHING_NEW')
   })

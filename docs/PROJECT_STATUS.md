@@ -66,12 +66,13 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 
 - **状态：COMPLETED（Dashboard 单页验收）**。`/dashboard` 为登录后默认页，`/connection` 保留连接验证页；未开发其他四个业务页面。
 - **真实数据**：`/api/health`、`/api/system/info`、`/api/audit/events?limit=200`、`/api/audit/checkpoints`、`POST /api/audit/verify`、`/api/experiments` 并发只读拉取；6 张指标卡、2 张 ECharts 图、安全事件时间线、最近实验均来自真实 envelope，未写死数组或随机数。
-- **统计口径**：请求数按工具调用 `request_id` 去重，不把生命周期事件条数当请求数；窗口为最近 200 条事件（本次实测 14 条全部返回）。越权拦截按 `scope`/`action` 拒绝去重计数，重放拦截按 `nonce replay`/`max_uses` 单独计数；统计窗口与来源在卡片上标注。
-- **真实采样（2026-12-01）**：14 条事件、5 个 request_id、4 个 EXECUTED、1 个重放拒绝、0 个越权拒绝；4 个签名检查点；`audit/verify` 为 `VERIFIED`（覆盖 14/14）；16 个实验索引（真实 LLM 与受控模拟分开显示）。
-- **交互**：首屏 skeleton、局部刷新 loading、筛选（全部/ALLOWED/DENIED/EXECUTED/FAILED/OUTCOME_UNKNOWN）、行点击详情弹窗（同一 request_id 生命周期）、复制 request_id、30 秒可见页轮询、断网/部分接口失败横幅；未认证跳转登录，Axios 401 走统一清 token 流程。
-- **视觉**：深色科技风；1920/1366/1024 实拍走查，≤900px 隐藏侧栏并使用顶部导航选择器，≤1500px 事件与实验改单列。Element Plus 从全量注册改为按需组件注册并拆分 vendor：入口 JS 985.39 KB → 67.85 KB，Element Plus chunk 392.87 KB，ECharts chunk 492.56 KB；未新增依赖。
-- **测试**：`npm test` **23 passed**（路由与守卫、store 并发去重/部分失败/空数据/刷新、request_id 聚合、来源标签、状态标签、ECharts 空态）；`npm run build` 成功；`npm run check:api` 对真实后端通过；真实浏览器登录 + 4 档截图和详情弹窗已归档于 `docs/baseline/phase6/dashboard/screenshots/`。
-- **遗留**：无全局聚合接口，指标仅为最近 200 条窗口；`/api/experiments` 不返回场景字段，Dashboard 不展示场景；ECharts 仍使 Dashboard chunk 约 513 KB；Element Plus 仍使用全量 CSS（gzip 47 KB），组件 JS 已按需。
+- **统计口径（第三阶段修正）**：请求数按 `data.request_id` 去重；事件数按审计记录逐条计数；授权决策数只统计真实 `ALLOWED` / `DENIED`，`PENDING`、`EXECUTED`、`result` 不计入。授权决策时间线只使用 `allow` / `deny` 两类 `decision`，修正了旧实现把非 deny 生命周期事件全部计入 allow 的问题。越权拦截按 `scope` / `action` 拒绝、按请求去重计数；重放拦截按 `replay` / `max_uses` 单独计数，不并入越权；其余拒绝计入“其他拒绝”副文案。窗口为最近 200 条事件（本次实测 14 条全部返回），卡片与图表均标注窗口，不宣称全局统计。
+- **真实采样（2026-12-01）**：14 条事件、5 个 request_id、4 个真实 allow、1 个真实 deny（重放）、5 个 PENDING、4 个 EXECUTED；4 个签名检查点；`audit/verify` 为 `VERIFIED`（覆盖 14/14）；16 个实验索引（真实 LLM 与受控模拟分开显示）。
+- **事件阶段命名**：安全事件表与详情弹窗统一使用“事件阶段”单列，中文标签 `PENDING` 授权处理中、`ALLOWED` 授权通过、`EXECUTED` 执行完成、`DENIED` 已拒绝；下方保留后端原始 `execution_status`。详情同时保留原始 `decision` 与 `execution_status`，不因 UI 改名修改数据。同一 `request_id` 生命周期按 seq 关联展示。
+- **交互**：首屏 skeleton、局部刷新 loading、筛选（全部阶段/授权处理中/授权通过/已拒绝/执行完成/执行失败/结果未知）、行点击详情弹窗、复制 request_id 与四个长摘要、30 秒可见页轮询、断网/部分接口失败横幅；未认证跳转登录，Axios 401 走统一清 token 流程。
+- **视觉**：深色科技风；1920/1366/1024/768 实拍走查，≤900px 隐藏侧栏并使用顶部导航选择器，≤1500px 事件与实验改单列。辅助说明字号由 11/12px 提升至 12/13px；事件表按内容高度展开并在 700px 封顶滚动，消除面板下方空白；详情弹窗长哈希等宽显示、独立复制且不撑破布局。Element Plus 按需组件注册并拆分 vendor：入口 JS 67.85 KB，Element Plus chunk 392.87 KB，ECharts chunk 492.56 KB；未新增依赖。
+- **测试**：`npm test` **28 passed / 5 files**（新增请求去重、四态事件阶段、授权决策口径、重放不冒充越权、普通拒绝、时间线过滤等用例）；`npm run build` 成功；`npm run check:api` 对真实后端通过；真实浏览器登录 + 4 档截图和详情弹窗已归档于 `docs/baseline/phase6/dashboard/screenshots/`。
+- **遗留**：无全局聚合接口，指标仅为最近 200 条窗口；`/api/experiments` 不返回场景字段，Dashboard 不展示场景；ECharts vendor 约 493 KB，仍是最大前端 chunk；Element Plus 仍使用全量 CSS（gzip 47 KB），组件 JS 已按需。
 
 ## 第二阶段验收
 

@@ -105,6 +105,7 @@ describe('dashboard store', () => {
     expect(store.metrics.requestCount).toBe(2)
     expect(store.metrics.executedCount).toBe(1)
     expect(store.metrics.replayBlocked).toBe(1)
+    expect(store.metrics.otherDenied).toBe(0)
     expect(store.verification?.status).toBe('VERIFIED')
     expect(store.failures).toEqual([])
     expect(store.loading).toBe(false)

@@ -220,10 +220,10 @@ headers: Authorization: Bearer <token>（有 token 时）
 
 | 值 | 颜色 | 文案 |
 | --- | --- | --- |
-| `EXECUTED` / `VERIFIED` / `allow` | 绿 | 已执行 / 完整 / 允许 |
+| `EXECUTED` / `VERIFIED` / `allow` | 绿 | 执行完成 / 完整 / 通过 |
 | `DENIED` / `TAMPERED` / `deny` | 红 | 已拒绝 / 被篡改 / 拒绝 |
-| `ALLOWED` | 蓝 | 已放行（待执行） |
-| `PENDING` | 灰 | 待处理 |
+| `ALLOWED` | 蓝 | 授权通过（待执行） |
+| `PENDING` | 灰 | 授权处理中 |
 | `FAILED` | 橙红 | 执行失败 |
 | `OUTCOME_UNKNOWN` | 紫 | 结果未知（需人工核对） |
 | `MISSING` / `UNANCHORED` / `INVALID_CHECKPOINT` | 灰/黄 | 缺失 / 未锚定 / 检查点无效 |
@@ -260,8 +260,8 @@ headers: Authorization: Bearer <token>（有 token 时）
 | 系统状态条 | `GET /api/health` + `GET /api/system/info` | 后端、API 连接耗时、审计存储、检查点状态、运行环境、代码版本；缺失字段显示“不可用” |
 | 指标卡 | `GET /api/audit/events?limit=200` 客户端聚合 | 工具调用请求（request_id 去重）、正常执行、越权拦截、重放拦截、审计完整性（verify）、签名检查点 |
 | 最近事件状态分布 | 同上 | 按 `execution_status` 事件计数，不做请求去重 |
-| 最近事件时间线 | 同上 | 最近 120 条事件按分钟堆叠 allow/deny |
-| 安全事件时间线 | `GET /api/audit/events?limit=200` | 列：时间、request_id、Agent、Tool、Action、授权、执行、原因；筛选按 `execution_status` 六态 |
+| 最近授权决策时间线 | `GET /api/audit/events?limit=200` | 只对 `decision=allow/deny` 按分钟堆叠；PENDING/EXECUTED/result 不计入 |
+| 安全事件时间线 | `GET /api/audit/events?limit=200` | 列：时间、request_id、Agent、Tool、Action、事件阶段、原因；筛选按 `execution_status` 七项，中文标签 + 原始状态 |
 | 事件详情 | 当前窗口内同一 `request_id` 的事件 | 弹窗展示字段与生命周期，不跳转未开发页面；复制工具调用 id |
 | 最近实验 | `GET /api/experiments`（前 6） | kind 徽标 + 历史归档来源；接口无场景字段，不展示场景 |
 
@@ -417,7 +417,7 @@ Merkle 展示规则：
 | --- | --- | --- |
 | 1 | 本文档 + API_CONTRACT | 21 路由核对无误；缺口与 quirk 记录完整 |
 | 2 | 脚手架、路由、认证、axios、布局、Login | `npm run dev` 可启动；错误 token 被拒；刷新回登录 |
-| 3 | Dashboard | **COMPLETED**：真实 API、6 卡 request_id 去重、2 图、事件时间线/详情、来源标签、四档截图 |
+| 3 | Dashboard | **COMPLETED**：真实 API、6 卡 request_id 去重、2 图（事件/授权决策分口径）、事件阶段时间线/详情、来源标签、四档截图；第三阶段修正统计语义与事件阶段命名，测试 28 passed |
 | 4 | Agent Lab | E5 A2/B 拒绝可复现；真实 LLM 历史可读；实时接口标注 NOT LIVE-VERIFIED |
 | 5 | Authorization | 5 个攻击用例命中预期错误码 |
 | 6 | Audit Center | 链、检查点、验证状态正确；Merkle 不伪造 |

@@ -4,9 +4,9 @@ import { computed } from 'vue'
 const props = defineProps<{ status: string | null | undefined }>()
 
 const labels: Record<string, string> = {
-  EXECUTED: '已执行',
-  ALLOWED: '已放行',
-  PENDING: '待处理',
+  EXECUTED: '执行完成',
+  ALLOWED: '授权通过',
+  PENDING: '授权处理中',
   DENIED: '已拒绝',
   FAILED: '执行失败',
   OUTCOME_UNKNOWN: '结果未知',

@@ -1,5 +1,20 @@
 # 变更记录
 
+## 2026-12-01 · PHASE6-004 · 修正 Dashboard 统计口径、事件阶段命名与详情展示
+
+1. **修改原因**：上一版授权决策时间线把 `pending`、`result` 等所有非 deny 生命周期事件都计为 allow，14 条事件被误显示为 13 条允许、1 条拒绝；同时事件表“授权/执行”两列混合生命周期语义，长哈希在详情弹窗中缺少复制入口且存在撑破布局风险。本阶段只修正统计语义与 UI 细节，不改布局、主题和其他页面。
+2. **涉及文件**：修改 `frontend/src/utils/aggregate.ts`、`frontend/src/views/DashboardView.vue`、`frontend/src/components/common/StatusTag.vue`、`frontend/tests/{aggregate,components,dashboard}.test.ts`；重新生成 `docs/baseline/phase6/dashboard/screenshots/` 下 5 张截图与 `run-report.json`；更新 `PROJECT_STATUS.md`、`DEVELOPMENT_ROADMAP.md`、`CHANGELOG.md`、`docs/baseline/phase6/dashboard/PHASE6_DASHBOARD_REVIEW.md` 及前端契约/设计说明。
+3. **具体修改**：
+   - 统计口径拆分为请求口径（按 `data.request_id` 去重）、事件口径（每条审计记录计 1）、授权决策口径（只统计真实 `allow` / `deny`）。`timelineBuckets()` 先过滤 `decision === 'allow' || 'deny'` 再按分钟分桶，PENDING、EXECUTED、result 不再计入允许；环图仍按事件阶段计数并明确标注事件口径。
+   - 拒绝分类拆为越权拦截（`scope` / `action`）、重放拦截（`replay` / `max_uses`）与普通拒绝（`otherDenied`）；重放拒绝不再冒充越权。越权卡副文案显示“其他拒绝 N 次另计”，未新增指标卡。
+   - 安全事件表“授权/执行”两列合并为“事件阶段”，显示中文标签与原始 `execution_status`；`PENDING` 授权处理中、`ALLOWED` 授权通过、`EXECUTED` 执行完成、`DENIED` 已拒绝；筛选同步为七项。详情弹窗保留原始 `decision`、`execution_status`，同一 `request_id` 生命周期按 seq 展示。
+   - 详情弹窗 `args_digest`、`token_fingerprint`、`prev_hash`、`current_hash` 使用等宽字体并各配独立复制按钮；`word-break` 防止长字符串撑破，宽度改为 `min(760px, calc(100vw - 24px))`；保留只读说明。
+   - 辅助文字 11/12px 提升到 12/13px；事件表按内容高度展开并以 700px 封顶滚动，消除面板下方空白；深色主题、卡片布局、颜色与响应式结构不变，未增加图表、指标卡或依赖。
+4. **测试命令及结果**：`npm test` **28 passed / 5 files**（`aggregate` 13、`auth` 4、`components` 3、`dashboard` 5、`router` 3），覆盖 request_id 去重、PENDING/ALLOWED/EXECUTED/DENIED 四态、授权决策过滤、重放不冒充越权、普通拒绝与时间线过滤；`npm run build` 成功，DashboardView JS 22.48 KB、CSS 6.10 KB，入口 67.85 KB，Element Plus 392.87 KB，ECharts 492.56 KB。真实浏览器（Edge headless + 临时 playwright-core，未加入依赖）实测 1920/1366/1024/768 四档均 `cards=6`、`rows=14`、`charts=2`、`scrollWidth === clientWidth`、控制台无错误；详情 3 条生命周期记录，长哈希完整显示。
+5. **实验数据变化**：无。未调用 DeepSeek，未重跑 E5，未修改 `results/` 历史结果；后端未改动。
+6. **遗留问题**：无全局聚合接口，窗口仍为最近 200 条；`otherDenied` 仅在越权卡副文案出现；截图顶部代码版本仍显示后端启动时的 `6c5ebe2`，提交并重启后才会更新。
+7. **下一步计划**：继续按 Agent Lab → Authorization → Audit Center → Experiment Analysis 顺序开发，新页面复用本次三口径规则与事件阶段命名。
+
 ## 2026-12-01 · PHASE6-003 · 完成 Dashboard 系统总览并接入真实 API
 
 1. **修改原因**：Phase6 第二阶段只有登录与连接验证页，需要交付第一个完整业务页面，验证前端能以真实数据展示运行状态、审计生命周期与实验来源，同时避免把事件条数误当请求数、把历史 E5 当真实 LLM。

@@ -2,11 +2,11 @@
 
 ## TD-019 · Dashboard 以工具调用 request_id 为统计单位，来源与窗口显式标注（2026-12-01）
 
-- **决策**：Dashboard 客户端并发读取 health、system、最近 200 条审计事件、检查点、verify 与实验索引；请求数按工具调用 `request_id` 去重，不把 PENDING/ALLOWED/EXECUTED 生命周期事件条数当请求数；`decision` 事件值按真实四态（`pending`/`allow`/`deny`/`result`）展示，筛选使用 `execution_status` 六态。每张指标卡、图表和实验条目显示来源标签；实验按 `kind` 区分真实 LLM 与受控模拟；无聚合接口时不伪造全局累计值。
-- **备选方案**：直接 `events.length` 当请求数；把 Envelope `request_id` 当工具调用 id；前端为凑图表生成随机/写死数据；把 E5 受控模拟标为真实 LLM；新增 `/api/audit/stats` 聚合接口。
-- **选择原因**：一次 Gateway 调用会写 PENDING、ALLOWED、EXECUTED 多条事件，直接用事件数会把 5 次调用显示为 14 次；Envelope request_id 是 HTTP 请求 id，与审计关联会断链。客户端聚合可在现有只读契约内完成，且窗口可诚实标注。
-- **依据**：真实后端采样 14 事件 / 5 request_id / 4 EXECUTED / 1 replay；`tests/aggregate.test.ts` 覆盖多事件去重、scope 与 replay 分类；`tests/dashboard.test.ts` 覆盖并发只发一轮、部分失败、空窗口、刷新；四档浏览器截图 `scrollWidth === clientWidth`。
-- **局限**：指标只覆盖最近 200 条，不是全局累计；实验接口无场景字段；`decision` 查询参数后端未做枚举白名单，前端不依赖它筛选；ECharts 与 Element Plus CSS 仍带来较大资源体积。
+- **决策**：Dashboard 客户端并发读取 health、system、最近 200 条审计事件、检查点、verify 与实验索引；请求数按工具调用 `request_id` 去重，事件数按审计记录计数，授权决策数只统计真实 `decision=allow/deny`，不把 PENDING/EXECUTED/result 生命周期事件算作允许；`decision` 事件值保留原始四态（`pending`/`allow`/`deny`/`result`），表格与筛选统一使用“事件阶段”`execution_status` 七项并显示中文标签 + 原始代码。拒绝拆为越权（scope/action）、重放（replay/max_uses）与普通拒绝，三种互不冒充。每张指标卡、图表和实验条目显示来源标签；实验按 `kind` 区分真实 LLM 与受控模拟；无聚合接口时不伪造全局累计值。
+- **备选方案**：直接 `events.length` 当请求数；把所有非 deny 事件算作 allow；把全部 deny 都算越权；用 UI 中文标签覆盖后端原始状态；前端为凑图表生成随机/写死数据；把 E5 受控模拟标为真实 LLM；新增 `/api/audit/stats` 聚合接口。
+- **选择原因**：一次 Gateway 调用会写 PENDING、ALLOWED、EXECUTED 多条事件，直接用事件数会把 5 次调用显示为 14 次；旧时间线 `else allow++` 会把 14 条事件误算成 13 条允许，实际只有 4 条 allow + 1 条 deny。三套口径分开后，请求、事件与授权决策各自可解释；事件阶段保留原始代码可避免 UI 改名篡改审计语义。
+- **依据**：真实后端采样 14 事件 / 5 request_id / 4 allow / 1 deny（replay）/ 5 PENDING / 4 EXECUTED；`tests/aggregate.test.ts` 覆盖 request_id 去重、四态阶段、scope/replay/普通拒绝、授权决策过滤、时间线仅 allow/deny；`tests/dashboard.test.ts` 覆盖并发只发一轮、部分失败、空窗口、刷新；`npm test` 28 passed；四档浏览器截图 `scrollWidth === clientWidth`。
+- **局限**：指标只覆盖最近 200 条，不是全局累计；实验接口无场景字段；`decision` 查询参数后端未做枚举白名单，前端不依赖它筛选；普通拒绝只在越权卡副文案显示；ECharts 与 Element Plus CSS 仍带来较大资源体积。
 - **影响范围**：`frontend/src/{views,stores,utils,components}`、`API_CONTRACT.md` 第 6.6 节、`FRONTEND_DESIGN.md` 第 8.2/9/10 节；不修改后端统计或审计语义。
 
 ## TD-018 · 只读实验文件与 Merkle 证明接口的边界（2026-12-01）

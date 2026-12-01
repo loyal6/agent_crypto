@@ -398,13 +398,16 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 口径约束：
 
 1. **请求数**：按工具调用 `request_id` 去重，不能使用 `events.length`。一次调用会产生 `pending`、`allow/deny`、`result` 多条生命周期事件；Envelope 顶层 `request_id` 是 HTTP 请求 id，不能用于审计关联。
-2. **正常执行**：同一 `request_id` 分组内存在 `execution_status=EXECUTED` 记 1 次。
-3. **越权拦截**：同组存在 `decision=deny` 且 `reason` 含 `out of scope`/`scope`/`not allowed`/`action` 记 1 次；这是前端分类，不替代后端授权。
-4. **重放拦截**：同组存在 `decision=deny` 且 `reason` 含 `replay`/`max_uses` 记 1 次，与越权拦截分开。
-5. **审计完整性**：使用 verify 的 `status` 与 `covered_end/total`；检查点卡数量来自 checkpoints 数组长度。
-6. **窗口**：所有统计仅覆盖最近 200 条事件；页面显示“最近 N / 共 total 条事件”，不声称全局累计。
-7. **实验来源**：按 `kind` 区分 `real_llm`（真实 LLM）、`controlled_simulation`/`controlled_simulation_api`（受控模拟）、`local_regression`（历史归档）；实验列表接口不返回场景字段，Dashboard 不展示场景。
-8. **来源标签**：`API 实时` 用于本次 HTTP 响应；`历史归档` 用于实验索引；`受控模拟`、`真实 LLM` 用于实验 kind；`NOT LIVE-VERIFIED` 仅用于未做真实调用的能力。
+2. **执行完成请求**：同一 `request_id` 分组内存在 `execution_status=EXECUTED` 记 1 次。
+3. **事件数**：每条审计记录计 1，用于事件阶段分布与表格；不得当作请求数，也不得标成全局累计。
+4. **授权决策数**：只统计 `decision` 为 `allow` / `deny` 的真实决策；`pending` / `result` 不计入允许数。授权决策时间线只对这两类决策按分钟分桶。
+5. **越权拦截**：同组存在 `decision=deny` 且 `reason` 含 `out of scope`/`scope`/`not allowed`/`action` 记 1 次；这是前端分类，不替代后端授权。
+6. **重放拦截**：同组存在 `decision=deny` 且 `reason` 含 `replay`/`max_uses` 记 1 次，与越权拦截分开，不得计入越权。
+7. **普通拒绝**：同组存在 `decision=deny` 但既非重放也非 scope/action，单独计数（`otherDenied`），不并入越权。
+8. **审计完整性**：使用 verify 的 `status` 与 `covered_end/total`；检查点卡数量来自 checkpoints 数组长度。
+9. **窗口**：所有统计仅覆盖最近 200 条事件；页面显示“最近 N / 共 total 条事件”，不声称全局累计。
+10. **实验来源**：按 `kind` 区分 `real_llm`（真实 LLM）、`controlled_simulation`/`controlled_simulation_api`（受控模拟）、`local_regression`（历史归档）；实验列表接口不返回场景字段，Dashboard 不展示场景。
+11. **来源标签**：`API 实时` 用于本次 HTTP 响应；`历史归档` 用于实验索引；`受控模拟`、`真实 LLM` 用于实验 kind；`NOT LIVE-VERIFIED` 仅用于未做真实调用的能力。
 
 真实采样（2026-12-01，Uvicorn 单进程）：
 

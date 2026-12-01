@@ -8,6 +8,11 @@ import DataSourceTag from '@/components/common/DataSourceTag.vue'
 import StatusTag from '@/components/common/StatusTag.vue'
 import BaseChart from '@/components/charts/BaseChart.vue'
 import { formatEpoch, formatIso, shortHash } from '@/utils/format'
+import {
+  authorizationStats,
+  eventStage,
+  stageLabel
+} from '@/utils/aggregate'
 import type { AuditEvent, ExperimentKind } from '@/api/types'
 
 const store = useDashboardStore()
@@ -23,12 +28,13 @@ const detailVisible = ref(false)
 let timer: number | null = null
 
 const filterOptions = [
-  { value: 'all', label: '全部' },
-  { value: 'ALLOWED', label: 'ALLOWED' },
-  { value: 'DENIED', label: 'DENIED' },
-  { value: 'EXECUTED', label: 'EXECUTED' },
-  { value: 'FAILED', label: 'FAILED' },
-  { value: 'OUTCOME_UNKNOWN', label: 'OUTCOME_UNKNOWN' }
+  { value: 'all', label: '全部阶段' },
+  { value: 'PENDING', label: '授权处理中 (PENDING)' },
+  { value: 'ALLOWED', label: '授权通过 (ALLOWED)' },
+  { value: 'DENIED', label: '已拒绝 (DENIED)' },
+  { value: 'EXECUTED', label: '执行完成 (EXECUTED)' },
+  { value: 'FAILED', label: '执行失败 (FAILED)' },
+  { value: 'OUTCOME_UNKNOWN', label: '结果未知 (OUTCOME_UNKNOWN)' }
 ]
 
 const filteredEvents = computed(() => {
@@ -47,6 +53,9 @@ const windowLabel = computed(() => {
   const total = eventPage.value?.total ?? 0
   return `最近 ${events.value.length} / 共 ${total} 条事件`
 })
+
+const decisionStats = computed(() => authorizationStats(events.value))
+const decisionCount = computed(() => decisionStats.value.allowed + decisionStats.value.denied)
 
 const auditStatus = computed(() => system.value?.audit.status || verification.value?.status || null)
 const checkpointStatus = computed(() => verification.value?.status || null)
@@ -84,7 +93,7 @@ const distributionOption = computed<EChartsCoreOption>(() => ({
     itemStyle: { borderColor: '#111a29', borderWidth: 2 },
     label: { color: '#c7d3e6', formatter: '{b}\n{c}' },
     data: distribution.value.map((item) => ({
-      name: item.name,
+      name: stageLabel(item.name),
       value: item.value,
       itemStyle: { color: statusColors[item.name] || '#4c8dff' }
     }))
@@ -109,8 +118,8 @@ const timelineOption = computed<EChartsCoreOption>(() => ({
     axisLabel: { color: '#93a4bf' }
   },
   series: [
-    { name: '允许', type: 'bar', stack: 'total', barMaxWidth: 22, itemStyle: { color: '#4c8dff' }, data: timeline.value.map((i) => i.allow) },
-    { name: '拒绝', type: 'bar', stack: 'total', barMaxWidth: 22, itemStyle: { color: '#ef6363' }, data: timeline.value.map((i) => i.deny) }
+    { name: '授权通过', type: 'bar', stack: 'total', barMaxWidth: 22, itemStyle: { color: '#4c8dff' }, data: timeline.value.map((i) => i.allow) },
+    { name: '已拒绝', type: 'bar', stack: 'total', barMaxWidth: 22, itemStyle: { color: '#ef6363' }, data: timeline.value.map((i) => i.deny) }
   ]
 }))
 
@@ -119,10 +128,10 @@ function openEvent(event: AuditEvent): void {
   detailVisible.value = true
 }
 
-async function copy(value: string): Promise<void> {
+async function copyValue(value: string, label: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(value)
-    ElMessage.success('已复制 request_id')
+    ElMessage.success(`已复制 ${label}`)
   } catch {
     ElMessage.warning('浏览器拒绝访问剪贴板')
   }
@@ -155,7 +164,8 @@ onUnmounted(() => {
         </div>
         <p>
           真实读取 FastAPI 运行状态与最近审计事件；统计窗口为
-          <strong>{{ windowLabel }}</strong>，按工具调用 <code>request_id</code> 去重。
+          <strong>{{ windowLabel }}</strong>。请求数按 <code>data.request_id</code> 去重，
+          图表分别标注请求、事件与授权决策口径。
         </p>
       </div>
       <div class="head-actions">
@@ -227,22 +237,22 @@ onUnmounted(() => {
         <article class="metric">
           <header><span>工具调用请求</span><DataSourceTag kind="api" label="API 实时 · 去重" /></header>
           <strong>{{ metrics.requestCount }}</strong>
-          <p>按 request_id 去重，{{ windowLabel }}</p>
+          <p>请求口径：按 data.request_id 去重</p>
         </article>
         <article class="metric">
-          <header><span>正常执行</span><DataSourceTag kind="api" /></header>
+          <header><span>执行完成请求</span><DataSourceTag kind="api" /></header>
           <strong>{{ metrics.executedCount }}</strong>
-          <p>execution_status = EXECUTED</p>
+          <p>请求口径：同组存在 EXECUTED 事件</p>
         </article>
         <article class="metric">
           <header><span>越权拦截</span><DataSourceTag kind="api" /></header>
           <strong>{{ metrics.unauthorizedBlocked }}</strong>
-          <p>scope / action 拒绝，按请求去重</p>
+          <p>scope / action 拒绝；其他拒绝 {{ metrics.otherDenied }} 次另计</p>
         </article>
         <article class="metric">
           <header><span>重放拦截</span><DataSourceTag kind="api" /></header>
           <strong>{{ metrics.replayBlocked }}</strong>
-          <p>nonce replay / max_uses 拒绝</p>
+          <p>重放拒绝单独统计，不计入越权</p>
         </article>
         <article class="metric">
           <header><span>审计完整性</span><DataSourceTag kind="api" /></header>
@@ -261,22 +271,27 @@ onUnmounted(() => {
         <el-card shadow="never">
           <template #header>
             <div class="card-head">
-              <span>最近审计事件状态分布</span>
+              <span>最近审计事件阶段分布</span>
               <DataSourceTag kind="api" />
             </div>
           </template>
           <BaseChart :option="distributionOption" :empty="!distribution.length" empty-text="暂无审计事件" height="250px" />
-          <p class="card-note">按事件计数，不做请求去重；窗口 {{ windowLabel }}。</p>
+          <p class="card-note">
+            事件口径：每条审计记录计 1，包含 PENDING、ALLOWED、EXECUTED、DENIED 生命周期事件，不是请求数；窗口 {{ windowLabel }}。
+          </p>
         </el-card>
         <el-card shadow="never">
           <template #header>
             <div class="card-head">
-              <span>最近事件时间线（按分钟）</span>
+              <span>最近授权决策时间线（按分钟）</span>
               <DataSourceTag kind="api" />
             </div>
           </template>
-          <BaseChart :option="timelineOption" :empty="!timeline.length" empty-text="暂无事件可绘制" height="250px" />
-          <p class="card-note">最近 {{ Math.min(events.length, 120) }} 条事件的 allow / deny 数量。</p>
+          <BaseChart :option="timelineOption" :empty="!timeline.length" empty-text="暂无授权决策" height="250px" />
+          <p class="card-note">
+            授权决策口径：只统计真实 allow / deny 决策；PENDING、EXECUTED、result 不计入。
+            窗口内 {{ decisionCount }} 条决策（通过 {{ decisionStats.allowed }} / 拒绝 {{ decisionStats.denied }}）。
+          </p>
         </el-card>
       </section>
 
@@ -286,7 +301,7 @@ onUnmounted(() => {
             <div class="card-head">
               <span>安全事件时间线</span>
               <div class="head-tools">
-                <el-select v-model="filter" size="small" style="width: 178px">
+                <el-select v-model="filter" size="small" style="width: 218px">
                   <el-option v-for="item in filterOptions" :key="item.value" :label="item.label" :value="item.value" />
                 </el-select>
                 <DataSourceTag kind="api" />
@@ -296,7 +311,7 @@ onUnmounted(() => {
           <el-table
             :data="filteredEvents"
             size="small"
-            height="336"
+            max-height="700"
             class="event-table"
             empty-text="当前筛选条件下没有事件"
             @row-click="openEvent"
@@ -312,16 +327,18 @@ onUnmounted(() => {
             <el-table-column prop="agent_id" label="Agent" width="110" show-overflow-tooltip />
             <el-table-column prop="tool" label="Tool" width="104" />
             <el-table-column prop="action" label="Action" width="84" />
-            <el-table-column label="授权" width="86">
-              <template #default="{ row }"><StatusTag :status="row.decision" /></template>
+            <el-table-column label="事件阶段" width="136">
+              <template #default="{ row }">
+                <div class="stage-cell">
+                  <StatusTag :status="row.execution_status" />
+                  <code class="stage-code">{{ eventStage(row) }}</code>
+                </div>
+              </template>
             </el-table-column>
-            <el-table-column label="执行" width="104">
-              <template #default="{ row }"><StatusTag :status="row.execution_status" /></template>
-            </el-table-column>
-            <el-table-column prop="reason" label="原因" min-width="140" show-overflow-tooltip />
+            <el-table-column prop="reason" label="原因" min-width="170" show-overflow-tooltip />
           </el-table>
           <p class="card-note">
-            点击任意行查看事件详情与同一 request_id 的生命周期；不同事件行的 request_id 相同属正常现象。
+            事件口径：一行是一条审计记录，同一 request_id 的 PENDING / ALLOWED / EXECUTED 属同一工具调用的不同阶段；点击查看详情。
           </p>
         </el-card>
 
@@ -356,44 +373,72 @@ onUnmounted(() => {
       </section>
     </template>
 
-    <el-dialog v-model="detailVisible" title="审计事件详情" width="760px" destroy-on-close>
+    <el-dialog v-model="detailVisible" title="审计事件详情" width="min(760px, calc(100vw - 24px))" destroy-on-close>
       <template v-if="selected">
         <div class="detail-head">
           <div>
             <span class="detail-label">工具调用 request_id</span>
             <div class="mono detail-rid">{{ selected.request_id }}</div>
           </div>
-          <el-button size="small" @click="copy(selected.request_id)">复制</el-button>
+          <el-button size="small" @click="copyValue(selected.request_id, 'request_id')">复制</el-button>
         </div>
         <el-descriptions :column="2" border size="small">
           <el-descriptions-item label="审计 seq">{{ selected.seq }}</el-descriptions-item>
           <el-descriptions-item label="Agent ID">{{ selected.agent_id || '-' }}</el-descriptions-item>
           <el-descriptions-item label="Tool">{{ selected.tool }}</el-descriptions-item>
           <el-descriptions-item label="Action">{{ selected.action || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="授权判定"><StatusTag :status="selected.decision" /></el-descriptions-item>
-          <el-descriptions-item label="执行状态"><StatusTag :status="selected.execution_status" /></el-descriptions-item>
+          <el-descriptions-item label="事件阶段" :span="2">
+            <div class="stage-cell">
+              <StatusTag :status="selected.execution_status" />
+              <code class="stage-code">{{ eventStage(selected) }}</code>
+            </div>
+          </el-descriptions-item>
+          <el-descriptions-item label="原始 decision">
+            <code class="mono">{{ selected.decision }}</code>
+          </el-descriptions-item>
+          <el-descriptions-item label="原始 execution_status">
+            <code class="mono">{{ selected.execution_status }}</code>
+          </el-descriptions-item>
           <el-descriptions-item label="原因">{{ selected.reason || '-' }}</el-descriptions-item>
           <el-descriptions-item label="时间">{{ formatEpoch(selected.requested_at) }}</el-descriptions-item>
           <el-descriptions-item label="JTI">{{ selected.jti || '-' }}</el-descriptions-item>
           <el-descriptions-item label="Scope">{{ selected.scope || '-' }}</el-descriptions-item>
           <el-descriptions-item label="args_digest" :span="2">
-            <span class="mono">{{ selected.args_digest }}</span>
+            <div class="hash-cell">
+              <span class="mono">{{ selected.args_digest }}</span>
+              <el-button link type="primary" size="small" @click="copyValue(selected.args_digest, 'args_digest')">复制</el-button>
+            </div>
           </el-descriptions-item>
           <el-descriptions-item label="token_fingerprint" :span="2">
-            <span class="mono">{{ selected.token_fingerprint }}</span>
+            <div class="hash-cell">
+              <span class="mono">{{ selected.token_fingerprint }}</span>
+              <el-button link type="primary" size="small" @click="copyValue(selected.token_fingerprint, 'token_fingerprint')">复制</el-button>
+            </div>
           </el-descriptions-item>
-          <el-descriptions-item label="prev_hash" :span="2"><span class="mono">{{ selected.prev_hash }}</span></el-descriptions-item>
-          <el-descriptions-item label="current_hash" :span="2"><span class="mono">{{ selected.current_hash }}</span></el-descriptions-item>
+          <el-descriptions-item label="prev_hash" :span="2">
+            <div class="hash-cell">
+              <span class="mono">{{ selected.prev_hash }}</span>
+              <el-button link type="primary" size="small" @click="copyValue(selected.prev_hash, 'prev_hash')">复制</el-button>
+            </div>
+          </el-descriptions-item>
+          <el-descriptions-item label="current_hash" :span="2">
+            <div class="hash-cell">
+              <span class="mono">{{ selected.current_hash }}</span>
+              <el-button link type="primary" size="small" @click="copyValue(selected.current_hash, 'current_hash')">复制</el-button>
+            </div>
+          </el-descriptions-item>
         </el-descriptions>
 
         <h4 class="lifecycle-title">同一 request_id 的生命周期（{{ lifecycle.length }} 条）</h4>
         <el-table :data="lifecycle" size="small" max-height="220">
           <el-table-column prop="seq" label="seq" width="64" />
-          <el-table-column label="授权" width="86">
-            <template #default="{ row }"><StatusTag :status="row.decision" /></template>
-          </el-table-column>
-          <el-table-column label="执行" width="104">
-            <template #default="{ row }"><StatusTag :status="row.execution_status" /></template>
+          <el-table-column label="事件阶段" width="150">
+            <template #default="{ row }">
+              <div class="stage-cell">
+                <StatusTag :status="row.execution_status" />
+                <code class="stage-code">{{ eventStage(row) }}</code>
+              </div>
+            </template>
           </el-table-column>
           <el-table-column prop="reason" label="原因" min-width="150" show-overflow-tooltip />
           <el-table-column label="时间" width="150">
@@ -431,7 +476,8 @@ h1 {
 .page-head p {
   margin: 8px 0 0;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.7;
 }
 .page-head code {
   color: #9cc3ff;
@@ -446,13 +492,13 @@ h1 {
 }
 .updated {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 13px;
 }
 .banner {
   margin-bottom: 14px;
 }
 .failure {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .skeleton {
@@ -480,7 +526,7 @@ h1 {
 }
 .status-item .label {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.4px;
 }
 .status-item .value {
@@ -496,7 +542,7 @@ h1 {
 }
 .status-item .meta {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -545,8 +591,8 @@ h1 {
 .metric p {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.55;
 }
 .charts {
   display: grid;
@@ -570,16 +616,32 @@ h1 {
 .card-note {
   margin: 8px 0 0;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.65;
 }
 .bottom {
   display: grid;
   grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
   gap: 12px;
+  align-items: start;
+}
+.events-card {
+  align-self: start;
 }
 .event-table {
   cursor: pointer;
+}
+.stage-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+.stage-code {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
 }
 .experiment-list {
   list-style: none;
@@ -613,13 +675,13 @@ h1 {
   gap: 12px;
   margin-top: 7px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   flex-wrap: wrap;
 }
 .exp-time {
   margin-top: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .empty-box {
   padding: 18px 0;
@@ -633,12 +695,35 @@ h1 {
 }
 .detail-label {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
 }
 .detail-rid {
   margin-top: 4px;
   font-size: 13px;
   word-break: break-all;
+}
+.hash-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+.hash-cell .mono {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  line-height: 1.55;
+}
+.hash-cell :deep(.el-button) {
+  flex: none;
+  margin-top: -2px;
+}
+:deep(.el-descriptions__content) {
+  min-width: 0;
+  word-break: break-word;
 }
 .lifecycle-title {
   margin: 18px 0 8px;
@@ -647,7 +732,7 @@ h1 {
 .dialog-note {
   margin: 10px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 @media (max-width: 1599px) {
   .status-strip {

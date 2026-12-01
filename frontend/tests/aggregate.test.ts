@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { AuditEvent } from '@/api/types'
 import {
+  authorizationStats,
   classifyDeny,
   computeMetrics,
+  eventStage,
+  eventStageLabel,
   groupByRequest,
   statusDistribution,
   timelineBuckets
@@ -46,6 +49,41 @@ describe('classifyDeny', () => {
   })
 })
 
+describe('event stage and authorization decisions', () => {
+  it('maps the four lifecycle statuses without rewriting raw values', () => {
+    expect(eventStage(event({ execution_status: 'PENDING' }))).toBe('PENDING')
+    expect(eventStage(event({ execution_status: 'ALLOWED' }))).toBe('ALLOWED')
+    expect(eventStage(event({ execution_status: 'EXECUTED' }))).toBe('EXECUTED')
+    expect(eventStage(event({ execution_status: 'DENIED' }))).toBe('DENIED')
+    expect(eventStageLabel(event({ execution_status: 'PENDING' }))).toBe('授权处理中')
+    expect(eventStageLabel(event({ execution_status: 'ALLOWED' }))).toBe('授权通过')
+    expect(eventStageLabel(event({ execution_status: 'EXECUTED' }))).toBe('执行完成')
+    expect(eventStageLabel(event({ execution_status: 'DENIED' }))).toBe('已拒绝')
+  })
+
+  it('counts only true allow/deny decisions in the authorization view', () => {
+    const stats = authorizationStats([
+      event({ decision: 'pending', execution_status: 'PENDING' }),
+      event({ decision: 'allow', execution_status: 'ALLOWED' }),
+      event({ decision: 'result', execution_status: 'EXECUTED' }),
+      event({ decision: 'deny', execution_status: 'DENIED' })
+    ])
+    expect(stats).toEqual({ allowed: 1, denied: 1, pending: 1, results: 1 })
+  })
+
+  it('does not turn lifecycle events into authorization decisions', () => {
+    const stats = authorizationStats([
+      event({ request_id: 'req-1', decision: 'pending', execution_status: 'PENDING' }),
+      event({ request_id: 'req-1', decision: 'allow', execution_status: 'ALLOWED' }),
+      event({ request_id: 'req-1', decision: 'result', execution_status: 'EXECUTED' })
+    ])
+    expect(stats.allowed).toBe(1)
+    expect(stats.denied).toBe(0)
+    expect(stats.pending).toBe(1)
+    expect(stats.results).toBe(1)
+  })
+})
+
 describe('request_id deduplication', () => {
   it('groups several lifecycle events under one tool-call request id', () => {
     const events = [
@@ -58,7 +96,8 @@ describe('request_id deduplication', () => {
       requestCount: 2,
       executedCount: 1,
       unauthorizedBlocked: 1,
-      replayBlocked: 0
+      replayBlocked: 0,
+      otherDenied: 0
     })
   })
 
@@ -87,6 +126,17 @@ describe('request_id deduplication', () => {
     ])
     expect(metrics.unauthorizedBlocked).toBe(1)
     expect(metrics.replayBlocked).toBe(1)
+    expect(metrics.otherDenied).toBe(0)
+  })
+
+  it('does not classify an ordinary denial as unauthorized or replay', () => {
+    const metrics = computeMetrics([
+      event({ request_id: 'req-x', decision: 'deny', execution_status: 'DENIED', reason: 'token expired' }),
+      event({ request_id: 'req-y', decision: 'deny', execution_status: 'DENIED', reason: 'signature invalid' })
+    ])
+    expect(metrics.unauthorizedBlocked).toBe(0)
+    expect(metrics.replayBlocked).toBe(0)
+    expect(metrics.otherDenied).toBe(2)
   })
 })
 
@@ -107,13 +157,26 @@ describe('distribution and timeline', () => {
     expect(timelineBuckets([])).toEqual([])
   })
 
-  it('buckets allow and deny per minute', () => {
+  it('counts only allow and deny decisions in the timeline', () => {
+    const buckets = timelineBuckets([
+      event({ requested_at: 1_700_000_000, decision: 'pending', execution_status: 'PENDING' }),
+      event({ requested_at: 1_700_000_010, decision: 'allow', execution_status: 'ALLOWED' }),
+      event({ requested_at: 1_700_000_020, decision: 'result', execution_status: 'EXECUTED' }),
+      event({ requested_at: 1_700_000_030, decision: 'deny', execution_status: 'DENIED' })
+    ])
+    expect(buckets.length).toBe(1)
+    expect(buckets[0].allow).toBe(1)
+    expect(buckets[0].deny).toBe(1)
+    expect(buckets[0].allow + buckets[0].deny).toBe(2)
+  })
+
+  it('separates decisions into different minute buckets', () => {
     const buckets = timelineBuckets([
       event({ requested_at: 1_700_000_000, decision: 'allow' }),
-      event({ requested_at: 1_700_000_010, decision: 'deny' }),
-      event({ requested_at: 1_700_000_070, decision: 'allow' })
+      event({ requested_at: 1_700_000_070, decision: 'deny' })
     ])
     expect(buckets.length).toBe(2)
-    expect(buckets[0].allow + buckets[0].deny).toBe(2)
+    expect(buckets[0].allow).toBe(1)
+    expect(buckets[1].deny).toBe(1)
   })
 })
