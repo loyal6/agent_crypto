@@ -96,17 +96,21 @@ export function useAuthorization() {
     verifying.value = true
     verifyState.value = 'IDLE'
     verifyMessage.value = ''
+    // The token under test becomes the active credential even if verification
+    // fails, so a negative Gateway test never accidentally reuses an older token.
+    activeToken.value = token
+    activeClaims.value = null
+    claimsSource.value = ''
+    resetGateway()
     try {
       const claims = await verifyTokenApi(token)
-      activeToken.value = token
       activeClaims.value = claims
       claimsSource.value = 'verified'
       verifyState.value = 'VERIFIED'
       verifyMessage.value = '后端签名与声明校验通过'
-      resetGateway()
       return true
     } catch (error) {
-      const failure = safeError(error, [token, activeToken.value])
+      const failure = safeError(error, [token])
       verifyState.value = verifyStateForCode(failure.code)
       verifyMessage.value = `${failure.code} · ${failure.message}`
       return false
@@ -180,6 +184,7 @@ export function useAuthorization() {
     issue,
     loadIssuedToken,
     verify,
+    resetGateway,
     prepareInvoke,
     cancelInvoke,
     confirmInvoke,

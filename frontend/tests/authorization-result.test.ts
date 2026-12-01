@@ -104,6 +104,21 @@ describe('AuthorizationResult', () => {
     expect(wrapper.text()).toContain('无法连接后端')
   })
 
+  it('reports an unknown execution outcome without calling it success or failure', () => {
+    const wrapper = mountResult({
+      envelope: envelope(false, 'OUTCOME_UNKNOWN', null, 'OUTCOME_UNKNOWN', 'execution result unknown'),
+      outcome: 'UNKNOWN',
+      authorized: true
+    })
+    expect(wrapper.text()).toContain('执行结果未知')
+    expect(wrapper.text()).toContain('授权 · 通过')
+    expect(wrapper.text()).toContain('执行 · 结果未知')
+    expect(wrapper.text()).toContain('无法确认工具是否完成执行')
+    expect(wrapper.text()).not.toContain('执行 · 执行成功')
+    expect(wrapper.text()).not.toContain('执行 · 执行失败')
+    expect(wrapper.find('.tool-output').exists()).toBe(false)
+  })
+
   it('shows an honest idle state and keeps technical details available', () => {
     const idle = mountResult({})
     expect(idle.text()).toContain('等待一次 Gateway 调用')
@@ -116,5 +131,38 @@ describe('AuthorizationResult', () => {
     expect(executed.text()).toContain('技术详情：request_id 与原始响应')
     expect(executed.text()).toContain('tool-request')
     expect(executed.find('.raw-block').text()).toContain('"execution_status": "EXECUTED"')
+  })
+
+  it('renders an in-progress state without showing an older result', () => {
+    const wrapper = mountResult({
+      loading: true,
+      envelope: envelope(true, 'EXECUTED', 'old result'),
+      outcome: 'EXECUTED',
+      authorized: true
+    })
+    expect(wrapper.text()).toContain('GATEWAY REQUEST IN PROGRESS')
+    expect(wrapper.text()).toContain('正在提交工具调用请求')
+    expect(wrapper.find('.tool-output').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('old result')
+  })
+
+  it('shows request context and emits the real tool output for copy/retry', async () => {
+    const wrapper = mountResult({
+      envelope: envelope(true, 'EXECUTED', '真实读取结果'),
+      outcome: 'EXECUTED',
+      authorized: true,
+      tool: 'read_file',
+      action: 'read'
+    })
+
+    expect(wrapper.find('.result-context').text()).toContain('read_file')
+    expect(wrapper.find('.result-context').text()).toContain('tool-request')
+
+    const buttons = wrapper.findAll('.result-action')
+    await buttons[0].trigger('click')
+    expect(wrapper.emitted('copy')?.[0]).toEqual(['真实读取结果', '工具输出'])
+
+    await buttons[1].trigger('click')
+    expect(wrapper.emitted('retry')).toHaveLength(1)
   })
 })

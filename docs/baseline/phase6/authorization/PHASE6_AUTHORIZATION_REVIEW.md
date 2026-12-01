@@ -1,6 +1,6 @@
 # Phase6 第四阶段报告 · Authorization 授权中心
 
-> 历史验收记录。页面已在第二轮 UX Polish 中重组为三阶段工作台，最新审查见 `PHASE6_AUTHORIZATION_UX_REVIEW.md`；本文件保留第四阶段功能与安全验收事实。
+> 历史验收记录。页面已在第三轮四节点流程工作台重构中改为“配置权限 → 签发凭证 → 密码学验证 → Gateway 调用”单节点工作区，最新审查见 `PHASE6_AUTHORIZATION_WORKFLOW_REVIEW.md`；本文件保留第四阶段功能与安全验收事实。
 
 日期：2026-12-01
 状态：COMPLETED（Authorization 单页验收）

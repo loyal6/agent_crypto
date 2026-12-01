@@ -1,5 +1,16 @@
 # 技术决策记录
 
+## TD-021 · Authorization 采用单节点工作区与真实业务状态驱动的四节点流程（2026-12-01）
+
+- **决策**：`/authorization` 改为“01 配置权限 → 02 签发凭证 → 03 密码学验证 → 04 Gateway 调用”四节点导航，页面只渲染当前节点。节点状态由纯函数 `buildWorkflowSteps()` 从真实 `issued/configDirty/issueFailed/issueAcknowledged/verifyState/gatewayAccess/gatewayOutcome` 推导，不按滚动位置、点击次数或本地计时推进。签发成功 01→02；用户主动点击继续 02→03；验签成功 03→04；验签失败停留 03 并保留独立“继续进行 Gateway 负向测试”入口，负向入口只解锁 04，不修改验签状态。Gateway 每次调用仍需二次确认。
+- **备选方案**：保留四块纵向展开只换样式；用 `currentStep` 直接充当成功状态；验签失败时禁止进入 Gateway，牺牲负向安全测试；把 configure/issue/verify/gateway 全部拆成独立组件并各自持有 Token/Gateway 状态；把流程状态持久化到 localStorage/sessionStorage。
+- **选择原因**：纵向布局无法形成“配置→签发→验签→调用”的因果链，用户容易把表单、`VERIFIED` 或 HTTP 200 当成最终授权；只用 `currentStep` 会把“到达页面”误当成“业务成功”。把状态集中在一个父组件、只拆展示组件，可以保证 Token、claims、Gateway 结果只有一个所有者，避免多组件状态冲突。负向测试是项目安全论证的一部分，不能因线性引导被删除；但必须把“未通过验签的测试 Token”与“验签成功”在 UI 上明确分开。
+- **依据**：`frontend/tests/workflow.test.ts` 8 项覆盖锁定、配置脏、签发失败、验签失败、负向解锁、Gateway 结果和导航；真实浏览器 1366/1920 各完成完整流程各 7 次 Gateway 请求，覆盖 EXECUTED、AUTH_REPLAY_DETECTED、AUTH_SCOPE_DENIED（路径与 tool）、AUTH_ACTION_DENIED、TOOL_EXECUTION_FAILED、AUTH_SIGNATURE_INVALID；TTL=30 秒 Token 真实返回 AUTH_EXPIRED；取消二次确认不产生请求；`npm test` 61 passed / 9 files，`npm run typecheck` 与 `npm run build` 通过。
+- **状态失效**：修改已签发配置后 `pipelineReady=false`，02/03/04 锁定并提示重新签发；重新签发清空旧验签与 Gateway；更换验证 Token 清空旧验签与 Gateway；修改 Gateway 参数只把旧结果标记 stale；重新开始清空组件内存状态并回到 01。流程状态不持久化。
+- **安全处理**：Token 仅组件内存、默认掩码、点击才展开；验证输入为密码型；不写 URL/console/localStorage/sessionStorage/Pinia；错误文本对已知 Token 替换脱敏；Gateway 结果区只读真实 `execution_status`、`error.code/message`、`data.result` 与 `request_id`，前端不模拟授权或执行结果。
+- **局限/GAP**：`OUTCOME_UNKNOWN` 仍无普通 UI 稳定构造路径，只补了组件与分类断言；同一 Token 同一 tool 仍只允许一次 nonce 授权；无 Token 撤销/列表接口；tool 不在 Token 时后端复用 `AUTH_SCOPE_DENIED`；未对 console 中完整 Token 做逐字符自动化断言。
+- **影响范围**：`frontend/src/views/AuthorizationView.vue`、`frontend/src/utils/workflow.ts`、`frontend/src/components/authorization/*`、`frontend/src/composables/useAuthorization.ts`、`frontend/tests/*`、`FRONTEND_DESIGN.md` 第 8.4/9/10/12 节、Phase6 Authorization 审查文档；不修改后端、API 契约、密码学逻辑、Dashboard 或历史实验数据。
+
 ## TD-020 · Authorization 页面以真实 API 为唯一授权来源，验签与 Gateway 决策分离（2026-12-01）
 
 - **决策**：Authorization 页面只调用真实 `token/issue`、`token/verify`、`gateway/invoke`。`VERIFIED` 只表示签名/声明校验通过，页面明确写出不检查 nonce/max_uses/具体 tool/action；Gateway 是否授权以 HTTP 200 + envelope `data.execution_status`/`error.code` 判定，不能只用 HTTP status 或 `ok`。`EXECUTED`、`FAILED`、`OUTCOME_UNKNOWN` 都表示 Gateway 已放行，工具执行结果另列；`DENIED` 才表示授权拒绝。表单校验、场景按钮和二次确认只是交互辅助，不构成安全控制。

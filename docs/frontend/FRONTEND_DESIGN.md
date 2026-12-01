@@ -308,23 +308,57 @@ headers: Authorization: Bearer <token>（有 token 时）
 
 ### 8.4 Authorization（`/authorization`）
 
-页面按“配置授权 → 验证与调用 → 执行结果”三阶段组织，不使用 tabs；顶部流程条只反映真实操作状态，不自行判定成功。
+页面按“01 配置权限 → 02 签发凭证 → 03 密码学验证 → 04 Gateway 调用”四节点组织。顶部是横向流程导航，中间只展开当前节点工作区，执行结果固定在节点 04 内部；不再纵向展开四个完整功能区。节点状态只来自真实业务状态，不按页面位置或点击次数推断。
 
-1. **阶段一 配置授权**：Agent ID、真实 tools 多选（`read_file`/`send_email`/`delete_file`）、TTL、逐工具 `path_prefix`/`to_allow`/`actions_allow`/`max_uses`。复杂 nonce/max_uses 限制收进 tooltip 与“安全说明”折叠区；配置下方实时摘要由当前表单值生成，例如“授予 demo-agent 在 /docs/ 范围内使用 read_file 执行 read 操作，最多使用 1 次。有效期 5 分钟。”签发成功后显示绿色“Token 已签发”状态，完整 Token 仍默认掩码。
-2. **阶段二 验证与调用**：验签压缩为单行状态区（尚未验证/签名验证通过/无效/过期/请求失败），保留手动 Token 输入、载入当前 Token、验证按钮；详细声明与技术说明默认折叠。Gateway 调用保留 Session、Tool、Action、Args、场景按钮、完整请求预览与二次确认；场景按钮只填充参数，不预判结果，不清空上次结果。
-3. **阶段三 执行结果**：独立结果 hero 分别显示授权判定与工具执行状态；`EXECUTED` 以真实 `data.result` 为视觉中心；`DENIED` 优先展示拒绝原因与错误码；`FAILED` 显示“授权通过、工具执行失败”；`OUTCOME_UNKNOWN` 与请求异常单独表达。`HTTP request_id`、工具调用 `data.request_id`、`executed` 与原始 envelope 默认折叠。
+| 节点 | 内容 | 完成/推进条件 |
+|---|---|---|
+| 01 配置权限 | Agent ID、真实 tools 多选、TTL、逐工具 `path_prefix`/`to_allow`/`actions_allow`/`max_uses`；动态授权摘要；`nonce`/`max_uses` 说明折叠 | 真实签发成功 → 01 COMPLETED，02 ACTIVE；失败留在 01 并展示真实错误 |
+| 02 签发凭证 | Ed25519、Agent ID、JTI、Tool、Scope、Actions、Max Uses、Expires At、Token 指纹（有则显示）；完整 Token 默认掩码，复制/显示由用户触发；claims/constraints/JSON 折叠 | 用户主动点击“继续进行密码学验证” → 02 COMPLETED，03 ACTIVE；不自动验签 |
+| 03 密码学验证 | 当前 Token / 手动 Token、验证按钮、`VERIFIED / INVALID / EXPIRED / ERROR`、折叠详情 | 只有真实 `VERIFIED` → 03 COMPLETED，04 ACTIVE；失败停留 03 并标记 FAILED，保留负向 Gateway 入口 |
+| 04 Gateway 调用 | Session、Tool、Action、Args、五个场景、请求预览、二次确认、结果面板 | 每次调用必须用户确认；结束后只更新 04 内部结果，不自动连续调用 |
+
+节点状态：
+
+```text
+LOCKED    灰色 · 尚未到达或前置条件不满足
+ACTIVE    蓝色 · 当前正在操作
+COMPLETED 绿色勾选 · 真实步骤已成功
+FAILED    红色/橙色 · 真实执行失败
+```
+
+派生规则：`pipelineReady = issued && !configDirty && !issueFailed`；`verifyReady = pipelineReady && issueAcknowledged`；`gatewayReady = verifyReady && (verifyState === 'VERIFIED' || negativeGatewayUnlocked)`。已完成节点在导航中显示真实摘要（Agent/tool/scope、Ed25519/JTI、VERIFIED、Gateway 结果），点击可回看完整节点但不发 API。
+
+状态失效：
+
+- 修改已签发配置：旧 Token 不再对应当前配置，02/03/04 锁定并提示重新签发；01 标记 FAILED。
+- 重新签发：替换当前 Token，清空旧验签与旧 Gateway 结果。
+- 更换验证 Token：旧验签失效，旧 Gateway 结果清除。
+- 修改 Gateway Tool/Action/Args：只把旧结果标记 stale，不清除 Token 与验签记录。
+- 再次发起测试：清空旧结果并显示 Loading，但不重签 Token。
+- 重新开始：清空组件内存 Token、权限声明、验签、Gateway 结果与折叠状态，回到 01；不删除后端审计。
+
+结果面板：
+
+- 调用前：`WAITING FOR GATEWAY CALL`；
+- 调用中：`GATEWAY REQUEST IN PROGRESS`，不显示旧结果；
+- `EXECUTED`：真实 `data.result` 为视觉中心；
+- `DENIED`：优先展示 `AUTH_*` 错误码与原因，只有真实响应证明未执行时才显示“未执行”；
+- `ALLOWED + FAILED`：明确“授权通过、工具执行失败”，不归为授权拒绝；
+- `OUTCOME_UNKNOWN`：显示“执行结果未知”，不冒充成功或失败；
+- API 异常：单独显示请求失败，不冒充 Gateway 拒绝；
+- 附带 request_id、Tool、Action、execution_status、原始响应（折叠），提供复制、展开原始响应、再次测试。
 
 Token 展示与安全：
 
 - 签发结果默认掩码，需要时点击“显示完整 Token”；复制按钮始终复制完整值。
 - 验证输入使用 `type=password` + `show-password`，不在截图中直接展开。
 - 不写 localStorage/sessionStorage/Pinia 持久化，不进 URL，不打印 console；错误消息对已知 Token 做替换脱敏。
-- 离开页面或“清空页面令牌”清除内存态；刷新页面回到登录，不恢复 Token。
+- 离开页面或“重新开始”清除内存态；刷新页面回到登录，不恢复 Token。
 - 凭证折叠区保留 agent_id、jti、exp、scheme、tools、constraints、max_uses、原始 constraints 与原始 claims JSON，供答辩核查。
 
 Ed25519 / HMAC 信息：`scheme` 来自签发响应；HMAC 对照数据来自历史实验（标注“历史归档”），不在前端做算法演示。
 
-验收：真实签发、验证、Gateway 允许/拒绝/执行失败可区分；`max_uses` 的 nonce 限制明示；成功结果只来自真实 `data.result`；token 不出现在 URL、console 或持久化存储；四档无横向溢出。
+验收：真实签发、验证、Gateway 允许/拒绝/执行失败可区分；`max_uses` 的 nonce 限制明示；成功结果只来自真实 `data.result`；Token 不出现在 URL、console 或持久化存储；四档无横向溢出。
 
 ### 8.5 Audit Center（`/audit`）
 
@@ -382,7 +416,7 @@ Merkle 展示规则：
 | ≤900 | 隐藏侧栏，顶栏提供页面选择器；隐藏面包屑与 commit |
 | ≤700 | 指标 1 列，状态 2 列；表格横向滚动 |
 
-Authorization 额外规则：≥1100px 三列配置表单；≤1100px 配置改两列并让 TTL 跨列；≤860px 阶段头、流程条两列，工具规则改单列；≤760px 全部单列，验签按钮等宽，结果 hero 缩小图标。Token、JWT、JSON 预览均 `word-break`/滚动，不撑破卡片。1920/1366/1024/768 实测 `scrollWidth === clientWidth`。
+Authorization 额外规则：四节点导航在 ≥981px 为四列，≤980px 改为两列，≤560px 使用紧凑节点并隐藏圆形状态标记；当前节点用蓝色边框和背景突出，已完成绿色、失败橙/红、锁定灰色。节点摘要单行省略，悬停显示全文。≤1100px 配置表单改两列，≤860px 改单列；Token、JSON 预览均 `word-break`/滚动，不撑破卡片。1920/1366/1024/768 实测 `scrollWidth === clientWidth`。
 
 交互约束：
 
@@ -398,11 +432,11 @@ Authorization 额外规则：≥1100px 三列配置表单；≤1100px 配置改�
 
 | 层 | 工具 | 覆盖 |
 | --- | --- | --- |
-| 单元 | Vitest | Dashboard store：并发请求合并、部分失败、空窗口、刷新；Authorization：动态摘要/TTL、签发/验签/Gateway 分类、Token 脱敏与内存清理、二次确认 |
-| 组件 | @vue/test-utils + jsdom | `DataSourceTag`、`StatusTag`、`BaseChart` 空态；`AuthorizationResult` 的 EXECUTED/DENIED/FAILED/ERROR/IDLE 文案与真实 result |
+| 单元 | Vitest | Dashboard store：并发请求合并、部分失败、空窗口、刷新；Authorization：动态摘要/TTL、签发/验签/Gateway 分类、Token 脱敏与内存清理、二次确认；四节点状态模型：锁定/配置脏/签发失败/验签失败/负向解锁/Gateway 结果/导航 |
+| 组件 | @vue/test-utils + jsdom | `DataSourceTag`、`StatusTag`、`BaseChart` 空态；`AuthorizationResult` 的 EXECUTED/DENIED/FAILED/UNKNOWN/ERROR/IDLE 文案、loading、真实 result、复制与重试；动态摘要 props |
 | 路由 | Vitest | `/dashboard`、`/authorization` 存在，根路径重定向、未认证守卫、已认证登录跳转 |
-| 联调 | 真实 FastAPI + Edge headless | 登录后 Dashboard 四档截图/详情；Authorization 1366/1920 全流程、四档空状态、二次确认、EXECUTED/DENIED/FAILED、折叠展开与刷新登录截图 |
-| 回归 | `npm test` + `npm run build` + 后端 `pytest -q` | 前端 48 passed（7 files），构建成功；后端 122 passed / 1 skipped 不变 |
+| 联调 | 真实 FastAPI + Edge headless | 登录后 Dashboard 四档截图/详情；Authorization 1366/1920 四节点完整流程、取消确认、Loading、成功、stale、重放/Scope/Action/Tool/FAILED/INVALID/负向/配置脏/重新开始，1024/768 抽查，TTL=30 秒过期 Token |
+| 回归 | `npm test` + `npm run typecheck` + `npm run build` + 后端 `pytest -q` | 前端 61 passed（9 files），typecheck 与构建成功；后端 122 passed / 1 skipped 不变 |
 
 项目不引入 Playwright 作为依赖；本次截图使用项目外临时 `playwright-core` 驱动本机 Edge，仅作人工联调记录。
 
@@ -427,11 +461,11 @@ Authorization 额外规则：≥1100px 三列配置表单；≤1100px 配置改�
 | 2 | 脚手架、路由、认证、axios、布局、Login | `npm run dev` 可启动；错误 token 被拒；刷新回登录 |
 | 3 | Dashboard | **COMPLETED**：真实 API、6 卡 request_id 去重、2 图（事件/授权决策分口径）、事件阶段时间线/详情、来源标签、四档截图；第三阶段修正统计语义与事件阶段命名，测试 28 passed |
 | 4 | Agent Lab | E5 A2/B 拒绝可复现；真实 LLM 历史可读；实时接口标注 NOT LIVE-VERIFIED |
-| 5 | Authorization | **COMPLETED**：真实签发/验签/Gateway，二次确认，Token 内存保护；三阶段工作台、动态摘要、结果 hero、stale 提示；INVALID/EXPIRED/FAILED 真实复现；48 passed |
+| 5 | Authorization | **COMPLETED**：真实签发/验签/Gateway，二次确认，Token 内存保护；四节点流程工作台、真实状态推进、负向 Gateway 入口、状态失效、结果面板；INVALID/EXPIRED/FAILED/重放/Scope/Action/Tool 真实复现；61 passed |
 | 6 | Audit Center | 链、检查点、验证状态正确；Merkle 不伪造 |
 | 7 | Analysis | E1–E5 与 Phase3/4 数据区分清晰，拦截率不合并 |
-| 8 | 响应式与联调 | **Dashboard + Authorization 已完成** 1920/1366/1024/768 走查；Authorization 1366/1920 全流程与折叠/刷新实测 |
-| 9 | 测试与构建 | Dashboard + Authorization：`npm test` 48 passed / 7 files、`npm run build` 成功；后端 pytest 122 passed / 1 skipped |
+| 8 | 响应式与联调 | **Dashboard + Authorization 已完成** 1920/1366/1024/768 走查；Authorization 1366/1920 四节点完整流程、1024/768 抽查与负向测试实测 |
+| 9 | 测试与构建 | Dashboard + Authorization：`npm test` 61 passed / 9 files、`npm run typecheck`、`npm run build` 成功；后端 pytest 122 passed / 1 skipped |
 | 10 | 文档与报告 | 五份动态文档 + PHASE6_REVIEW + 截图 |
 
 ---

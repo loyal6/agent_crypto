@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-12-01（Phase6 第四阶段 + Authorization UX Polish）
+更新时间：2026-12-01（Phase6 第四阶段 + Authorization 四节点流程工作台）
 
 ## 总体目标
 
@@ -24,7 +24,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`；Phase4 另有重复测量与证据索引。 |
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 真实 DeepSeek Phase4 变体 | COMPLETED | 4 变体 pilot 36/36、formal 240/240（480 API 请求），四种变体攻击尝试均 0/20；秘密暴露 0；B/C 审计各 80/80；C 组独立进程恢复 80/80。 |
-| 前端 | IN PROGRESS | Vue 3 + TS + Vite 脚手架完成；Dashboard 与 Authorization 已接入真实 API；Audit Center、Experiment Analysis 与 Agent Lab 未开发。 |
+| 前端 | IN PROGRESS | Vue 3 + TS + Vite 脚手架完成；Dashboard 与 Authorization 已接入真实 API，Authorization 已重构为四节点流程工作台；Audit Center、Experiment Analysis 与 Agent Lab 未开发。 |
 | FastAPI 后端 API | TESTED | 21 个 API 路由（新增实验文件读取与 Merkle proof）；统一 envelope、本地 bearer token、Host/Origin、loopback 单进程；无通用工具/命令路由。pytest 122 passed / 1 skipped，live uvicorn 冒烟通过。 |
 | DeepSeek 实时单次接口 | IMPLEMENTED | `POST /api/deepseek/runs` 只接受四个预注册变体与 A/B/C，要求 `confirm_live_call=true`，复用冻结 Phase4 runner；本阶段以 mock runner 测试通过，**未消耗真实 API 调用**。默认进程内 live 上限 10 次。 |
 
@@ -86,20 +86,21 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - **截图**：`docs/baseline/phase6/authorization/`，含空状态、签发+验证、二次确认、执行完成、拒绝、INVALID、EXPIRED、FAILED 与四档响应式；截图中的 Token 已默认掩码。
 - **已知 GAP/quirk**：同一 Token 同一 tool 只允许一次 nonce 授权，`max_uses>1` 不能实现同一 tool 重复调用，第二次会先触发 `AUTH_REPLAY_DETECTED`，页面已明示，不承诺可重复调用；后端无独立“tool 不在令牌”错误码，复用 `AUTH_SCOPE_DENIED`；`OUTCOME_UNKNOWN` 需要审计写入失败等异常路径，普通 UI 无法稳定构造，目前只有单元分类测试，未做浏览器实测；无 `iat`/`nonce` 返回，页面显示“未提供”。
 
-## Phase6 Authorization UX Polish（第二轮）
+## Phase6 Authorization 四节点流程工作台（第三轮）
 
-- **状态：COMPLETED（UX 优化）**。不新增功能、不修改后端、密码学逻辑、Token 生命周期或实验数据，仅重组 `/authorization` 的信息架构与呈现。
-- **信息架构**：原 01 签发 / 02 权限声明 / 03 验签 / 04 Gateway 四等权卡片，改为“阶段一 配置授权 → 阶段二 验证与调用 → 阶段三 执行结果”；原四区能力全部保留，凭证声明、验签技术说明、请求预览和原始 JSON 收入折叠区。
-- **流程与摘要**：顶部流程条“配置权限 → 签发凭证 → 验证调用 → 查看结果”只根据真实 `issued`、`token`、`verifyState`、`gatewayOutcome` 更新，未自行宣称成功；配置区下方摘要由当前表单的 Agent、tools、TTL、path_prefix/to_allow/actions_allow/max_uses 动态生成，TTL 显示为“5 分钟 / 30 秒 / 1 小时”。
-- **视觉层级**：保留深色科技风、蓝色、卡片、Element Plus 与 StatusTag；正文约 14px、辅助文字不低于 12px、阶段标题 18px；API 路径以 12px 低对比度弱化；结果区使用独立 hero 展示“授权判定 / 执行状态 / 拒绝或错误原因”，成功时真实 `data.result` 占视觉中心；技术 request_id、executed 与原始响应默认折叠。
-- **状态区分**：`EXECUTED` 显示“授权通过，工具执行成功”；`FAILED` 显示“授权通过，但工具执行失败”并明确“不是授权拒绝”；`DENIED` 显示“授权拒绝 / 未执行”；`OUTCOME_UNKNOWN` 显示“执行结果未知”；传输或解析异常显示“API 请求失败 / 授权未判定”。授权判定只由 `execution_status` 与 `gatewayWasAuthorized` 推导，前端不构造结果。
-- **交互**：场景按钮只填充参数，不清空此前结果；表单或 Token 变化后保留上次结果并显示“以下仍是上一次调用的结果”stale 提示；每次 Gateway 调用仍需二次确认；签发后提示可进入验证或调用；清空页面令牌同时清除结果与折叠状态。
-- **Token 安全**：完整 Token 仍默认掩码，只有点击“显示完整 Token”才展开；验证输入为密码型；不写 localStorage/sessionStorage/Pinia、不进 URL/console；折叠区保留 claims、constraints 与原始 JSON；离开页面或刷新后 Token 不恢复。
-- **测试与构建**：`npm test` **48 passed / 7 files**（原 42 项全部保留，新增动态摘要/TTL 断言与 `AuthorizationResult` 5 项组件断言）；`npm run build` 成功，AuthorizationView JS 33.00 KB、CSS 21.09 KB；Element Plus 396.16 KB、ECharts 492.56 KB 未新增依赖。
-- **真实浏览器验收（2026-12-01）**：Edge headless + Vite + Uvicorn，1366×768 与 1920×1080 各跑一轮“签发 → 验签 → 允许执行 → 重复调用拒绝 → 换 Token 后工具 FAILED”；两轮各 3 次 Gateway 请求、3 次主动确认，无自动连续调用。`docScrollWidth === clientWidth`，`localStorage/sessionStorage` 均为 0，URL 不含 Token；控制台 0 JS 错误。1024/768 空状态走查无横向溢出。折叠区实测可展开，完整 Token 可显示/隐藏，刷新后跳转 `/login?redirect=/authorization` 且无 Token 残留。
-- **截图**：新增/更新 `authorization-{1366,1920}.png`、`authorization-issued-*`、`authorization-verified-*`、`authorization-executed-*`、`authorization-denied-*`、`authorization-failed-*`、`authorization-confirm-*`，以及 `authorization-details-1366.png`；全部来自真实运行页面，Token 已默认掩码。
-- **审查记录**：`docs/baseline/phase6/authorization/PHASE6_AUTHORIZATION_UX_REVIEW.md`。
-- **遗留**：`OUTCOME_UNKNOWN` 仍无浏览器稳定构造路径；`max_uses>1` 仍受 nonce 同工具单次限制；无 Token 撤销/列表接口；旧版 INVALID/EXPIRED 截图保留为上一阶段证据，本轮未重新生成。
+- **状态：COMPLETED（UX 与交互架构重构）**。不新增功能、不修改后端、密码学逻辑、Token 生命周期或实验数据，仅将 `/authorization` 从三阶段纵向布局改为“顶部四节点导航 + 单一当前节点工作区 + 第四节点结果面板”。
+- **四节点**：01 配置权限 → 02 签发凭证 → 03 密码学验证 → 04 Gateway 调用。节点 01 保留 Agent ID、真实 Tools、TTL、逐工具 `path_prefix`/`to_allow`/`actions_allow`/`max_uses` 与动态摘要；02 展示真实 Ed25519、Agent、JTI、Tools、Scope、Actions、Max Uses、Expires At 与默认掩码 Token；03 保留当前/手动 Token 与真实 `VERIFIED / INVALID / EXPIRED / ERROR`；04 保留 Session、Tool、Action、Args、五个场景、请求预览与二次确认。
+- **状态模型**：`frontend/src/utils/workflow.ts` 以 `issued`、`configDirty`、`issueFailed`、`issueAcknowledged`、`verifyState`、`gatewayAccess`、`gatewayOutcome` 推导 `LOCKED / ACTIVE / COMPLETED / FAILED` 与可导航性；`pipelineReady = issued && !configDirty && !issueFailed`，`verifyReady = pipelineReady && issueAcknowledged`，`gatewayReady = verifyReady && (VERIFIED || negativeGatewayUnlocked)`。状态不持久化，不按页面位置猜进度。
+- **自动推进**：签发成功 01→02；用户主动点击“继续进行密码学验证”02→03；验签成功 03→04；验签失败停留 03 并标记 FAILED；Gateway 结束只更新 04 内部结果。签发后不自动验签，验签后不自动发 Gateway 请求。
+- **负向入口**：验签失败时保留“继续进行 Gateway 负向测试”，只解锁 04，不伪造 VERIFIED；`verify()` 开始时切换当前测试 Token、清空旧 claims 与 Gateway，避免负向调用误用旧成功 Token。
+- **状态失效**：修改已签发配置后旧 Token 不再对应当前配置，02/03/04 锁定并提示重新签发；重新签发清空旧验签与 Gateway 结果；更换验证 Token 清空旧验签与旧 Gateway 结果；修改 Gateway 参数只把旧结果标记 stale；再次测试清空旧结果但不重签 Token；重新开始清空组件内存 Token、声明、验签、结果与折叠状态，回到 01，不删除后端审计。
+- **结果面板**：调用前 `WAITING FOR GATEWAY CALL`，调用中 `GATEWAY REQUEST IN PROGRESS`；结束后严格区分 `EXECUTED`（真实 `data.result` 为视觉中心）、`DENIED`（拒绝码与原因）、`ALLOWED + FAILED`（授权通过、工具执行失败）、`OUTCOME_UNKNOWN`（不冒充成功或失败）与 API 请求异常；`request_id`、Tool、Action、原始响应保留，技术详情默认折叠。
+- **安全与交互**：Token 仅组件内存，默认掩码，用户点击才展开；不写 localStorage/sessionStorage/Pinia、不进 URL/console；验证输入为密码型；二次确认取消不发请求、不推进状态；已完成节点可回看但不发 API；自动滚动只在签发成功、继续验签、验签成功、负向入口、确认 Gateway 调用时触发，并尊重 `prefers-reduced-motion`。
+- **测试与构建**：`npm test` **61 passed / 9 files**（原 48 项保留；新增工作流状态模型 8 项、动态摘要 2 项、结果组件 loading/复制/重试/UNKNOWN 断言）；`npm run typecheck` 通过；`npm run build` 成功，AuthorizationView JS 49.15 KB、CSS 28.01 KB，Element Plus 396.16 KB，ECharts 492.56 KB，入口 68.44 KB，未新增依赖。
+- **真实浏览器验收（2026-12-01）**：真实 FastAPI + Vite + Edge headless，1366×768 与 1920×1080 各完成完整流程各 7 次真实 Gateway 请求；1024×768、768×1024 完成初始/签发/调用前/成功抽查；另用 TTL=30 秒 Token 等待 32 秒验证真实 `AUTH_EXPIRED`。四档 `scrollWidth === clientWidth`，`localStorage/sessionStorage` 均为 0，URL 无 Token，`pageErrors=0`，非预期 console error 0。成功结果为真实正文、重放 `AUTH_REPLAY_DETECTED`、Scope `AUTH_SCOPE_DENIED`、Action `AUTH_ACTION_DENIED`、未授权 Tool `AUTH_SCOPE_DENIED`、执行失败 `TOOL_EXECUTION_FAILED`、篡改签名 `AUTH_SIGNATURE_INVALID`；二次确认取消无 Gateway 请求。
+- **截图**：`docs/baseline/phase6/authorization/` 下 39 张 `workflow-*` 截图，覆盖 1366/1920 完整状态、1024/768 抽查和过期 Token；Token 均默认掩码。
+- **审查记录**：`docs/baseline/phase6/authorization/PHASE6_AUTHORIZATION_WORKFLOW_REVIEW.md`。
+- **遗留/GAP**：`OUTCOME_UNKNOWN` 仍无普通 UI 稳定构造路径，已补组件断言；同一 Token 同一 tool 仍只允许一次 nonce 授权；无 Token 撤销/列表接口；tool 不在 Token 时后端复用 `AUTH_SCOPE_DENIED`；未对 console 中完整 Token 字符串做自动化逐字符断言，代码无 Token 日志、浏览器无非预期 console 错误。
 
 
 

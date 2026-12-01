@@ -1,5 +1,7 @@
 # Phase6 Authorization UX Polish 审查记录
 
+> 历史记录。页面已在第三轮改为四节点流程工作台，最新审查见 `PHASE6_AUTHORIZATION_WORKFLOW_REVIEW.md`。
+
 - 日期：2026-12-01
 - 范围：`/authorization` 第二轮 UX 优化
 - 基线：`a23cbac feat(frontend): implement phase6 authorization center`

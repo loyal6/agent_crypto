@@ -1,5 +1,22 @@
 # 变更记录
 
+## 2026-12-01 · PHASE6-007 · Authorization 四节点流程工作台
+
+1. **修改原因**：上一版“三阶段”仍把配置、签发、验签、Gateway 和结果纵向展开，页面更像安全管理后台，不能清楚引导用户完成一次授权实验。本轮只做前端信息架构与交互重构，不新增授权功能、不修改后端密码学与 Gateway 逻辑。
+2. **涉及文件**：重写 `frontend/src/views/AuthorizationView.vue`；新增 `frontend/src/utils/workflow.ts`、`frontend/src/components/authorization/AuthorizationWorkflow.vue`、`frontend/src/components/authorization/AuthorizationSummaryPanel.vue`；修改 `AuthorizationResult.vue`、`useAuthorization.ts`；新增 `frontend/tests/workflow.test.ts`、`authorization-summary.test.ts`，扩展 `authorization-result.test.ts`；更新 `PROJECT_STATUS.md`、`CHANGELOG.md`、`DEVELOPMENT_ROADMAP.md`、`TECHNICAL_DECISIONS.md`、`docs/frontend/FRONTEND_DESIGN.md`；新增 `docs/baseline/phase6/authorization/PHASE6_AUTHORIZATION_WORKFLOW_REVIEW.md` 与 `workflow-*.png`。后端、路由、API 封装、Token 生命周期与实验数据未修改。
+3. **具体修改**：
+   - `/authorization` 改为“顶部四节点导航 + 单一当前节点工作区 + 第四节点结果面板”：01 配置权限、02 签发凭证、03 密码学验证、04 Gateway 调用；已完成节点显示真实摘要，未满足前置条件的节点锁定。
+   - 新增纯函数状态模型：由 `issued/configDirty/issueFailed/issueAcknowledged/verifyState/gatewayAccess/gatewayOutcome` 推导 `LOCKED/ACTIVE/COMPLETED/FAILED` 和可导航性；签发成功 01→02，用户主动继续 02→03，验签成功 03→04；不自动验签、不自动调用 Gateway。
+   - 节点 01 保留全部真实字段与动态摘要；02 展示真实签发结果、默认掩码 Token、复制与折叠声明；03 保留当前/手动 Token 与真实四态；04 保留五个场景、请求预览和二次确认，场景只填参数。
+   - 验签失败保留“继续进行 Gateway 负向测试”入口；`verify()` 在开始时切换当前测试 Token 并清空旧 claims/Gateway，避免负向调用误用旧成功 Token；负向入口不伪造 VERIFIED。
+   - 结果面板增加 Loading、stale、Tool/Action/request_id 上下文、复制和“再次发起测试”；成功时真实 `data.result` 为视觉中心，`DENIED`、`ALLOWED+FAILED`、`OUTCOME_UNKNOWN`、API 异常严格分开；`OUTCOME_UNKNOWN` 补组件断言。
+   - 状态失效：修改已签发配置锁定 02–04；重新签发清空旧验签与 Gateway；更换验证 Token 清空旧验签与 Gateway；修改 Gateway 参数只标记旧结果 stale；重新开始清空组件内存状态并回到 01。
+   - 自动滚动只在明确步骤跳转或确认 Gateway 调用时触发，尊重 `prefers-reduced-motion`；Token 仍仅内存、默认掩码、不进 URL/storage/console。
+4. **测试命令及结果**：`npm test` **61 passed / 9 files**（原 48 项全部保留，新增工作流状态 8 项、动态摘要 2 项、结果组件 loading/复制/重试/UNKNOWN 断言）；`npm run typecheck`、`npm run build` 通过，AuthorizationView JS 49.15 KB、CSS 28.01 KB，Element Plus 396.16 KB，ECharts 492.56 KB，入口 68.44 KB，未新增依赖。真实 Uvicorn + Vite + Edge headless：1366/1920 各完成完整流程各 7 次真实 Gateway 请求；1024/768 完成初始/签发/调用前/成功抽查；TTL=30 秒 Token 等待 32 秒后真实 `AUTH_EXPIRED`。覆盖 `AUTH_REPLAY_DETECTED`、`AUTH_SCOPE_DENIED`（路径与未授权 Tool）、`AUTH_ACTION_DENIED`、`TOOL_EXECUTION_FAILED`、`AUTH_SIGNATURE_INVALID`；取消二次确认不产生请求；四档无横向溢出，`localStorage/sessionStorage=0`，URL 无 Token，`pageErrors=0`。
+5. **实验数据变化**：无。未调用 DeepSeek，未重跑 E5，未修改 `results/`、后端密钥、SQLite 或审计数据库；截图中的 Token 已默认掩码。
+6. **遗留问题/GAP**：`OUTCOME_UNKNOWN` 仍无普通 UI 稳定构造路径；同一 Token 同一 tool 仍只允许一次 nonce 授权，`max_uses>1` 不能突破；无 Token 撤销/列表接口；tool 不在 Token 时后端复用 `AUTH_SCOPE_DENIED`；浏览器未逐字符断言 console 不含完整 Token，但代码无 Token 日志、无非预期 console 错误。
+7. **下一步计划**：继续按 Agent Lab → Audit Center → Experiment Analysis 开发；Authorization 的四节点状态模型、结果语义和 Token 安全边界作为后续页面基线。
+
 ## 2026-12-01 · PHASE6-006 · Authorization 三阶段 UX 优化
 
 1. **修改原因**：上一版 Authorization 是四个等权技术卡片，说明文字与原始 JSON 挤占注意力，用户必须阅读大量技术细节才能理解“Token 验签”和“Gateway 授权”的区别；本轮只做信息架构与视觉层级优化，不新增功能、不改后端密码学与授权逻辑。
