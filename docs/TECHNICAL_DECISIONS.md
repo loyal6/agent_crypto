@@ -1,5 +1,14 @@
 # 技术决策记录
 
+## TD-018 · 只读实验文件与 Merkle 证明接口的边界（2026-12-01）
+
+- **决策**：新增 `GET /api/experiments/{id}/file` 与 `GET /api/audit/checkpoints/{id}/merkle`，只读、复用现有模块。文件接口按路径分段校验 + 逐段 symlink 拒绝 + `resolve()` 真实路径目录边界判断（不做字符串前缀比较），仅允许 `.csv/.json/.txt/.md`，上限 512 KB，UTF-8。Merkle 接口从已持久化条目用 `merkle.py` 重建树，调用 `AuditLog.prove()` 与 `verify_proof()` 校验签名、根和证明，失败返回 409，绝不返回未验证 proof。
+- **备选方案**：把 results 目录挂成静态文件；用字符串 `startswith` 判断路径；前端读 `current_hash` 自建 Merkle 树；在路由层重写一套 Merkle 计算。
+- **选择原因**：静态挂载会暴露 `_runtime`、SQLite、PEM 与任意文件；字符串前缀在 Windows 大小写/短路径/符号链接下可被绕过；自建树会把"后端可验证"降级为"前端声称"。
+- **依据**：`tests/test_api_files.py` 覆盖合法 CSV/JSON、缺失、未登记、穿越、绝对路径、symlink（Windows 无权限时 skip）、超 512 KB、SQLite/PEM/`.env`/未知后缀、非 UTF-8、未认证；`tests/test_api_merkle.py` 覆盖 3 叶、单叶、5 叶非二次幂、错误叶、篡改兄弟、根不匹配、签名失败、未知检查点、相对叶下标；真实 Uvicorn 冒烟通过。
+- **局限**：只支持 UTF-8 文本；B 组 E5 审计仍为内存态；Merkle 树为 RFC 6962 非平衡结构，前端需按 `left/right` 嵌套绘制而不是"满二叉树"。
+- **影响范围**：`api.py`、`api_services.py`、`audit.py`（新增只读 `leaves()`）、`merkle.py`（新增只读 `merkle_tree()`）、前端契约。
+
 ## TD-017 · Phase6 前端契约以真实 OpenAPI 为准，缺口显式降级（2026-12-01）
 
 - **决策**：前端契约只收录 `create_app().openapi()` 实际存在的 19 条路由与真实响应采样；缺失能力（Merkle 节点、实验结果文件内容、聚合统计、E2 专用接口）单列为 GAP 并标 `NOT IMPLEMENTED`。前端 Bearer token 仅存内存，不落任何浏览器存储；成功判定以 `execution_status` 为准，不使用恒为 `false` 的 `executed` 字段。

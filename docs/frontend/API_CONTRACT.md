@@ -1,8 +1,8 @@
 # Phase6 前端 API 契约（API_CONTRACT）
 
-- 基线代码：`52b4f65`（Phase5 完成后）
+- 基线代码：`5ac7d08`（Phase6 第二阶段：两个只读接口、`executed` 修复、Merkle 相对叶下标）
 - 后端版本：FastAPI `info.version = 0.2.0`（`api.py: APP_VERSION`）
-- 契约核对方式：`create_app().openapi()` 实际导出（**19 条路径**）+ 本地 TestClient 真实响应采样
+- 契约核对方式：`create_app().openapi()` 实际导出（**21 条路径**）+ 本地 TestClient 与真实 Uvicorn 响应采样
 - 核对日期：2026-12-01
 - 适用范围：Vue 3 前端（Phase6）全部页面；后端如需变更，先改本文档再改代码
 
@@ -81,7 +81,7 @@
 | `LOCAL_AUTH_INVALID` | 401 | 本地 token 错误 | 跳转登录页并提示 |
 | `HOST_REJECTED` | 403 | Host 不在白名单 | 提示改用 127.0.0.1/localhost |
 | `ORIGIN_REJECTED` | 403 | Origin 不在白名单 | 提示通过 5173 端口访问 |
-| `EXPORT_FORBIDDEN` | 403 / 413 / 422 | 导出路径非法或超限 | 禁止重试，提示联系管理员 |
+| `EXPORT_FORBIDDEN` | 403 / 413 / 422 | 导出路径非法、文件类型禁止、文件超限，或实验文件读取越界 | 禁止重试，提示不允许读取该文件 |
 | `CONFIGURATION_ERROR` | 500 | 冻结配置哈希不匹配 | 停止操作 |
 | `DEEPSEEK_NOT_CONFIGURED` | 503 | 服务端无 `DEEPSEEK_API_KEY` | 禁用实时调用按钮 |
 | `DEEPSEEK_CALL_FAILED` | 502 | 模型调用失败 | 展示错误，允许重试 |
@@ -126,6 +126,8 @@
 | 17 | GET | `/api/deepseek/experiments` | 是 | 真实 LLM 历史实验 | Agent Lab |
 | 18 | GET | `/api/deepseek/experiments/{experiment_id}` | 是 | 真实 LLM 实验详情 | Agent Lab |
 | 19 | POST | `/api/deepseek/runs` | 是 | 受控单次实时调用（写操作） | Agent Lab |
+| 20 | GET | `/api/audit/checkpoints/{checkpoint_id}/merkle` | 是 | 检查点真实 Merkle 树 + 单叶包含证明 | Audit Center |
+| 21 | GET | `/api/experiments/{experiment_id}/file` | 是 | 读取已登记实验内的文本文件 | Experiment Analysis |
 
 写操作只有 4 个：`token/issue`、`audit/checkpoint`、`e5/run`、`deepseek/runs`。其余全部只读。
 
@@ -346,6 +348,40 @@
 
 响应 `data`：`{checkpoint: {...}, status, covered_end, total}`。
 
+### 6.5 `GET /api/audit/checkpoints/{checkpoint_id}/merkle`
+
+只读。返回该检查点覆盖记录的真实 Merkle 树与指定叶子的包含证明。树由 `merkle.py`（RFC 6962 递归分割）从**已持久化的审计记录**重建，不新增哈希实现。
+
+查询参数：
+
+| 参数 | 类型 | 约束 |
+| --- | --- | --- |
+| `leaf_index` | int | 可选，检查点内**相对**叶子下标 `0..count-1`，默认 0 |
+
+响应 `data`（真实采样，3 条记录）：
+
+```json
+{
+  "checkpoint_id": "54f9a75d83b84a35b3129493feea9a62",
+  "algorithm": "RFC6962-SHA256",
+  "root": "8f0d...",
+  "start": 0, "end": 3, "leaf_count": 3,
+  "entry_seq": 0, "leaf_index": 0,
+  "leaf_hash": "64 hex（SHA256(0x00 || entry_hash)）",
+  "entry_hash": "64 hex（审计条目哈希）",
+  "siblings": [{"position": "R", "hash": "..."}, {"position": "R", "hash": "..."}],
+  "proof_verified": true,
+  "signature_status": "VERIFIED",
+  "sig_alg": "Ed25519", "key_id": "...", "created_at": 1796095906.621,
+  "tree": {"hash": "root", "left": {}, "right": {}}
+}
+```
+
+- `siblings[].position` 表示兄弟节点在左（`L`）还是右（`R`），按自底向上顺序给出；前端可按此重算根。
+- `tree` 是嵌套结构：内部节点含 `left`/`right`，叶子为 `{"hash": "...", "leaf": true}`；`tree.hash` 必须等于 `root`。
+- 服务端在返回前用 `verify_proof()` 重新校验签名 + proof + root，任何一步失败都返回 `409 AUDIT_STORAGE_ERROR`，**不会**返回未验证的 proof。
+- 典型错误：检查点不存在 `404 NOT_FOUND`；`leaf_index` 越界 `422 BAD_REQUEST`；条目/根/签名不一致 `409 AUDIT_STORAGE_ERROR`。
+
 ---
 
 ## 7. 实验接口
@@ -415,6 +451,39 @@
 - 本地回归：`run-...`
 - API 触发的 E5 批次：`e5api-<batch_id>`
 
+### 7.5 `GET /api/experiments/{experiment_id}/file`
+
+只读。读取该实验目录内的一个文本文件（CSV/JSON/TXT/Markdown），供 Experiment Analysis 解析真实历史数据。
+
+查询参数：
+
+| 参数 | 类型 | 约束 |
+| --- | --- | --- |
+| `path` | string | 必填，相对实验目录的 POSIX 路径，1–256 字符 |
+
+响应 `data`（真实采样）：
+
+```json
+{
+  "experiment_id": "e5-20261201-001622",
+  "name": "summary.csv",
+  "media_type": "text/csv",
+  "bytes": 1065,
+  "sha256": "64 hex（文件字节哈希）",
+  "content": "group,scenario,trials,...\r\nA,N0,20,..."
+}
+```
+
+安全与限制（服务端强制，前端不可绕过）：
+
+1. 只接受实验索引中已存在的 experiment 目录；文件必须真实位于该目录内。
+2. 先按路径分段校验（拒绝 `..`、`.`、空段、反斜杠、冒号、绝对路径），再逐段 `is_symlink()` 检查，最后用 `resolve()` 后的真实路径做目录边界判断（不是字符串前缀比较）。
+3. 拒绝任何 `_runtime` 段、以 `.` 开头的隐藏文件。
+4. 仅允许 `.csv`、`.json`、`.txt`、`.md`、`.markdown`；`.sqlite3`、`.pem`、`.key`、`.db`、`.env` 一律拒绝。
+5. 最大 512 KB；超过返回 `413 EXPORT_FORBIDDEN`。
+6. 只读 UTF-8（含 BOM），非 UTF-8 返回 `422 BAD_REQUEST`；不修改原文件。
+7. 错误：未知实验/文件 `404 NOT_FOUND`；越界/类型禁止 `403 EXPORT_FORBIDDEN`；参数非法 `422`。
+
 ---
 
 ## 8. 结果接口
@@ -468,14 +537,14 @@
 
 ---
 
-## 10. 已知接口缺口（GAP，均 `NOT IMPLEMENTED`）
+## 10. 接口缺口（GAP）
 
-以下缺口直接影响 Phase6 页面，需在第 3–8 阶段前决定"补只读接口"还是"改用历史文件/明确降级"。
+以下缺口直接影响 Phase6 页面；GAP-01/02 已在本阶段补为只读接口，其余保留降级方案。
 
 | 编号 | 缺口 | 影响页面 | 现状 | 建议 |
 | --- | --- | --- | --- | --- |
-| GAP-01 | 无 Merkle 节点 / inclusion proof 接口 | Audit Center | 只有检查点 `root`/`head`，`audit.prove()` 未暴露 | 新增 `GET /api/audit/checkpoints/{id}/merkle`（返回 levels + 指定叶子的 proof），只读 |
-| GAP-02 | 无实验结果文件内容读取接口 | Experiment Analysis | 只有 `files[]` 文件名和大小，E5 的 `summary.csv`、Phase3 的 `analysis.json` 读不到 | 新增 `GET /api/experiments/{id}/file?path=...`（文本 ≤512 KB，限实验目录内，禁 `_runtime`/`*.pem`/`*.key`/`*.sqlite3`） |
+| GAP-01 | 无 Merkle 节点 / inclusion proof 接口 | Audit Center | **RESOLVED**：`GET /api/audit/checkpoints/{id}/merkle` 提供真实树与 proof（`b8d3548`） | 前端按 `tree` 绘制、按 `siblings` 复算 |
+| GAP-02 | 无实验结果文件内容读取接口 | Experiment Analysis | **RESOLVED**：`GET /api/experiments/{id}/file` 可读 CSV/JSON/TXT/MD（`b8d3548`） | 前端解析 `content`，展示 `sha256` 溯源 |
 | GAP-03 | 无聚合统计接口 | Dashboard | 只能客户端聚合 `/api/audit/events`，单页最多 200 条 | 先用"最近 N 条"口径并显式标注；数据量大时再补 `/api/audit/stats` |
 | GAP-04 | 无 E2 令牌攻击专用接口 | Analysis / Authorization | 只有历史 `results/e2_token_attacks.csv` | 用 GAP-02 的只读接口读 CSV，或 Authorization 页面用真实 Gateway 复现（推荐后者） |
 | GAP-05 | E1/E3/E4 无结构化分析接口 | Analysis | 数据在 `results/` 的 CSV/JSON 中，API 只给文件名 | 依赖 GAP-02 |
@@ -489,7 +558,7 @@
 
 | 编号 | 现象 | 处理 |
 | --- | --- | --- |
-| Q-01 | `gateway/invoke` 成功时 `executed` 恒为 `false`（`gateway.call()` 成功分支未返回该键，`api_services.py` 用 `bool(..., False)` 兜底） | 前端以 `execution_status=EXECUTED` + `result != null` 判断成功；`executed` 字段暂不展示。已记为后端待修（不影响安全逻辑） |
+| Q-01 | ~~`gateway/invoke` 成功时 `executed` 恒为 `false`~~ **已修复（`4d0c176`）**：成功分支返回 `executed=true`，拒绝/失败为 `false`，`OUTCOME_UNKNOWN` 为 `true` | 前端可直接使用 `executed`，但仍建议以 `execution_status` 为主依据 |
 | Q-02 | `data.request_id`（工具调用）与 `envelope.request_id`（HTTP 请求）不同 | 详情页分别展示；"查看审计"用前者 |
 | Q-03 | Gateway 拒绝是 HTTP 200 + `ok=false` | 统一在 axios 响应拦截器里按 `ok` 抛业务错误 |
 | Q-04 | E5 B 组审计仅内存，重启后 410 | UI 显示"会话内有效"，提供"重新运行以生成"入口 |
@@ -502,6 +571,6 @@
 
 ## 12. 契约冻结与变更流程
 
-1. 本文档对应后端 `52b4f65`。后端任何路由、字段、错误码变化，先改本文档并升 `Phase6` 变更记录，再改前端。
+1. 本文档对应后端 `5ac7d08`（21 条路径）。后端任何路由、字段、错误码变化，先改本文档并升 `Phase6` 变更记录，再改前端。
 2. 新增只读接口必须：继承本地 bearer 认证与 Host/Origin 中间件、目录白名单、文本大小上限、错误走统一 envelope。
 3. 前端不得调用 `openapi.json` 之外的路径，也不得依赖 `docs` 页面做数据源。

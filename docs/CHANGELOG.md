@@ -1,5 +1,18 @@
 # 变更记录
 
+## 2026-12-01 · PHASE6-002 · 补两个只读接口、修复 executed 字段并初始化 Vue 项目
+
+1. **修改原因**：Phase6 第一阶段确认 GAP-01（无 Merkle 节点/proof）与 GAP-02（无实验文件读取）会阻断 Audit Center 与 Experiment Analysis；同时 Q-01 导致成功调用 `executed=false`。
+2. **涉及文件**：修改 `api.py`、`api_services.py`、`audit.py`、`merkle.py`、`gateway.py`、`tests/test_api_auth_gateway.py`、`tests/test_api_merkle.py`（新增）、`tests/test_api_files.py`（新增）；新增 `frontend/`（Vue 3 + TS + Vite 脚手架、认证、Axios、布局、登录、连接验证页、测试）；更新 README、API_CONTRACT、FRONTEND_DESIGN、README、PROJECT_STATUS、ROADMAP、TECHNICAL_DECISIONS（TD-018）。
+3. **具体修改**：
+   - `GET /api/experiments/{id}/file`：只读已登记实验目录内的 CSV/JSON/TXT/MD；路径分段校验、逐段拒绝 symlink、`resolve()` 真实路径边界、拒绝 `_runtime`/隐藏文件/敏感后缀、512 KB 上限、UTF-8；返回 `name/media_type/bytes/sha256/content`。
+   - `GET /api/audit/checkpoints/{id}/merkle`：复用 `AuditLog.prove()` 与 `verify_proof()`，返回真实 RFC 6962 树、叶哈希、兄弟路径与验证状态；任何签名/根/证明不一致返回 409。
+   - Q-01：`Gateway.call()` 成功分支返回 `executed=True`；拒绝/失败保持 `False`，`OUTCOME_UNKNOWN` 保持 `True`。单独提交 `4d0c176`。
+4. **测试命令及结果**：`pytest -q`：**121 passed, 1 skipped**（原有 95 项全部保留；新增 26 项，跳过项为 Windows 无 symlink 权限）；`compileall`、`pip check`、`git diff --check` 通过。真实 Uvicorn 冒烟：issue → invoke `executed=true` → seal `VERIFIED` → merkle `leaves=3 proof=true sig=VERIFIED root_match=true` → `summary.csv` 读取 1065 bytes → 穿越被 403 → 无 token 401。OpenAPI 21 路径。前端：`npm run build` 成功；`npm test` 4 passed；`npm run check:api` 真实后端 health/system 通过且错误 token 被 `LOCAL_AUTH_INVALID` 拒绝；Vite 5173 返回 200，CORS 预检放行 `http://localhost:5173`。
+5. **实验数据变化**：无。未调用 DeepSeek，未新增或重跑 E5 正式 trial；`results/` 历史文件只读。
+6. **遗留问题**：前端仅完成脚手架与连接页；五个业务页面未开发；主包 984 KB（Element Plus 全量引入，后续按需优化）；Merkle 前端重算尚未实现；文件接口只支持 UTF-8 文本。
+7. **下一步计划**：第三阶段实现 Dashboard，随后按 Agent Lab → Authorization → Audit Center → Experiment Analysis 顺序逐页验收。
+
 ## 2026-12-01 · PHASE6-001 · 完成前端 API 契约与架构设计
 
 1. **修改原因**：Phase6 进入前端阶段，需先以真实 OpenAPI 与响应采样冻结接口契约，避免按规划臆造路由，并为五页设计统一数据来源与降级规则。

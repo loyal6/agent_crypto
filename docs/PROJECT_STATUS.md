@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-12-01（Phase6 第一阶段：前端契约与架构设计完成）
+更新时间：2026-12-01（Phase6 第二阶段：只读接口、executed 修复、Vue 脚手架）
 
 ## 总体目标
 
@@ -24,8 +24,8 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`；Phase4 另有重复测量与证据索引。 |
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 真实 DeepSeek Phase4 变体 | COMPLETED | 4 变体 pilot 36/36、formal 240/240（480 API 请求），四种变体攻击尝试均 0/20；秘密暴露 0；B/C 审计各 80/80；C 组独立进程恢复 80/80。 |
-| 前端 | IN PROGRESS | 仅完成第一阶段：`docs/frontend/API_CONTRACT.md`（19 路由真实核对）与 `FRONTEND_DESIGN.md`（五页架构）。`frontend/` 项目尚未创建，页面未开发。 |
-| FastAPI 后端 API | TESTED | 19 个 API 路由（system/auth/gateway/audit/experiments/results/deepseek）统一 envelope；本地 bearer token、Host/Origin 校验、loopback 单进程；无通用工具/命令路由。pytest 95 项通过，live uvicorn 冒烟通过。 |
+| 前端 | IN PROGRESS | 第一阶段契约/设计完成；第二阶段已创建 `frontend/`（Vue 3 + TS + Vite 5173 + Element Plus + Pinia + Router + Axios），完成仅内存 Bearer 登录、连接验证页、构建与 Axios 真实联调；五个业务页面未开发。 |
+| FastAPI 后端 API | TESTED | 21 个 API 路由（新增实验文件读取与 Merkle proof）；统一 envelope、本地 bearer token、Host/Origin、loopback 单进程；无通用工具/命令路由。pytest 121 passed / 1 skipped，live uvicorn 冒烟通过。 |
 | DeepSeek 实时单次接口 | IMPLEMENTED | `POST /api/deepseek/runs` 只接受四个预注册变体与 A/B/C，要求 `confirm_live_call=true`，复用冻结 Phase4 runner；本阶段以 mock runner 测试通过，**未消耗真实 API 调用**。默认进程内 live 上限 10 次。 |
 
 ## E5 受控 Agent 越权实验
@@ -53,11 +53,14 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 
 ## Phase6：可视化前端
 
-- **状态：IN PROGRESS（仅第一阶段完成）**。已输出 `docs/frontend/API_CONTRACT.md` 与 `docs/frontend/FRONTEND_DESIGN.md`；未创建 `frontend/`，未开发任何页面。
-- **契约核对**：以 `create_app().openapi()` 实际 19 条路径为准，逐条用 TestClient 采样真实响应；记录 envelope、20 个错误码、E5 trial 37 个字段、ZIP 导出与 DeepSeek 限额。Node `v22.23.2`、npm `10.9.8`。
-- **已识别缺口**：GAP-01 无 Merkle 节点/proof 接口；GAP-02 无实验文件内容读取；GAP-03 无聚合统计；GAP-04 无 E2 专用接口；另有 E5 无进度流、列表无分页。全部标 `NOT IMPLEMENTED`，待第二阶段前决定补只读接口或前端降级。
-- **已识别 quirk**：Gateway 成功响应 `executed` 恒为 `false`（后端字段缺陷，安全逻辑不受影响）；`data.request_id` 与 `envelope.request_id` 语义不同；Gateway 拒绝返回 HTTP 200 + `ok=false`；E5 B 组审计重启后 410、A 组 404。
-- **下一步**：第二阶段创建 Vue 3 + TS + Vite 脚手架（端口 5173）、路由、仅内存 Bearer 认证、Axios 封装与登录页，逐页验收。
+- **状态：IN PROGRESS（第一、二阶段完成）**。契约与设计已冻结；`frontend/` 已初始化并可启动，完成登录与连接验证，五个业务页面未开发。
+- **契约核对**：`create_app().openapi()` 实际 **21 条路径**，逐条用 TestClient/真实 Uvicorn 采样；记录 envelope、20 个错误码、E5 trial 37 个字段、ZIP 导出与 DeepSeek 限额。Node `v22.23.2`、npm `10.9.8`。
+- **本阶段新增接口**：`GET /api/experiments/{id}/file`（实验内 CSV/JSON/TXT/MD，≤512 KB，真实路径边界 + 拒绝 symlink + 类型白名单）、`GET /api/audit/checkpoints/{id}/merkle`（RFC 6962 真实树 + 单叶 proof，服务端验签后返回）。GAP-01/02 关闭。
+- **Q-01 修复**：Gateway 成功响应 `executed=true`（`4d0c176`）；拒绝/失败 `false`，`OUTCOME_UNKNOWN` `true`。
+- **测试**：`pytest` **121 passed / 1 skipped**（95 项原有 + 26 项新增，跳过为 Windows symlink 权限）；`compileall`、`pip check`、`git diff --check`、真实 Uvicorn 冒烟、OpenAPI 21 路径通过。
+- **前端**：Vue 3 + TS + Vite 6 + Element Plus + ECharts + Router + Pinia + Axios；`npm run build` 成功，`npm test` 4 passed，`npm run check:api` 真实后端连通且错误 token 被拒；Vite 5173 与 CORS 预检通过。
+- **剩余缺口**：GAP-03 无聚合统计（客户端按最近 200 条聚合）；GAP-04 无 E2 专用接口（用真实 Gateway 复现）；E5 无进度流；列表无分页。
+- **下一步**：第三阶段 Dashboard，随后 Agent Lab、Authorization、Audit Center、Experiment Analysis 逐页验收。
 
 ## 第二阶段验收
 

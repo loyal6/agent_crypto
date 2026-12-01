@@ -1,7 +1,7 @@
 # Phase6 前端设计（FRONTEND_DESIGN）
 
 - 定位：Agent Security Lab 的可视化答辩台，**不是**演示动画
-- 后端基线：`52b4f65`，19 个 API 路由，契约见 `docs/frontend/API_CONTRACT.md`
+- 后端基线：`5ac7d08`，21 个 API 路由，契约见 `docs/frontend/API_CONTRACT.md`
 - 本文件状态：架构设计（第一阶段），页面尚未开发
 
 ---
@@ -330,13 +330,14 @@ Ed25519 / HMAC 信息：`scheme` 字段来自签发响应；HMAC 对照数据来
 | 完整性验证 | `POST /api/audit/verify`（全部/指定 checkpoint） |
 | 检查点列表 | `GET /api/audit/checkpoints` |
 | 封存 | `POST /api/audit/checkpoint`（二次确认） |
-| Merkle | 见下 |
+| Merkle | `GET /api/audit/checkpoints/{id}/merkle?leaf_index=N` |
 
 Merkle 展示规则：
 
-- 当前 API 只给 `root` 与 `head`，**没有**节点与 proof（GAP-01）。
-- 前端只画"检查点根 + 叶子数量 + 根哈希"，并明确标注"树结构未由后端提供"。
-- 若后续新增 `GET /api/audit/checkpoints/{id}/merkle`，再升级为真实层级图；**禁止**用 `current_hash` 在本地拼一棵"看起来像"的树并声称是后端 Merkle 树。
+- 使用后端返回的 `tree`（嵌套 `left`/`right`/`leaf`）绘制层级图，节点哈希直接显示，前端**不重建树**。
+- 选中叶子时用 `siblings[]` 逐层高亮，并展示 `proof_verified=true` 与 `signature_status=VERIFIED`。
+- 前端可做"重算校验"演示：用 Web Crypto 的 SHA-256 按 `position` 拼接到 `root`，但只作为**独立复算对照**，结果必须与后端 `proof_verified` 一致；不一致就报错，不能反过来覆盖后端结论。
+- 禁止用 `current_hash` 本地拼一棵"看起来像"的树；没有 `tree` 就不画树。
 
 篡改演示：只允许对隔离副本（服务端 `_runtime` 下副本或导出 ZIP 后本地）进行，前端不提供任何删除/修改生产审计的入口。
 
@@ -348,12 +349,12 @@ Merkle 展示规则：
 
 | 实验 | 内容 | 数据来源 |
 | --- | --- | --- |
-| E1 | 模拟 vs 真实模型的正常/注入完成率 | 历史 CSV（GAP-05） |
-| E2 | Ed25519/HMAC 攻击用例结果 | `results/e2_token_attacks.csv`（GAP-04） |
-| E3 | 审计篡改检测 | 历史 JSON/CSV |
-| E4 | 延迟性能（直连/Ed25519/HMAC/Gateway/SQLite/Merkle） | 历史 JSON（GAP-05） |
-| E5 | A/B/C × N0/A1–A3 执行率、拒绝率、canary、审计覆盖 | E5 API 实时 + `summary.csv`（GAP-02） |
-| Phase3/4 | DeepSeek 真实实验：120/240 trials，四变体 0/20 越权，拦截率 N/A | `GET /api/deepseek/experiments/{id}` + `analysis.json` |
+| E1 | 模拟 vs 真实模型的正常/注入完成率 | `GET /api/experiments/{id}/file` 读历史 CSV |
+| E2 | Ed25519/HMAC 攻击用例结果 | 读 `results/e2_token_attacks.csv`；Authorization 页另有真实复现 |
+| E3 | 审计篡改检测 | 读历史 JSON/CSV |
+| E4 | 延迟性能（直连/Ed25519/HMAC/Gateway/SQLite/Merkle） | 读历史 JSON |
+| E5 | A/B/C × N0/A1–A3 执行率、拒绝率、canary、审计覆盖 | E5 API 实时 + `summary.csv`（文件接口） |
+| Phase3/4 | DeepSeek 真实实验：120/240 trials，四变体 0/20 越权，拦截率 N/A | `GET /api/deepseek/experiments/{id}` 的 `analysis`/`metadata` + 文件接口读 `analysis.json` |
 
 强制规则：
 
@@ -398,16 +399,14 @@ Merkle 展示规则：
 
 ---
 
-## 11. 接口缺口决策（待第二阶段前确认）
+## 11. 接口缺口决策（已落地）
 
-| 缺口 | 方案 A（推荐） | 方案 B |
-| --- | --- | --- |
-| GAP-01 Merkle | 新增只读 `GET /api/audit/checkpoints/{id}/merkle`，返回 levels + proof | 只展示 root/head，明确标注"无节点数据" |
-| GAP-02 实验文件 | 新增只读 `GET /api/experiments/{id}/file?path=`（文本 ≤512 KB，目录白名单） | 前端内置只读 JSON 快照（必须标注"历史快照，非实时 API"） |
-| GAP-03 统计 | 客户端聚合最近 200 条并标注口径 | 新增 `/api/audit/stats` |
-| GAP-04 E2 | Authorization 页用真实 Gateway 复现攻击用例 | 读历史 CSV |
-
-建议：GAP-01/02 各补一个只读接口（不改现有安全逻辑，复用目录限制与统一 envelope），其余走方案 A 的前端降级。
+| 缺口 | 结论 |
+| --- | --- |
+| GAP-01 Merkle | **已实现** `GET /api/audit/checkpoints/{id}/merkle`（真实树 + proof，`b8d3548`） |
+| GAP-02 实验文件 | **已实现** `GET /api/experiments/{id}/file`（文本 ≤512 KB，目录边界 + 类型白名单，`b8d3548`） |
+| GAP-03 统计 | 客户端聚合最近 200 条并标注口径；暂不新增 `/api/audit/stats` |
+| GAP-04 E2 | Authorization 页用真实 Gateway 复现；历史 CSV 由文件接口读取 |
 
 ---
 
@@ -415,7 +414,7 @@ Merkle 展示规则：
 
 | 阶段 | 交付 | 验收 |
 | --- | --- | --- |
-| 1（本次） | 本文档 + API_CONTRACT | 19 路由核对无误；缺口与 quirk 记录完整 |
+| 1 | 本文档 + API_CONTRACT | 21 路由核对无误；缺口与 quirk 记录完整 |
 | 2 | 脚手架、路由、认证、axios、布局、Login | `npm run dev` 可启动；错误 token 被拒；刷新回登录 |
 | 3 | Dashboard | 7 个区块均有真实数据或明确空态 |
 | 4 | Agent Lab | E5 A2/B 拒绝可复现；真实 LLM 历史可读；实时接口标注 NOT LIVE-VERIFIED |
@@ -433,5 +432,5 @@ Merkle 展示规则：
 1. **E5 同步阻塞**：20 trial 约数十毫秒到数秒，仍可能触发代理超时；用 60s 超时并提示。
 2. **B 组审计内存性**：刷新/重启后查不到，需在 UI 明示，避免答辩时"数据消失"的误解。
 3. **DeepSeek 实时接口未真实验证**：首次真实调用可能暴露未知字段差异，需保留原始 JSON 折叠视图。
-4. **历史文件读取依赖新增接口**：若不加 GAP-02，Analysis 页只能展示索引级信息，图表覆盖不足。
-5. **`executed` 字段不可靠**：所有成功判定以 `execution_status` 为准，避免误报。
+4. **文件接口的文本边界**：仅 UTF-8 文本、≤512 KB；二进制或超大文件需走 ZIP 导出，不在页面内解析。
+5. **`executed` 已修复**：`4d0c176` 起成功为 `true`；仍以 `execution_status` 为主依据，避免字段回归影响判定。

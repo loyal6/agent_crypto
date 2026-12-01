@@ -163,6 +163,8 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/gateway/invoke -He
 | `POST /api/gateway/invoke` | 经 Gateway 执行内存沙箱工具并写审计 |
 | `GET /api/audit/events`、`POST /api/audit/verify`、`GET /api/audit/checkpoints`、`POST /api/audit/checkpoint` | 查询事件、验证完整性、列出或封存签名检查点 |
 | `GET /api/experiments`、`GET /api/experiments/{id}` | 只读索引 `results/` 中的历史实验（E1–E4 回归、E5、Phase3/4） |
+| `GET /api/experiments/{id}/file` | 读取实验目录内的 CSV/JSON/TXT/MD（≤512 KB，目录边界 + 类型白名单） |
+| `GET /api/audit/checkpoints/{id}/merkle` | 检查点真实 Merkle 树与单叶包含证明（服务端验签后返回） |
 | `POST /api/experiments/e5/run`、`GET /api/experiments/e5/{request_id}/audit` | 固定 E5 受控模拟与审计查询 |
 | `GET /api/results`、`GET /api/results/{id}/export` | 列出结果组、导出目录内 ZIP（排除 `_runtime`、SQLite、PEM、KEY，上限 200 MB） |
 | `GET /api/deepseek/status`、`GET /api/deepseek/experiments`、`GET /api/deepseek/experiments/{id}` | DeepSeek 配置与历史实验只读查询（不触发 API 调用） |
@@ -171,6 +173,22 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/gateway/invoke -He
 所有 JSON 响应统一为 `{ok, data, error:{code,message,request_id}, request_id}`，并在 `X-Request-ID` 回显；错误码包括 `AUTH_SIGNATURE_INVALID`、`AUTH_SCOPE_DENIED`、`AUTH_ACTION_DENIED`、`AUTH_EXPIRED`、`AUTH_REPLAY_DETECTED`、`AUDIT_STORAGE_ERROR`、`TOOL_EXECUTION_FAILED`、`OUTCOME_UNKNOWN` 以及本地安全码。错误信息不回显令牌、密钥或堆栈。
 
 安全边界：仅本机单用户、单进程；本地令牌是共享口令而非用户体系；Host/Origin 白名单与 CORS 仅放行本机开发端口；实时 DeepSeek 调用默认进程内上限 10 次且不持久化；B 组 E5 审计仍是内存态。`api.py` 的响应 `mode` 明确区分 `controlled_simulation` 与 `controlled_real_llm_trial`，前端不得混用。详细记录见 `docs/baseline/phase5/PHASE5_REVIEW.md`。
+
+### Phase6：前端（进行中）
+
+前端位于 `frontend/`，技术栈 Vue 3 + TypeScript + Vite + Element Plus + ECharts + Vue Router + Pinia + Axios，开发端口固定 5173。当前只完成脚手架、登录与连接验证页，五个业务页面尚未开发。
+
+```powershell
+# 后端（另一个窗口）
+python run_api.py
+
+# 前端
+cd frontend
+npm install          # 已有 package-lock.json
+npm run dev          # http://127.0.0.1:5173
+```
+
+登录时输入后端地址与 `data/api/local_api_token`（或 `ASL_API_TOKEN`）。令牌只保存在页面内存，刷新后需重新输入。`npm run check:api` 可用同一套 Axios 封装对真实后端做连通性检查；`npm run build` 做类型检查与生产构建。
 
 ## 结果
 
