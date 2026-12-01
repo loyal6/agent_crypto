@@ -251,6 +251,12 @@ def create_app(e5_output_root=None, *, data_dir=None, results_dir=None,
     def audit_checkpoints(request: Request):
         return _body(request, service.checkpoints())
 
+    @app.get("/api/audit/checkpoints/{checkpoint_id}/merkle", response_model=Envelope,
+             tags=["audit"], dependencies=[Security(bearer_scheme)])
+    def audit_merkle(request: Request, checkpoint_id: str,
+                     leaf_index: int | None = Query(default=None, ge=0)):
+        return _body(request, service.merkle(checkpoint_id, leaf_index))
+
     @app.post("/api/audit/checkpoint", response_model=Envelope, tags=["audit"],
               dependencies=[Security(bearer_scheme)])
     def audit_checkpoint(request: Request):
@@ -278,6 +284,12 @@ def create_app(e5_output_root=None, *, data_dir=None, results_dir=None,
              tags=["experiments"], dependencies=[Security(bearer_scheme)])
     def get_experiment(request: Request, experiment_id: str):
         return _body(request, index.get(experiment_id))
+
+    @app.get("/api/experiments/{experiment_id}/file", response_model=Envelope,
+             tags=["experiments"], dependencies=[Security(bearer_scheme)])
+    def experiment_file(request: Request, experiment_id: str,
+                        path: str = Query(min_length=1, max_length=256)):
+        return _body(request, index.read_file(experiment_id, path))
 
     # --------------------------------------------------------------- results
     @app.get("/api/results", response_model=Envelope, tags=["results"],

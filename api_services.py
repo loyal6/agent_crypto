@@ -17,9 +17,11 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from audit import verify_proof
 from audit_store import PersistentAuditLog, SQLiteAnchorStore
 from auth_service import AuthService, TokenError
 from gateway import Gateway
+from merkle import merkle_root, merkle_tree
 from tools import Sandbox
 
 ROOT = Path(__file__).resolve().parent
@@ -199,6 +201,59 @@ class AuditApiService:
         return {"checkpoint": checkpoint, "status": verification.get("status"),
                 "covered_end": verification.get("covered_end"),
                 "total": verification.get("total")}
+
+    def merkle(self, checkpoint_id: str, leaf_index: int | None = None) -> dict:
+        """Expose the stored checkpoint's real Merkle tree and one inclusion proof."""
+        checkpoint = next((cp for cp in self.audit.checkpoints
+                           if cp.get("checkpoint_id") == checkpoint_id), None)
+        if checkpoint is None:
+            raise ServiceError("NOT_FOUND", "unknown checkpoint id", 404)
+        start, end = checkpoint["start"], checkpoint["end"]
+        leaves = self.audit.leaves(start, end)
+        if not leaves:
+            raise ServiceError("AUDIT_STORAGE_ERROR",
+                               "checkpoint covers no entries", 409)
+        if merkle_root(leaves).hex() != checkpoint["root"]:
+            raise ServiceError("AUDIT_STORAGE_ERROR",
+                               "checkpoint root does not match stored entries", 409)
+        index = start if leaf_index is None else leaf_index
+        if isinstance(index, bool) or not isinstance(index, int) \
+                or not start <= index < end:
+            raise ServiceError("BAD_REQUEST",
+                               "leaf_index is outside this checkpoint", 422)
+        try:
+            proof = self.audit.prove(index)
+        except (KeyError, StopIteration, ValueError) as exc:
+            raise ServiceError("AUDIT_STORAGE_ERROR",
+                               "inclusion proof unavailable", 409) from exc
+        if proof["checkpoint"]["checkpoint_id"] != checkpoint_id or \
+                not verify_proof(self.audit.public_key, proof):
+            raise ServiceError("AUDIT_STORAGE_ERROR",
+                               "checkpoint signature or inclusion proof failed", 409)
+        tree = merkle_tree(leaves)
+        if tree["hash"] != checkpoint["root"]:
+            raise ServiceError("AUDIT_STORAGE_ERROR",
+                               "visual tree root does not match checkpoint", 409)
+        return {
+            "checkpoint_id": checkpoint_id,
+            "algorithm": "RFC6962-SHA256",
+            "root": checkpoint["root"],
+            "start": start,
+            "end": end,
+            "leaf_count": len(leaves),
+            "entry_seq": index,
+            "leaf_index": index - start,
+            "leaf_hash": leaves[index - start].hex(),
+            "entry_hash": proof["entry_hash"],
+            "siblings": [{"position": side, "hash": digest}
+                         for side, digest in proof["proof"]],
+            "proof_verified": True,
+            "signature_status": "VERIFIED",
+            "sig_alg": checkpoint.get("sig_alg"),
+            "key_id": checkpoint.get("key_id"),
+            "created_at": checkpoint.get("created_at"),
+            "tree": tree,
+        }
 
 
 class E5ApiService:
@@ -403,37 +458,95 @@ class ExperimentIndex:
             "experiment_id", "kind", "title", "stage", "completed_trials",
             "model", "git_commit", "created_utc")}
 
-    def get(self, experiment_id: str) -> dict:
+    def _entry_for(self, experiment_id: str) -> dict:
         if not ID_PATTERN.match(experiment_id or ""):
             raise ServiceError("BAD_REQUEST", "invalid experiment id", 422)
         for entry in self._entries():
-            if entry["experiment_id"] != experiment_id:
-                continue
-            path = Path(entry["path"])
-            detail = dict(self._summary(entry), metadata=entry.get("metadata") or {},
-                          path=str(path), files=[])
-            if path.exists():
-                for item in sorted(path.rglob("*")):
-                    if not item.is_file() or item.is_symlink():
-                        continue
-                    rel = item.relative_to(path)
-                    if rel.parts[0] in {"raw", "_runtime"}:
-                        continue
-                    if len(detail["files"]) >= 40:
-                        break
-                    detail["files"].append({"name": rel.as_posix(),
-                                            "bytes": item.stat().st_size})
-            analysis = path / "analysis.json"
-            if analysis.exists():
-                try:
-                    detail["analysis"] = _read_json(analysis)
-                except (OSError, json.JSONDecodeError):
-                    pass
-            if entry["kind"] in ("real_llm", "controlled_simulation",
-                                 "local_regression"):
-                detail["raw_trials"] = self._count_raw(path)
-            return detail
+            if entry["experiment_id"] == experiment_id:
+                return entry
         raise ServiceError("NOT_FOUND", "unknown experiment id", 404)
+
+    def get(self, experiment_id: str) -> dict:
+        entry = self._entry_for(experiment_id)
+        path = Path(entry["path"])
+        detail = dict(self._summary(entry), metadata=entry.get("metadata") or {},
+                      path=str(path), files=[])
+        if path.exists():
+            for item in sorted(path.rglob("*")):
+                if not item.is_file() or item.is_symlink():
+                    continue
+                rel = item.relative_to(path)
+                if rel.parts[0] in {"raw", "_runtime"}:
+                    continue
+                if len(detail["files"]) >= 40:
+                    break
+                detail["files"].append({"name": rel.as_posix(),
+                                        "bytes": item.stat().st_size})
+        analysis = path / "analysis.json"
+        if analysis.exists():
+            try:
+                detail["analysis"] = _read_json(analysis)
+            except (OSError, json.JSONDecodeError):
+                pass
+        if entry["kind"] in ("real_llm", "controlled_simulation",
+                             "local_regression"):
+            detail["raw_trials"] = self._count_raw(path)
+        return detail
+
+    FILE_MAX_BYTES = 512 * 1024
+    FILE_SUFFIXES = {".csv": "text/csv", ".json": "application/json",
+                     ".txt": "text/plain", ".md": "text/markdown",
+                     ".markdown": "text/markdown"}
+    FILE_DENIED_SUFFIXES = {".sqlite3", ".sqlite3-wal", ".sqlite3-shm",
+                            ".pem", ".key", ".db", ".env", ".envrc"}
+
+    def read_file(self, experiment_id: str, name: str) -> dict:
+        """Read one registered text file, resolved and bounded inside its run."""
+        entry = self._entry_for(experiment_id)
+        if not isinstance(name, str) or not name or len(name) > 256:
+            raise ServiceError("BAD_REQUEST", "invalid file name", 422)
+        if "\x00" in name or "\\" in name or ":" in name:
+            raise ServiceError("EXPORT_FORBIDDEN", "invalid file path", 403)
+        relative = Path(name)
+        parts = relative.parts
+        if relative.is_absolute() or not parts or any(
+                part in {"", ".", ".."} for part in parts):
+            raise ServiceError("EXPORT_FORBIDDEN", "invalid file path", 403)
+        if "_runtime" in parts or any(part.startswith(".") for part in parts):
+            raise ServiceError("EXPORT_FORBIDDEN", "path is not readable", 403)
+        root = Path(entry["path"]).resolve()
+        probe = root
+        for part in parts:
+            probe = probe / part
+            if probe.is_symlink():
+                raise ServiceError("EXPORT_FORBIDDEN",
+                                   "symbolic links are not readable", 403)
+        target = probe.resolve()
+        if target != probe or not target.is_relative_to(root):
+            raise ServiceError("EXPORT_FORBIDDEN",
+                               "path escapes the experiment directory", 403)
+        if not target.is_file():
+            raise ServiceError("NOT_FOUND", "file not found", 404)
+        suffix = target.suffix.lower()
+        if suffix in self.FILE_DENIED_SUFFIXES or suffix not in self.FILE_SUFFIXES:
+            raise ServiceError("EXPORT_FORBIDDEN",
+                               "file type is not allowed", 403)
+        size = target.stat().st_size
+        if size > self.FILE_MAX_BYTES:
+            raise ServiceError("EXPORT_FORBIDDEN", "file is too large", 413)
+        data = target.read_bytes()
+        if len(data) > self.FILE_MAX_BYTES:
+            raise ServiceError("EXPORT_FORBIDDEN", "file is too large", 413)
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ServiceError("BAD_REQUEST", "file is not UTF-8 text", 422) from exc
+        return {"experiment_id": experiment_id,
+                "name": target.relative_to(root).as_posix(),
+                "media_type": self.FILE_SUFFIXES[suffix],
+                "bytes": len(data),
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "content": text}
 
     @staticmethod
     def _count_raw(path: Path) -> int:

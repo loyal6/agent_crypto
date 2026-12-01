@@ -39,3 +39,21 @@ def verify_inclusion(leaf: bytes, proof: list, root: bytes) -> bool:
     for side, sibling in proof:
         h = node_hash(h, sibling) if side == "R" else node_hash(sibling, h)
     return h == root
+
+
+def merkle_tree(leaves: list) -> dict:
+    """Return the same RFC 6962 tree as a nested structure for visualization.
+
+    ``hash`` is hex; leaves carry ``leaf=True``. The root of the returned tree
+    always equals ``merkle_root(leaves)``; this function adds no new hashing.
+    """
+    if not leaves:
+        raise ValueError("merkle_tree requires at least one leaf")
+    if len(leaves) == 1:
+        return {"hash": leaves[0].hex(), "leaf": True}
+    k = _split(len(leaves))
+    left = merkle_tree(leaves[:k])
+    right = merkle_tree(leaves[k:])
+    return {"hash": node_hash(bytes.fromhex(left["hash"]),
+                              bytes.fromhex(right["hash"])).hex(),
+            "left": left, "right": right}

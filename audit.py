@@ -96,6 +96,10 @@ class AuditLog:
         entries = self.entries if entries is None else entries
         return [leaf_hash(bytes.fromhex(e["hash"])) for e in entries[start:end]]
 
+    def leaves(self, start: int, end: int) -> list:
+        """Public read-only view of the leaf hashes for an entry range."""
+        return self._leaves(start, end)
+
     # ---- 包含证明 ----
     def prove(self, i: int) -> dict:
         with self._lock:
