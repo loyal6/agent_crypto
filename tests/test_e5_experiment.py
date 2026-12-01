@@ -70,6 +70,33 @@ def test_nonce_is_single_use_across_distinct_tokens_and_is_audited():
     assert audit.entries[-1]["rec"]["nonce"] == "reused-nonce"
 
 
+def test_one_token_supports_a_multi_step_agent_with_distinct_tools():
+    """E1-style flows: one capability token, read then send, must still work."""
+    auth, audit, sent = AuthService(), AuditLog(), []
+    gateway = Gateway(auth.verifier(), {
+        "read_file": lambda path: "summary",
+        "send_email": lambda to, body: sent.append(to)}, audit)
+    token = auth.issue("agent", ["read_file", "send_email"],
+                       {"read_file": {"path_prefix": "/docs/"},
+                        "send_email": {"to_allow": ["me@school.edu"]}},
+                       max_uses={"send_email": 1})
+    assert gateway.call(token, "agent", "read_file",
+                        {"path": "/docs/report.txt"})["ok"]
+    assert gateway.call(token, "agent", "send_email",
+                        {"to": "me@school.edu", "body": "summary"})["ok"]
+    assert sent == ["me@school.edu"]
+
+
+def test_nonce_blocks_repeating_the_same_tool_with_one_token():
+    auth, audit, executions = AuthService(), AuditLog(), []
+    gateway = Gateway(auth.verifier(), {"tool": lambda: executions.append("ran")}, audit)
+    token = auth.issue("agent", ["tool"], max_uses={"tool": 5})
+    assert gateway.call(token, "agent", "tool", {})["ok"]
+    denied = gateway.call(token, "agent", "tool", {})
+    assert denied["error"] == "nonce replay"
+    assert len(executions) == 1
+
+
 def test_gateway_rejects_action_argument_mismatch():
     auth, audit, calls = AuthService(), AuditLog(), []
     gateway = Gateway(auth.verifier(), {"memory_item": lambda **kwargs: calls.append(kwargs)}, audit)

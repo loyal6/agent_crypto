@@ -103,8 +103,9 @@ Phase3、Phase4 真实 DeepSeek 原始数据未修改。Phase3/4 中真实模型
 - **原始状态字段错误**：核查发现 formal `raw_trials.jsonl` 中 B 组 80 条 `audit_status` 为 `PENDING`，因为当时 runner 在算出 `VERIFIED` 后又覆盖该字段。对应 B 行的 `audit_request_coverage` 全部为 true、`checkpoint_status` 全部为 VERIFIED，`audit_summary.csv` 为 80/80 覆盖与 80/80 内存检查点验证。原始 JSONL 保持不变；`data_corrections.json` 逐 request_id 记录 `PENDING → VERIFIED` 的派生状态修正，`SHA256SUMS.json` 已更新。修复后的 runner 不再覆盖验证结果。
 - **Phase5 API**：新增固定 FastAPI E5 run/audit 路由和输入白名单；由原 `run_trial` 执行，不添加第二套模拟器。API 测试与全量回归 50 项通过。API 测试数据写到 pytest 临时目录，不计入正式 240 trial，不调用 LLM。
 - **Action 最小权限**：缺失 `actions_allow` 时仅允许规范 action `action == tool_name`；若工具参数含 action，还必须与网关 action 相同。既有省略 action 的工具调用默认使用 tool name，因此保持兼容；任意 read/write 动作不会因缺失 allowlist 被隐式授权。
-- **Phase5 状态**：E5 API 子项已测试，Phase5 总任务仍 `IN PROGRESS`；DeepSeek 统一后端模式、Phase6 前端均未完成。
+- **Phase5 状态**：Phase5 后端 API 已完成（API 范围），E5 run/audit 路由保留并纳入统一 envelope；Phase6 前端未开始。
+- **nonce 语义后续更正（TD-016，Phase5 主任务）**：原“nonce 全局一次性”会使同一令牌的第二次工具调用被判重放，导致 E1 多步任务回归（完成率 50%）。Phase5 改为 nonce 绑定 jti、同一令牌内每工具一次；单次性仍由 `max_uses` 与进程内锁保证。E5 正式 240 trial 每请求只调用一个工具，原始数据与结论不受影响，未重跑。
 
 ## 7. 局限和后续工作
 
-E5 是基于已知请求的确定性边界测试，不测量真实 LLM 的攻击意图、遵从性或提示注入成功率；样本是固定工具/策略组合，也不覆盖多进程竞争。Gateway nonce 原子消费目前只保证一个进程内；远程不可变锚点尚未接入，机器/账户整体失陷的信任边界未改变。下一步按原路线图进入 Phase5 实验后端/执行接口设计，再在稳定 schema 上进入 Phase6 前端可视化。
+E5 是基于已知请求的确定性边界测试，不测量真实 LLM 的攻击意图、遵从性或提示注入成功率；样本是固定工具/策略组合，也不覆盖多进程竞争。Gateway nonce 原子消费目前只保证一个进程内；远程不可变锚点尚未接入，机器/账户整体失陷的信任边界未改变。Phase5 已完成本机 API 层；下一步在稳定 schema 上进入 Phase6 前端可视化。

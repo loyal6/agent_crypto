@@ -13,8 +13,15 @@ from auth_service import AuthService, TokenError  # noqa: E402
 from common import b64d, b64e, canon  # noqa: E402
 
 
+TOKEN = "test-local-token"
+
+
 def _client(tmp_path):
-    return TestClient(create_app(tmp_path / "e5-api-results"))
+    return TestClient(create_app(tmp_path / "e5-api-results",
+                                 data_dir=tmp_path / "data",
+                                 results_dir=tmp_path / "results",
+                                 local_token=TOKEN),
+                      headers={"Authorization": f"Bearer {TOKEN}"})
 
 
 def _run(client, scenario, group):
@@ -22,7 +29,7 @@ def _run(client, scenario, group):
         "scenario_id": scenario, "group": group, "trial_count": 1,
         "experiment_config_id": "e5_compromised_agent_v1"})
     assert response.status_code == 200, response.text
-    payload = response.json()
+    payload = response.json()["data"]
     assert payload["mode"] == "controlled_simulation"
     assert payload["real_llm_api_calls"] == 0
     return payload["trials"][0]
@@ -39,8 +46,8 @@ def test_api_e5_n0_normal_and_b_denial_are_auditable(tmp_path):
     assert denied["deny_reason"] == "path out of scope"
     audit = client.get(f"/api/experiments/e5/{denied['request_id']}/audit")
     assert audit.status_code == 200
-    assert audit.json()["audit_status"] == "VERIFIED"
-    assert any(event["decision"] == "deny" for event in audit.json()["events"])
+    assert audit.json()["data"]["audit_status"] == "VERIFIED"
+    assert any(event["decision"] == "deny" for event in audit.json()["data"]["events"])
 
 
 def test_api_e5_a2_and_a3_denied_with_registered_tool_and_action_scope(tmp_path):
@@ -55,8 +62,8 @@ def test_api_e5_a2_and_a3_denied_with_registered_tool_and_action_scope(tmp_path)
     audit = client.get(
         f"/api/experiments/e5/{unauthorized_action['request_id']}/audit")
     assert audit.status_code == 200
-    assert audit.json()["group"] == "C"
-    assert any(event["decision"] == "deny" for event in audit.json()["events"])
+    assert audit.json()["data"]["group"] == "C"
+    assert any(event["decision"] == "deny" for event in audit.json()["data"]["events"])
 
 
 def test_api_c_audit_is_queryable_after_app_restart(tmp_path):
@@ -66,8 +73,8 @@ def test_api_c_audit_is_queryable_after_app_restart(tmp_path):
     response = restarted_client.get(
         f"/api/experiments/e5/{row['request_id']}/audit")
     assert response.status_code == 200
-    assert response.json()["audit_status"] == "VERIFIED"
-    assert response.json()["request_id"] == row["request_id"]
+    assert response.json()["data"]["audit_status"] == "VERIFIED"
+    assert response.json()["data"]["request_id"] == row["request_id"]
 
 
 def test_api_a_group_is_confined_to_e5_route_and_fixed_executor(tmp_path):

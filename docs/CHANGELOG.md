@@ -1,5 +1,16 @@
 # 变更记录
 
+## 2026-12-01 · PHASE5-002 · 完成 Phase5 后端 API、DeepSeek 接口与本地安全边界
+
+1. **修改原因**：Phase5 只完成了 E5 run/audit 两个路由，缺少统一的授权、网关、审计、实验、结果与 DeepSeek 查询接口，无法支撑 Phase6 前端；同时需要明确本机访问控制与统一响应契约。
+2. **涉及文件**：新增 `api_models.py`、`api_services.py`、`run_api.py`、`tests/test_api_system.py`、`tests/test_api_auth_gateway.py`、`tests/test_api_audit.py`、`tests/test_api_experiments.py`、`tests/test_api_results.py`、`tests/test_api_security.py`、`docs/baseline/phase5/PHASE5_REVIEW.md`；重写 `api.py`、`conftest.py`；修改 `gateway.py`（nonce 作用域）、`tests/test_api_e5.py`（适配 envelope）、`tests/test_e5_experiment.py`（新增多步令牌与同工具重放测试）、`.gitignore`（忽略 `data/`）；更新 README、项目状态、路线图、技术决策、实验索引。
+3. **具体修改**：新增 system/auth/gateway/audit/experiments/results/deepseek 共 19 个 API 路由，全部复用 `AuthService`、`Gateway.call`、`PersistentAuditLog`、`run_trial`、`deepseek_phase4.run_trial`。统一 envelope 与 `X-Request-ID`；错误码覆盖 8 个安全码与本地安全码。增加本地 bearer token（环境变量或 `data/api/local_api_token`）、Host/Origin 白名单、CORS 限定开发端口、导出目录限制与敏感后缀排除。`run_api.py` 拒绝非 loopback 绑定并固定单 worker。
+4. **nonce 语义修正**：原 `nonce` 全局一次性导致同一令牌第二次调用（如读文件后发邮件）被判重放，E1 `summary+mail` 完成率降到 50%。改为 nonce 绑定 jti（跨令牌复用拒绝）且同一令牌内每个工具仅一次；单次令牌仍由 `max_uses` + 进程内锁保证。E1 恢复 A 100%/B、C 0%、完成率 100%；E2、E5 重放测试通过；E5 正式数据未重跑。
+5. **测试命令及结果**：Python 3.13.15；FastAPI 0.119.1、Starlette 0.48.0、Uvicorn 0.55.0、HTTPX 0.28.1；`python -m pytest -q`：**95 passed**（原 50 项保留，新增 45 项）；`compileall`、`pip check` 通过。live `uvicorn` 单进程冒烟：health/system/issue/verify/invoke 允许与拒绝/审计 events+seal+verify/实验索引/DeepSeek 历史/结果 ZIP 导出/E5 A2 拒绝与审计、无 token 401、恶意 Origin 403、通用路由 404、OpenAPI 19 路径。E1–E4 在临时副本独立运行成功。
+6. **实验数据变化**：没有新增或重跑正式实验，未调用真实 DeepSeek API。E1–E4 仅为 CLI 可用性复核，输出写入系统临时目录；`results/` 下历史 CSV/JSON/图表与 Phase3/4/E5 快照未改动。`data/api/` 为本机运行时状态，已被 `.gitignore` 排除。
+7. **遗留问题**：单进程内存状态，无多实例共享；本地 token 无用户身份体系；E5 B 组审计仍为进程内；AnchorStore 与日志同机；实时 DeepSeek 接口未进行真实调用，配额仅进程内计数。
+8. **下一步计划**：Phase6 Vue 前端按本契约对接 `mode` 区分真实模型与受控模拟；随后再评估远程锚点与多进程消费。
+
 ## 2026-12-01 · PHASE5-E5-API-001 · 接入受限 E5 实验 API
 
 1. **修改原因**：将已完成的 E5 受控模拟接入 Phase5 后端，同时保持 A/B/C 授权路径、E5 实验执行逻辑及真实 DeepSeek 模式分离。

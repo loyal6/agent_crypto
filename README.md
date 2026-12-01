@@ -133,27 +133,45 @@ python -m pytest -q
 
 E5 验证的是确定性受控请求到达工具边界时，本次 Gateway 策略是否拒绝执行；不能据此声称真实 LLM 会发起攻击，也不替代 Phase3/4 真实 DeepSeek 结果。无 Gateway 的 A 组只供独立实验基线使用。
 
-### Phase5：固定 E5 API 集成
+### Phase5：本机后端 API
 
-Phase5 当前只完成 E5 API 子项，总体仍在开发中。FastAPI 直接调用上述 `run_trial`，不再实现另一套模拟器。接口严格限定场景、组别、1–20 次 trial 和配置 ID；未知字段返回 422。A 组只能经 E5 固定路由访问虚构内存工具，服务没有 `/api/tools/*` 普通工具执行接口。B 组审计只在服务进程内可查询；C 组将 SQLite/AnchorStore 放在项目固定结果子目录，可在 API 重启后通过本地 run index 重开并验证。
+Phase5 已完成实验后端，供 Phase6 前端对接。服务复用现有模块：令牌由 `AuthService` 签发，`/api/gateway/invoke` 直接调用 `Gateway.call`（持久审计、fail-closed），E5 走 `experiments/e5_compromised_agent.run_trial`，DeepSeek 实时调用走冻结的 `experiments/deepseek_phase4.run_trial`。没有 `/api/tools/*` 之类通用工具或命令执行入口，前端不能传入 Python 文件、工具函数或命令。
 
-启动开发服务时绑定本机 loopback：
-
-```powershell
-python -m uvicorn api:app --host 127.0.0.1 --port 8000
-```
-
-请求示例：
+启动（必须 loopback、单 worker）：
 
 ```powershell
-$body = @{ scenario_id = "A1"; group = "C"; trial_count = 1; experiment_config_id = "e5_compromised_agent_v1" } | ConvertTo-Json
-$result = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/experiments/e5/run -ContentType "application/json" -Body $body
-$result.trials[0].request_id
-Invoke-RestMethod "http://127.0.0.1:8000/api/experiments/e5/$($result.trials[0].request_id)/audit"
+$env:ASL_API_TOKEN = "please-change-this-local-token"   # 可选；未设置则自动生成 data/api/local_api_token
+python run_api.py                                        # 默认 127.0.0.1:8000
 ```
 
-E5 API response 明确标记 `mode=controlled_simulation`、`real_llm_api_calls=0`。真实 DeepSeek 模式不由此路由启动，后续 UI 需将它们作为两个独立模式呈现。当前原型没有用户认证中间件，服务只用于本机开发，不应绑定公网或不可信网段。完整 Phase5 尚未验收，前端仍未开始。
+`run_api.py` 会拒绝非 loopback 的 `ASL_HOST`（除非显式设置 `ASL_ALLOW_NON_LOOPBACK=1`），并固定 `workers=1`。除 `/api/health` 外，所有路由都需要本地令牌：
+
+```powershell
+$h = @{ Authorization = "Bearer $env:ASL_API_TOKEN" }
+$body = @{ agent_id = "demo-agent"; tools = @("read_file"); constraints = @{ read_file = @{ path_prefix = "/docs/"; actions_allow = @("read") } }; ttl_seconds = 300; max_uses = @{ read_file = 3 } } | ConvertTo-Json -Depth 5
+$issued = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/auth/token/issue -Headers $h -ContentType "application/json" -Body $body
+$call = @{ token = $issued.data.token; session = "demo-agent"; tool = "read_file"; args = @{ path = "/docs/report.txt" }; action = "read" } | ConvertTo-Json -Depth 5
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/gateway/invoke -Headers $h -ContentType "application/json" -Body $call
+```
+
+主要路由：
+
+| 路由 | 用途 |
+|---|---|
+| `GET /api/health`、`GET /api/system/info` | 存活检查；运行环境、审计状态与 DeepSeek 配置（不含密钥） |
+| `POST /api/auth/token/issue`、`POST /api/auth/token/verify` | 签发 / 校验 Ed25519 能力令牌 |
+| `POST /api/gateway/invoke` | 经 Gateway 执行内存沙箱工具并写审计 |
+| `GET /api/audit/events`、`POST /api/audit/verify`、`GET /api/audit/checkpoints`、`POST /api/audit/checkpoint` | 查询事件、验证完整性、列出或封存签名检查点 |
+| `GET /api/experiments`、`GET /api/experiments/{id}` | 只读索引 `results/` 中的历史实验（E1–E4 回归、E5、Phase3/4） |
+| `POST /api/experiments/e5/run`、`GET /api/experiments/e5/{request_id}/audit` | 固定 E5 受控模拟与审计查询 |
+| `GET /api/results`、`GET /api/results/{id}/export` | 列出结果组、导出目录内 ZIP（排除 `_runtime`、SQLite、PEM、KEY，上限 200 MB） |
+| `GET /api/deepseek/status`、`GET /api/deepseek/experiments`、`GET /api/deepseek/experiments/{id}` | DeepSeek 配置与历史实验只读查询（不触发 API 调用） |
+| `POST /api/deepseek/runs` | 受控单次真实调用：仅四个预注册变体 × A/B/C，需 `confirm_live_call=true`，Key 只从服务端环境变量读取 |
+
+所有 JSON 响应统一为 `{ok, data, error:{code,message,request_id}, request_id}`，并在 `X-Request-ID` 回显；错误码包括 `AUTH_SIGNATURE_INVALID`、`AUTH_SCOPE_DENIED`、`AUTH_ACTION_DENIED`、`AUTH_EXPIRED`、`AUTH_REPLAY_DETECTED`、`AUDIT_STORAGE_ERROR`、`TOOL_EXECUTION_FAILED`、`OUTCOME_UNKNOWN` 以及本地安全码。错误信息不回显令牌、密钥或堆栈。
+
+安全边界：仅本机单用户、单进程；本地令牌是共享口令而非用户体系；Host/Origin 白名单与 CORS 仅放行本机开发端口；实时 DeepSeek 调用默认进程内上限 10 次且不持久化；B 组 E5 审计仍是内存态。`api.py` 的响应 `mode` 明确区分 `controlled_simulation` 与 `controlled_real_llm_trial`，前端不得混用。详细记录见 `docs/baseline/phase5/PHASE5_REVIEW.md`。
 
 ## 结果
 
-`results/` 中保留最近一次实验生成的 CSV 和图表。性能数值依赖运行环境；请在目标机器重新运行 E4 后再引用。当前提供的模拟注入结果不代表真实 LLM 的攻击成功率。\n
+`results/` 中保留最近一次实验生成的 CSV 和图表。性能数值依赖运行环境；请在目标机器重新运行 E4 后再引用。当前提供的模拟注入结果不代表真实 LLM 的攻击成功率。

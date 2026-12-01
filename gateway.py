@@ -19,7 +19,11 @@ class Gateway:
     def __init__(self, verifier, tools: dict, audit=None, clock=time.time):
         self.verifier, self.tools, self.audit, self.clock = verifier, tools, audit, clock
         self.uses = {}  # (jti, tool) -> consumed uses; protected by _lock
-        self.consumed_nonces = set()
+        # A nonce is bound to its issuance (jti): reusing it with another token
+        # is a replay. Within one token, a nonce may authorize one call per tool,
+        # so multi-step agents can read and then send without minting per call.
+        self.nonce_owner = {}
+        self.nonce_tool_uses = {}
         # Rebuild one-time-use state from durable allow decisions after restart.
         for entry in getattr(audit, "entries", ()):
             rec = entry.get("rec", {}) if isinstance(entry, dict) else {}
@@ -27,7 +31,10 @@ class Gateway:
                 key = (rec["jti"], rec["tool"])
                 self.uses[key] = self.uses.get(key, 0) + 1
                 if isinstance(rec.get("nonce"), str):
-                    self.consumed_nonces.add(rec["nonce"])
+                    self.nonce_owner.setdefault(rec["nonce"], rec["jti"])
+                    nonce_key = (rec["nonce"], rec["tool"])
+                    self.nonce_tool_uses[nonce_key] = \
+                        self.nonce_tool_uses.get(nonce_key, 0) + 1
         # Process-local only. Multiple processes need shared transactional storage.
         self._lock = threading.RLock()
 
@@ -108,7 +115,10 @@ class Gateway:
                 raise TokenError("action not allowed")
             if "action" in args and args["action"] != action:
                 raise TokenError("action mismatch")
-        if nonce in self.consumed_nonces:
+        owner = self.nonce_owner.get(nonce)
+        if owner is not None and owner != jti:
+            raise TokenError("nonce replay")
+        if (nonce, tool) in self.nonce_tool_uses:
             raise TokenError("nonce replay")
         if not isinstance(action, str) or not action:
             raise TokenError("invalid action")
@@ -222,7 +232,9 @@ class Gateway:
                 return {"ok": False, "error": "audit unavailable", "request_id": request_id,
                         "execution_status": "FAILED", "executed": False}
             self.uses[key] = self.uses.get(key, 0) + 1
-            self.consumed_nonces.add(nonce)
+            self.nonce_owner[nonce] = jti
+            nonce_key = (nonce, tool)
+            self.nonce_tool_uses[nonce_key] = self.nonce_tool_uses.get(nonce_key, 0) + 1
 
             try:
                 result = self.tools[tool](**args)

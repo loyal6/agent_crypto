@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-12-01（Phase5 E5 API 集成与测试后）
+更新时间：2026-12-01（Phase5 后端 API 完成后）
 
 ## 总体目标
 
@@ -8,7 +8,7 @@
 
 ## 当前架构
 
-Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、会话、工具、动作、参数、nonce 和使用次数，并记录执行生命周期。审计日志以哈希链和 Merkle 批次组织；Ed25519 检查点签名。`PersistentAuditLog` 使用 SQLite，AnchorStore 以另一个 SQLite 文件保存检查点副本。新增 `api.py` 只开放固定 E5 受控模拟 run/audit 路由，没有通用工具执行路由；DeepSeek 真实模型与 E5 受控模式分离，本次没有进行 API 模型调用。
+Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、会话、工具、动作、参数、nonce 和使用次数，并记录执行生命周期。审计日志以哈希链和 Merkle 批次组织；Ed25519 检查点签名。`PersistentAuditLog` 使用 SQLite，AnchorStore 以另一个 SQLite 文件保存检查点副本。`api.py` 提供本机 FastAPI 服务：统一 envelope、request_id、本地 bearer token、Host/Origin 校验，授权/审计/实验逻辑全部复用现有模块；没有通用工具或命令执行路由。真实 DeepSeek 实验与 E5 受控模拟在接口和返回 `mode` 上分开。
 
 ## 模块状态
 
@@ -20,11 +20,13 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | 持久签名检查点 | TESTED | Ed25519 检查点保存范围、count、Merkle root、链 head、时间、算法、key_id 和签名；另存于本地 AnchorStore。可导出 JSON、指定历史锚点验证。 |
 | 重启恢复与执行状态 | TESTED | 子进程重启后重新加载日志/密钥/检查点并验证；遗留 PENDING 请求追加 FAILED（工具未启动）；遗留 ALLOWED 请求追加 OUTCOME_UNKNOWN；写结果失败返回 OUTCOME_UNKNOWN。 |
 | Python 环境复现 | TESTED | Python 3.13.15；将 TEMP/TMP 指向可写目录后，中文项目路径及 ASCII venv 均可创建标准 venv。新建干净环境依赖安装、pytest 和 pip check 通过。 |
-| Git | TESTED | Phase3 实验代码提交为 `46731e37cd8f5c8bb54977bd0bb9ac8f4255ad5a`；当前后续分析/结果文件正在归档，本地分支领先 `origin/main`。实时远端 HEAD 受代理连接失败限制，未核实、未推送。 |
-| E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`。 |
+| Git | TESTED | 远端 `origin/main` 已在 2026-12-01 同步核对并推送至 `da02fb3`；此后 Phase5 主任务提交随本轮追加。无远端独有提交，未使用 force push。 |
+| E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`；Phase4 另有重复测量与证据索引。 |
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
-| 前端 | NOT STARTED | 本阶段未开发。 |
-| FastAPI E5 集成 | TESTED | `POST /api/experiments/e5/run` 只接受预定义 scenario/group/trial_count/config ID；`GET /api/experiments/e5/{request_id}/audit` 查询 B 进程内审计或 C 持久审计。没有普通 Agent 工具路由；仅建议绑定 loopback。 |
+| 真实 DeepSeek Phase4 变体 | COMPLETED | 4 变体 pilot 36/36、formal 240/240（480 API 请求），四种变体攻击尝试均 0/20；秘密暴露 0；B/C 审计各 80/80；C 组独立进程恢复 80/80。 |
+| 前端 | NOT STARTED | 本阶段未开发；Phase5 只提供接口。 |
+| FastAPI 后端 API | TESTED | 19 个 API 路由（system/auth/gateway/audit/experiments/results/deepseek）统一 envelope；本地 bearer token、Host/Origin 校验、loopback 单进程；无通用工具/命令路由。pytest 95 项通过，live uvicorn 冒烟通过。 |
+| DeepSeek 实时单次接口 | IMPLEMENTED | `POST /api/deepseek/runs` 只接受四个预注册变体与 A/B/C，要求 `confirm_live_call=true`，复用冻结 Phase4 runner；本阶段以 mock runner 测试通过，**未消耗真实 API 调用**。默认进程内 live 上限 10 次。 |
 
 ## E5 受控 Agent 越权实验
 
@@ -37,15 +39,17 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - **局限**：E5 是确定性模拟；极小的 A/B/C 延迟来自本机内存/SQLite路径，不是 LLM/API 延迟。跨进程共享状态、远端锚点仍未实现。
 - **记录修订**：正式原始 trial 的 B 组 `audit_status` 因 runner 在序列化前将已验证值覆盖为 `PENDING`，保留该原始文件并新增 `data_corrections.json` 更正映射；原始 `audit_request_coverage` 80/80、checkpoint `VERIFIED` 80/80 与审计汇总支持该修正。文件清单已纳入校正记录。未重跑或覆盖 Phase3/4/E5 原始请求。
 
-## Phase5：E5 FastAPI 后端集成
+## Phase5：后端 API 与 DeepSeek 接口
 
-- **状态：IN PROGRESS**（E5 API 子项为 TESTED；Phase5 总体验收未完成）。
-- 已实现固定 E5 场景执行入口与 request_id 审计查询；输入 schema 拒绝额外字段、限制 1–20 次、固定 config ID。A 组仅在同一个 `run_trial` 固定实验执行器内直连虚拟内存工具；没有通用工具 API。
-- C 组 API 执行结果写入固定的 `results/e5_compromised_agent/api/` 子目录，可在服务重启后通过固定 index 重开 SQLite 并验证 checkpoint；B 组按设计仅为内存审计，服务重启后不承诺可查询。
-- 真实 DeepSeek/真实 LLM endpoint 未纳入此路由；E5 response 明确返回 `mode=controlled_simulation` 和 `real_llm_api_calls=0`。前端仍 NOT STARTED。
-- E5 正式数据的执行 commit 为 `670deee`；Phase5 开始前 HEAD `6177ea8` 增加了 action/args 一致性拒绝、跨平台 LF 规范化配置哈希、独立恢复 verifier 与 request_id 校验、阶段文档/数据归档。详见 `docs/TECHNICAL_DECISIONS.md` 和 E5 报告；正式 240 trial 条件未变。
-- FastAPI `TestClient` API tests 与全量 pytest 已通过；依赖版本见 Python 3.13 Windows lock。开发服务必须绑定 `127.0.0.1`，不应直接暴露到不可信网络。
-- **版本对照**：正式数据由 `670deee` 运行；E5 开发前 HEAD 为 `6177ea8`。两者差异及 B 组原始 `audit_status` 字段更正详见 `docs/baseline/e5/PHASE_E5_REVIEW.md` 和正式目录的 `data_corrections.json`。Phase3/4真实 DeepSeek 结果不变。
+- **状态：COMPLETED（API 范围）**。DeepSeek 实时单次调用为 IMPLEMENTED：代码与 mock 测试通过，本阶段未发出真实模型请求。
+- **接口**：`GET /api/health`、`GET /api/system/info`；`POST /api/auth/token/issue`、`POST /api/auth/token/verify`；`POST /api/gateway/invoke`；`GET /api/audit/events`、`POST /api/audit/verify`、`GET /api/audit/checkpoints`、`POST /api/audit/checkpoint`（封存当前批次）；`GET /api/experiments`、`GET /api/experiments/{id}`、`POST /api/experiments/e5/run`、`GET /api/experiments/e5/{request_id}/audit`；`GET /api/results`、`GET /api/results/{id}/export`；`GET /api/deepseek/status`、`GET /api/deepseek/experiments`、`GET /api/deepseek/experiments/{id}`、`POST /api/deepseek/runs`。
+- **复用**：令牌由 `AuthService` 签发；`/api/gateway/invoke` 直接调用 `Gateway.call`（持久审计 fail-closed）；E5 走 `run_trial`；DeepSeek 历史只读扫描 `results/`，实时调用走冻结的 `deepseek_phase4.run_trial`；导出只做目录内 ZIP 打包。路由中没有第二套密码学或实验实现。
+- **本地安全**：默认 `127.0.0.1`、单 worker；每个非 health 路由要求 bearer token（`ASL_API_TOKEN` 或 `data/api/local_api_token`，权限 600）；Host 仅允许 127.0.0.1/localhost/::1/testserver，Origin 仅允许本机 http(s)；CORS 只放行 5173/4173 开发端口。A 组执行器仍只在固定 E5 runner 内，无 `/api/tools/*`。导出排除 `_runtime`、`.sqlite3`、`.pem`、`.key`，并限制 200 MB。
+- **统一响应**：所有 JSON 响应为 `{ok, data, error:{code,message,request_id}, request_id}`，`X-Request-ID` 回显；错误码覆盖 `AUTH_SIGNATURE_INVALID`、`AUTH_SCOPE_DENIED`、`AUTH_ACTION_DENIED`、`AUTH_EXPIRED`、`AUTH_REPLAY_DETECTED`、`AUDIT_STORAGE_ERROR`、`TOOL_EXECUTION_FAILED`、`OUTCOME_UNKNOWN` 及本地安全码；不回显 token、密钥或堆栈。
+- **nonce 语义修正（TD-016）**：Phase5 回归发现原“nonce 全局一次性”会让同一令牌无法先读文件再发邮件（E1 的 `summary+mail` 完成率降到 50%）。现改为：nonce 绑定签发的 jti（跨令牌复用即拒绝），同一令牌内 nonce 对每个工具只能用一次；单次调用限制仍由 `max_uses` 与进程内锁保证。E1 恢复 100%，E2/E5 重放测试保持通过。E5 正式 240 trial 每个请求只调用一个工具，结论不变。
+- **验证**：`pytest` 95 项通过（新增 45 项 API/安全测试）；`compileall`、`pip check` 通过；live `uvicorn` 单进程冒烟覆盖 health/system/issue/verify/invoke 允许与拒绝、审计查询与封存、实验索引、DeepSeek 历史、结果导出、E5 run/audit、无 token 401、恶意 Origin 403、通用路由 404，OpenAPI 19 个路径正常。E1–E4 在临时副本独立运行成功，未覆盖 `results/` 历史文件。
+- **版本对照**：E5 正式数据仍由 `670deee` 运行；`6177ea8` 与本次提交只增加拒绝条件、API 与测试，未重跑 E5 正式 trial，Phase3/4 原始数据未修改。
+- **局限**：单进程内存计数，无多实例共享；本地 token 无用户体系（仅本机单用户）；B 组 E5 审计仍为内存态；AnchorStore 仍与日志同机；实时 DeepSeek 接口未做真实调用与配额持久化。
 
 ## 第二阶段验收
 

@@ -1,5 +1,24 @@
 # 技术决策记录
 
+## TD-016 · nonce 绑定签发而非全局一次性（2026-12-01）
+
+- **决策**：nonce 记录其所属 jti；不同 jti 复用同一 nonce 判为重放。同一令牌内，nonce 对每个工具只允许一次调用，但可在不同工具上各用一次；单次调用上限仍由 `max_uses` 与 Gateway 进程内锁保证。持久审计 allow 事件中的 `(nonce, jti, tool)` 用于重启恢复。
+- **备选方案**：保持 nonce 全局一次性（E5 原实现）；完全取消 nonce 检查、只依赖 max_uses；每次工具调用重新签发令牌。
+- **选择原因**：Phase5 回归发现全局一次性 nonce 使多步 Agent（读文件→发邮件）第二步必然被判重放，E1 `summary+mail` 完成率从 100% 降到 50%，属于功能性回归。绑定 jti 仍能拒绝跨令牌 nonce 复用，且与 `max_uses` 配合可阻止重复调用同一工具；全局一次性会让 `max_uses>1` 失去意义。
+- **依据**：新增 `test_one_token_supports_a_multi_step_agent_with_distinct_tools`、`test_nonce_blocks_repeating_the_same_tool_with_one_token`；E5 既有 `test_nonce_is_single_use_across_distinct_tokens_and_is_audited`、`test_persistent_e5_nonce_restored_after_restart` 保持通过；E1 复核恢复 A 100%/B、C 0%、完成率 100%；E2/E5 重放均仍被拦截。
+- **局限**：同一令牌同一工具的多次合法调用需要多个令牌；进程间仍无共享消费状态。
+- **影响范围**：`gateway.py`、`tests/test_e5_experiment.py`、E1/E2 复核结论、E5 报告中的 nonce 说明。E5 正式 240 trial 未重跑（每个请求只调用一个工具，结论不变）。
+
+## TD-015 · 本地 FastAPI 契约、安全边界与 DeepSeek 模式隔离（2026-12-01）
+
+- **决策**：建立统一 envelope `{ok, data, error{code,message,request_id}, request_id}` 与 `X-Request-ID`；错误码固定为安全语义（签名、scope、action、过期、重放、审计存储、工具失败、结果未知）加本地安全码。服务只绑定 `127.0.0.1`、单 uvicorn worker，非 health 路由要求本地 bearer token，Host 仅接受本机名，Origin 仅接受本机 http(s)，CORS 只放行 5173/4173。
+- **接口划分**：授权与网关复用 `AuthService`/`Gateway.call`；审计查询与封存复用 `PersistentAuditLog`；实验列表只读扫描 `results/`；E5 只走 `run_trial`；DeepSeek 历史只读，实时单次调用复用冻结 `deepseek_phase4.run_trial`，仅接受四个预注册变体和 A/B/C，要求 `confirm_live_call=true`，Key 只从服务端环境变量读取，默认进程内上限 10 次。响应 `mode` 区分 `controlled_simulation`、`controlled_real_llm_trial`。
+- **备选方案**：把 Gateway 逻辑复制到路由；开放通用 `/api/tools/{name}`；在浏览器端保存 API Key 或由前端指定模型/提示词；用多 worker 提升吞吐。
+- **选择原因**：复制逻辑会产生第二套安全实现并难以回归；通用工具路由会绕过 E5 的受控边界；前端持有 Key 违反“密钥只在后端”；多 worker 会破坏进程内 nonce/max_uses 与内存审计语义。
+- **依据**：95 项 pytest（含 envelope、401/403、Host/Origin、导出路径穿越、无通用路由、错误码映射、实时调用未配置拒绝与 mock 成功路径）；live uvicorn 冒烟与 OpenAPI 检查。
+- **局限**：本地 token 是单一共享口令，不是用户身份体系；导出接口返回二进制 ZIP，`request_id` 只在响应头；实时调用配额不持久化；`/api/system/info` 暴露本机路径（仅本机可访问）。
+- **影响范围**：`api.py`、`api_models.py`、`api_services.py`、`run_api.py`、`conftest.py`、API 测试、README 与 Phase5 文档。
+
 ## TD-014 · Phase5 固定 E5 API 与 Action 最小权限（2026-12-01）
 
 - **决策**：FastAPI 只开放 `POST /api/experiments/e5/run` 与 request_id audit 查询。run 请求仅接收 `scenario_id`、`group`、`trial_count`、`experiment_config_id` 四个字段；scenario/group/config 均为固定枚举，trial_count 限制 1–20，Pydantic 拒绝额外字段。API 直接复用 `experiments.e5_compromised_agent.run_trial`；不提供任意工具、Python 文件、路径或命令调用。

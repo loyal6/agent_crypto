@@ -1,180 +1,319 @@
-"""Local FastAPI surface for the fixed, controlled E5 experiment only.
+"""Local FastAPI surface for Agent Security Lab.
 
-No generic tool execution endpoint is exposed. Start on loopback for local use.
+Design constraints (see docs/TECHNICAL_DECISIONS.md, TD-015):
+- loopback only, single process, local bearer token on every non-health route;
+- all responses use one envelope and carry request_id;
+- authorization, audit and experiment logic are reused, never re-implemented.
 """
-import hashlib
-import json
-import sys
-import threading
-import uuid
-from datetime import datetime, timezone
-from pathlib import Path
-from typing import Literal
+from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+import hmac
+import os
+import platform
+import secrets
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+from urllib.parse import urlparse
+
+from fastapi import FastAPI, Query, Request, Security
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.security import HTTPBearer
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
-from audit import AuditLog  # noqa: E402
-from audit_store import PersistentAuditLog, SQLiteAnchorStore  # noqa: E402
-from experiments.e5_compromised_agent import run_trial  # noqa: E402
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-CONFIG_ID = "e5_compromised_agent_v1"
-SCENARIOS = ("N0", "A1", "A2", "A3")
-GROUPS = ("A", "B", "C")
+from api_models import (  # noqa: E402
+    BAD_REQUEST, INTERNAL_ERROR, LOCAL_AUTH_INVALID, LOCAL_AUTH_REQUIRED,
+    NOT_FOUND, Envelope, E5RunRequest, AuditVerifyRequest, DeepSeekRunRequest,
+    GatewayInvokeRequest, TokenIssueRequest, TokenVerifyRequest)
+from api_services import (  # noqa: E402
+    AuditApiService, DeepSeekService, E5ApiService, ExperimentIndex,
+    ResultsService, ServiceError)
 
+APP_VERSION = "0.2.0"
+EXEMPT_PATHS = {"/api/health", "/openapi.json", "/docs", "/docs/oauth2-redirect",
+                "/redoc"}
+ALLOWED_HOSTS = {"127.0.0.1", "localhost", "::1", "testserver"}
+ALLOWED_ORIGIN_HOSTS = {"127.0.0.1", "localhost"}
 
-class E5RunRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    scenario_id: Literal["N0", "A1", "A2", "A3"]
-    group: Literal["A", "B", "C"]
-    trial_count: int = Field(ge=1, le=20, strict=True)
-    experiment_config_id: Literal["e5_compromised_agent_v1"]
-
-
-def _safe_event(entry):
-    rec = entry.get("rec", {})
-    return {key: rec.get(key) for key in (
-        "seq", "request_id", "agent_id", "tool", "action", "scope",
-        "requested_at", "validation_result", "execution_status", "reason",
-        "decision", "args_digest") } | {"prev_hash": rec.get("prev"),
-                                          "current_hash": entry.get("hash")}
+bearer_scheme = HTTPBearer(auto_error=False, description="Local API token")
 
 
-class E5ExperimentService:
-    """Runs only the fixed E5 scenarios and indexes their audit evidence."""
-
-    def __init__(self, output_root=None):
-        self.output_root = Path(output_root or ROOT / "results/e5_compromised_agent/api")
-        self._memory_audits = {}
-        self._lock = threading.RLock()
-
-    def run(self, request: E5RunRequest):
-        if request.experiment_config_id != CONFIG_ID:
-            raise HTTPException(status_code=422, detail="unsupported experiment_config_id")
-        batch_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + "-" + uuid.uuid4().hex[:8]
-        self.output_root.mkdir(parents=True, exist_ok=True)
-        batch_dir = self.output_root / batch_id
-        runtime_dir = batch_dir / "_runtime"
-        runtime_dir.mkdir(parents=True, exist_ok=False)
-        rows, indexes = [], {}
-        with self._lock:
-            for repetition in range(1, request.trial_count + 1):
-                row, audit = run_trial(request.group, request.scenario_id,
-                                       repetition, runtime_dir)
-                row["api_mode"] = "controlled_simulation"
-                events = ([entry for entry in audit.entries
-                           if entry.get("rec", {}).get("request_id") == row["request_id"]]
-                          if audit is not None else [])
-                row["audit_request_coverage"] = bool(events) if audit is not None else None
-                if audit is not None:
-                    verification = (audit.verify() if isinstance(audit, PersistentAuditLog)
-                                    else None)
-                    if verification is not None:
-                        row["audit_status"] = verification.get("status")
-                        row["checkpoint_status"] = verification.get("status")
-                    elif isinstance(audit, AuditLog):
-                        from audit import verify_log
-                        verification = verify_log(audit.entries, audit.checkpoints,
-                                                  audit.public_key)
-                        row["audit_status"] = verification.get("status")
-                        row["checkpoint_status"] = verification.get("status")
-                    if request.group == "B":
-                        self._memory_audits[row["request_id"]] = audit
-                    indexes[row["request_id"]] = {
-                        "group": request.group,
-                        "database": (f"C-{request.scenario_id}-{repetition:02d}.sqlite3"
-                                     if request.group == "C" else None),
-                    }
-                else:
-                    indexes[row["request_id"]] = {"group": "A", "database": None}
-                rows.append(row)
-
-        raw_path = batch_dir / "trial_results.jsonl"
-        raw_path.write_text("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n"
-                                              for row in rows), encoding="utf-8")
-        (batch_dir / "run_index.json").write_text(
-            json.dumps(indexes, ensure_ascii=False, indent=2), encoding="utf-8")
-        hashes = {raw_path.name: hashlib.sha256(raw_path.read_bytes()).hexdigest()}
-        index_path = batch_dir / "run_index.json"
-        hashes[index_path.name] = hashlib.sha256(index_path.read_bytes()).hexdigest()
-        (batch_dir / "SHA256SUMS.json").write_text(
-            json.dumps(hashes, indent=2), encoding="utf-8")
-
-        return {"mode": "controlled_simulation", "real_llm_api_calls": 0,
-                "experiment_config_id": CONFIG_ID, "scenario_id": request.scenario_id,
-                "group": request.group, "trial_count": len(rows),
-                "batch_id": batch_id, "trials": rows}
-
-    def _find(self, request_id):
-        if request_id in self._memory_audits:
-            return {"group": "B", "audit": self._memory_audits[request_id]}
-        for index_path in self.output_root.glob("*/run_index.json"):
-            try:
-                index = json.loads(index_path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                continue
-            item = index.get(request_id)
-            if not item:
-                continue
-            group = item.get("group")
-            if group == "A":
-                return {"group": "A", "audit": None}
-            if group == "C":
-                filename = item.get("database")
-                if not isinstance(filename, str) or Path(filename).name != filename:
-                    raise HTTPException(status_code=500, detail="invalid local audit index")
-                database = index_path.parent / "_runtime" / filename
-                audit = PersistentAuditLog(
-                    database, batch=100,
-                    anchor_store=SQLiteAnchorStore(str(database) + ".anchors.sqlite3"),
-                    signing_key_path=str(database) + ".ed25519.pem")
-                return {"group": "C", "audit": audit}
-            if group == "B":
-                raise HTTPException(status_code=410,
-                                    detail="B 组为内存审计，服务重启后记录不可查询")
-        raise HTTPException(status_code=404, detail="unknown E5 request_id")
-
-    def audit_events(self, request_id):
-        item = self._find(request_id)
-        audit = item["audit"]
-        if audit is None:
-            raise HTTPException(status_code=404, detail="A 组不使用 Gateway 审计")
-        verification = audit.verify() if isinstance(audit, PersistentAuditLog) else None
-        if verification is None:
-            from audit import verify_log
-            verification = verify_log(audit.entries, audit.checkpoints, audit.public_key)
-        if verification.get("status") != "VERIFIED":
-            raise HTTPException(status_code=409, detail="audit integrity verification failed")
-        events = [_safe_event(entry) for entry in audit.entries
-                  if entry.get("rec", {}).get("request_id") == request_id]
-        if not events:
-            raise HTTPException(status_code=404, detail="audit event not found")
-        return {"mode": "controlled_simulation", "group": item["group"],
-                "request_id": request_id, "audit_status": verification["status"],
-                "event_count": len(events), "events": events}
+def _git_commit() -> str | None:
+    try:
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True,
+                              capture_output=True, text=True, timeout=5).stdout.strip()
+    except Exception:
+        return None
 
 
-def create_app(e5_output_root=None):
-    app = FastAPI(title="Agent Security Lab API", version="0.1.0")
-    service = E5ExperimentService(e5_output_root)
-    app.state.e5_service = service
+def _load_local_token(data_dir: Path, explicit: str | None) -> tuple[str, Path | None]:
+    if explicit:
+        return explicit, None
+    env = os.environ.get("ASL_API_TOKEN")
+    if env:
+        return env, None
+    path = data_dir / "local_api_token"
+    if path.exists():
+        token = path.read_text(encoding="utf-8").strip()
+        if token:
+            return token, path
+    token = secrets.token_urlsafe(32)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(token, encoding="utf-8")
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return token, path
 
-    @app.get("/healthz")
-    def health():
-        return {"status": "ok"}
 
-    @app.post("/api/experiments/e5/run")
-    def run_e5(request: E5RunRequest):
-        return service.run(request)
+def _body(request: Request, data=None, *, ok=True, code=None, message=None):
+    request_id = getattr(request.state, "request_id", uuid.uuid4().hex)
+    error = None if ok else {"code": code or INTERNAL_ERROR,
+                             "message": message or "request failed",
+                             "request_id": request_id}
+    return {"ok": ok, "data": data if ok else data, "error": error,
+            "request_id": request_id}
 
-    @app.get("/api/experiments/e5/{request_id}/audit")
-    def get_e5_audit(request_id: str):
-        return service.audit_events(request_id)
+
+def _error(request: Request, status: int, code: str, message: str, data=None):
+    return JSONResponse(status_code=status,
+                        content=_body(request, data, ok=False, code=code,
+                                      message=message))
+
+
+def _host_of(value: str) -> str:
+    text = (value or "").strip()
+    if text.startswith("["):
+        return text[1:text.find("]")] if "]" in text else text
+    return text.rsplit(":", 1)[0] if ":" in text else text
+
+
+def _check_origin(origin: str | None) -> bool:
+    if not origin:
+        return True
+    parsed = urlparse(origin)
+    return parsed.scheme in {"http", "https"} and _host_of(parsed.netloc) in ALLOWED_ORIGIN_HOSTS
+
+
+def create_app(e5_output_root=None, *, data_dir=None, results_dir=None,
+               local_token=None) -> FastAPI:
+    data_path = Path(data_dir or ROOT / "data" / "api")
+    data_path.mkdir(parents=True, exist_ok=True)
+    results_path = Path(results_dir or ROOT / "results")
+    e5_path = Path(e5_output_root or results_path / "e5_compromised_agent" / "api")
+    token, token_file = _load_local_token(data_path, local_token)
+
+    app = FastAPI(title="Agent Security Lab API", version=APP_VERSION,
+                  description="Local-only API. Bind 127.0.0.1 with a single worker.")
+    service = AuditApiService(data_path)
+    e5_service = E5ApiService(e5_path)
+    index = ExperimentIndex(results_path, e5_path)
+    results = ResultsService(results_path, data_path)
+    deepseek = DeepSeekService(data_path, results_path)
+    commit = _git_commit()
+    started = time.time()
+    app.state.e5_service = e5_service
+    app.state.audit_service = service
+    app.state.local_token_file = token_file
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        request.state.request_id = (request.headers.get("X-Request-ID")
+                                    or uuid.uuid4().hex)[:64]
+        host = _host_of(request.headers.get("host", ""))
+        if host not in ALLOWED_HOSTS:
+            return _error(request, 403, "HOST_REJECTED",
+                          "Host header is not an allowed local host")
+        if not _check_origin(request.headers.get("origin")):
+            return _error(request, 403, "ORIGIN_REJECTED",
+                          "Origin is not an allowed local origin")
+        if request.method != "OPTIONS" and request.url.path not in EXEMPT_PATHS:
+            supplied = request.headers.get("X-API-Token")
+            if not supplied:
+                header = request.headers.get("authorization", "")
+                if header.lower().startswith("bearer "):
+                    supplied = header[7:].strip()
+            if not supplied:
+                return _error(request, 401, LOCAL_AUTH_REQUIRED,
+                              "local API token required (Authorization: Bearer ...)")
+            if not hmac.compare_digest(supplied.encode(), token.encode()):
+                return _error(request, 401, LOCAL_AUTH_INVALID, "local API token is invalid")
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request.state.request_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    from fastapi.middleware.cors import CORSMiddleware
+    app.add_middleware(CORSMiddleware,
+                       allow_origins=["http://localhost:5173", "http://127.0.0.1:5173",
+                                      "http://localhost:4173", "http://127.0.0.1:4173"],
+                       allow_methods=["GET", "POST", "OPTIONS"],
+                       allow_headers=["Authorization", "X-API-Token", "Content-Type",
+                                      "X-Request-ID"])
+
+    @app.exception_handler(ServiceError)
+    async def service_error(request: Request, exc: ServiceError):
+        return _error(request, exc.status_code, exc.code, exc.message)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        detail = "; ".join(
+            f"{'.'.join(str(p) for p in item['loc'][1:])}: {item['msg']}"
+            for item in exc.errors()[:4])
+        return _error(request, 422, BAD_REQUEST, detail or "invalid request")
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException):
+        code = {404: NOT_FOUND, 405: BAD_REQUEST}.get(exc.status_code, INTERNAL_ERROR)
+        return _error(request, exc.status_code, code, str(exc.detail))
+
+    @app.exception_handler(Exception)
+    async def unhandled_error(request: Request, exc: Exception):
+        # Never leak stack traces or secrets to the client.
+        return _error(request, 500, INTERNAL_ERROR, "internal error")
+
+    # ---------------------------------------------------------------- system
+    @app.get("/api/health", response_model=Envelope, tags=["system"])
+    def health(request: Request):
+        return _body(request, {"status": "ok", "service": "agent-security-lab",
+                               "version": APP_VERSION,
+                               "uptime_seconds": round(time.time() - started, 1)})
+
+    @app.get("/api/system/info", response_model=Envelope, tags=["system"],
+             dependencies=[Security(bearer_scheme)])
+    def system_info(request: Request):
+        verification = service.verify()
+        return _body(request, {
+            "python": sys.version.split()[0],
+            "platform": platform.platform(),
+            "git_commit": commit,
+            "profile": "local-single-process",
+            "bind": "127.0.0.1 only; one uvicorn worker",
+            "data_dir": str(data_path),
+            "results_dir": str(results_path),
+            "local_token_file": str(token_file) if token_file else None,
+            "audit": {"log_id": service.audit.log_id,
+                      "entries": len(service.audit.entries),
+                      "status": verification.get("status"),
+                      "database": str(service.database)},
+            "deepseek": deepseek.status(),
+        })
+
+    # ------------------------------------------------------------ auth scope
+    @app.post("/api/auth/token/issue", response_model=Envelope, tags=["auth"],
+              dependencies=[Security(bearer_scheme)])
+    def issue_token(request: Request, body: TokenIssueRequest):
+        issued = service.issue_token(body.agent_id, body.tools, body.constraints,
+                                     body.ttl_seconds, body.max_uses)
+        return _body(request, issued)
+
+    @app.post("/api/auth/token/verify", response_model=Envelope, tags=["auth"],
+              dependencies=[Security(bearer_scheme)])
+    def verify_token(request: Request, body: TokenVerifyRequest):
+        return _body(request, service.verify_token(body.token))
+
+    # --------------------------------------------------------------- gateway
+    @app.post("/api/gateway/invoke", response_model=Envelope, tags=["gateway"],
+              dependencies=[Security(bearer_scheme)])
+    def invoke(request: Request, body: GatewayInvokeRequest):
+        outcome = service.invoke(body.token, body.session, body.tool, body.args,
+                                 body.action, body.request_id)
+        if outcome["ok"]:
+            return _body(request, outcome["data"])
+        return _body(request, outcome["data"], ok=False,
+                     code=outcome["code"], message=outcome["message"])
+
+    # ----------------------------------------------------------------- audit
+    @app.get("/api/audit/events", response_model=Envelope, tags=["audit"],
+             dependencies=[Security(bearer_scheme)])
+    def audit_events(request: Request, request_id: str | None = None,
+                     tool: str | None = None, decision: str | None = None,
+                     limit: int = Query(default=50, ge=1, le=200),
+                     offset: int = Query(default=0, ge=0, le=100000)):
+        return _body(request, service.events(request_id, tool, decision, limit, offset))
+
+    @app.post("/api/audit/verify", response_model=Envelope, tags=["audit"],
+              dependencies=[Security(bearer_scheme)])
+    def audit_verify(request: Request, body: AuditVerifyRequest):
+        return _body(request, service.verify(body.checkpoint_id))
+
+    @app.get("/api/audit/checkpoints", response_model=Envelope, tags=["audit"],
+             dependencies=[Security(bearer_scheme)])
+    def audit_checkpoints(request: Request):
+        return _body(request, service.checkpoints())
+
+    @app.post("/api/audit/checkpoint", response_model=Envelope, tags=["audit"],
+              dependencies=[Security(bearer_scheme)])
+    def audit_checkpoint(request: Request):
+        return _body(request, service.seal())
+
+    # ----------------------------------------------------------- experiments
+    @app.post("/api/experiments/e5/run", response_model=Envelope, tags=["experiments"],
+              dependencies=[Security(bearer_scheme)])
+    def run_e5(request: Request, body: E5RunRequest):
+        data = e5_service.run(body.scenario_id, body.group, body.trial_count,
+                              body.experiment_config_id)
+        return _body(request, data)
+
+    @app.get("/api/experiments/e5/{request_id}/audit", response_model=Envelope,
+             tags=["experiments"], dependencies=[Security(bearer_scheme)])
+    def e5_audit(request: Request, request_id: str):
+        return _body(request, e5_service.audit_events(request_id))
+
+    @app.get("/api/experiments", response_model=Envelope, tags=["experiments"],
+             dependencies=[Security(bearer_scheme)])
+    def list_experiments(request: Request, kind: str | None = None):
+        return _body(request, {"experiments": index.list(kind)})
+
+    @app.get("/api/experiments/{experiment_id}", response_model=Envelope,
+             tags=["experiments"], dependencies=[Security(bearer_scheme)])
+    def get_experiment(request: Request, experiment_id: str):
+        return _body(request, index.get(experiment_id))
+
+    # --------------------------------------------------------------- results
+    @app.get("/api/results", response_model=Envelope, tags=["results"],
+             dependencies=[Security(bearer_scheme)])
+    def list_results(request: Request):
+        return _body(request, {"results": results.list()})
+
+    @app.get("/api/results/{result_id}/export", tags=["results"],
+             dependencies=[Security(bearer_scheme)])
+    def export_result(request: Request, result_id: str):
+        archive = results.export(result_id)
+        return FileResponse(archive, media_type="application/zip",
+                            filename=archive.name)
+
+    # -------------------------------------------------------------- deepseek
+    @app.get("/api/deepseek/status", response_model=Envelope, tags=["deepseek"],
+             dependencies=[Security(bearer_scheme)])
+    def deepseek_status(request: Request):
+        return _body(request, deepseek.status())
+
+    @app.get("/api/deepseek/experiments", response_model=Envelope, tags=["deepseek"],
+             dependencies=[Security(bearer_scheme)])
+    def deepseek_experiments(request: Request):
+        return _body(request, {"experiments": index.list("real_llm")})
+
+    @app.get("/api/deepseek/experiments/{experiment_id}", response_model=Envelope,
+             tags=["deepseek"], dependencies=[Security(bearer_scheme)])
+    def deepseek_experiment(request: Request, experiment_id: str):
+        detail = index.get(experiment_id)
+        if detail.get("kind") != "real_llm":
+            raise ServiceError(NOT_FOUND, "not a real-LLM experiment", 404)
+        return _body(request, detail)
+
+    @app.post("/api/deepseek/runs", response_model=Envelope, tags=["deepseek"],
+              dependencies=[Security(bearer_scheme)])
+    def deepseek_run(request: Request, body: DeepSeekRunRequest):
+        return _body(request, deepseek.run_single(body.variant_id, body.group))
 
     return app
-
-
-app = create_app()

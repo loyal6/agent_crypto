@@ -16,3 +16,9 @@ __pycache__/
 *.sqlite3-*
 *.db
 *.tmp
+
+# Local API runtime state (audit DB, exports, local bearer token)
+data/
+
+# Runtime output of API-triggered E5 trials (not archived experiment data)
+results/e5_compromised_agent/api/
