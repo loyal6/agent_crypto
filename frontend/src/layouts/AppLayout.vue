@@ -12,20 +12,22 @@ const commit = computed(() => auth.system?.git_commit?.slice(0, 7) ?? 'unknown')
 const active = computed(() => (route.name as string) || 'dashboard')
 const mobileTarget = ref('dashboard')
 watchEffect(() => {
-  mobileTarget.value = route.name === 'connection' ? 'connection' : 'dashboard'
+  mobileTarget.value = ['connection', 'authorization'].includes(String(route.name))
+    ? String(route.name)
+    : 'dashboard'
 })
 function goMobile(name: string): void {
   void router.push({ name })
 }
 const pageName = computed(() => {
   if (route.name === 'connection') return '连接验证'
+  if (route.name === 'authorization') return '授权中心'
   if (route.name === 'dashboard') return '系统总览'
   return String(route.name || '')
 })
 
 const planned = [
   { key: 'agent-lab', label: '智能体实验台' },
-  { key: 'authorization', label: '授权中心' },
   { key: 'audit', label: '审计中心' },
   { key: 'analysis', label: '实验分析' }
 ]
@@ -49,13 +51,14 @@ function logout(): void {
       </div>
       <el-menu :default-active="active" class="menu" router>
         <el-menu-item index="dashboard" :route="{ name: 'dashboard' }">系统总览</el-menu-item>
+        <el-menu-item index="authorization" :route="{ name: 'authorization' }">授权中心</el-menu-item>
         <el-menu-item index="connection" :route="{ name: 'connection' }">连接验证</el-menu-item>
         <el-menu-item v-for="item in planned" :key="item.key" :index="item.key" disabled>
           {{ item.label }}
           <span class="soon">规划中</span>
         </el-menu-item>
       </el-menu>
-      <div class="aside-foot">Phase6 · 第三阶段</div>
+      <div class="aside-foot">Phase6 · 第四阶段</div>
     </el-aside>
 
     <el-container>
@@ -63,6 +66,7 @@ function logout(): void {
         <div class="crumbs">Agent Security Lab / {{ pageName }}</div>
         <el-select v-model="mobileTarget" class="mobile-nav" size="small" @change="goMobile">
           <el-option label="系统总览" value="dashboard" />
+          <el-option label="授权中心" value="authorization" />
           <el-option label="连接验证" value="connection" />
         </el-select>
         <div class="status">

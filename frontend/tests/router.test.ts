@@ -14,6 +14,12 @@ describe('dashboard route', () => {
     expect(root?.redirect).toBe('/dashboard')
   })
 
+  it('exposes the Authorization route behind the same auth guard', () => {
+    const authorization = router.getRoutes().find((route) => route.name === 'authorization')
+    expect(authorization?.path).toBe('/authorization')
+    expect(authorization?.meta.public).toBeUndefined()
+  })
+
   it('sends unauthenticated visitors to the login page with a redirect', async () => {
     await router.push('/dashboard')
     expect(router.currentRoute.value.name).toBe('login')

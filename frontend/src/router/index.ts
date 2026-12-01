@@ -22,6 +22,11 @@ const router = createRouter({
           component: () => import('@/views/DashboardView.vue')
         },
         {
+          path: 'authorization',
+          name: 'authorization',
+          component: () => import('@/views/AuthorizationView.vue')
+        },
+        {
           path: 'connection',
           name: 'connection',
           component: () => import('@/views/HomeView.vue')

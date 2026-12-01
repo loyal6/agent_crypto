@@ -1,5 +1,20 @@
 # 变更记录
 
+## 2026-12-01 · PHASE6-005 · 完成 Authorization 授权中心
+
+1. **修改原因**：Phase6 前三阶段只有登录、连接验证与 Dashboard；需要把已有 Ed25519 令牌、Token verify 与 Gateway 授权能力做成可交互页面，同时防止把前端表单、`VERIFIED` 或 HTTP 200 误当成最终授权结果。
+2. **涉及文件**：新增 `frontend/src/views/AuthorizationView.vue`、`frontend/src/api/authorization.ts`、`frontend/src/composables/useAuthorization.ts`、`frontend/src/utils/authorization.ts`、`frontend/tests/authorization.test.ts`、`docs/baseline/phase6/authorization/PHASE6_AUTHORIZATION_REVIEW.md` 与 14 张运行截图；修改 `frontend/src/api/http.ts`、`frontend/src/router/index.ts`、`frontend/src/layouts/AppLayout.vue`、`frontend/tests/router.test.ts`、`PROJECT_STATUS.md`、`DEVELOPMENT_ROADMAP.md`、`CHANGELOG.md`、`TECHNICAL_DECISIONS.md`（TD-020）、`docs/frontend/{API_CONTRACT,FRONTEND_DESIGN}.md`。未修改后端。
+3. **具体修改**：
+   - `/authorization` 四个分区：签发 Token、当前权限声明、Token 密码学验证、Gateway 授权验证；真实 tools 仅 `read_file`/`send_email`/`delete_file`，按后端真实 constraints 生成表单。
+   - `issueToken`/`verifyToken`/`invokeGateway` 封装真实 API；新增 `postEnvelope()` 保留 HTTP 200 + `ok=false` 的完整 envelope，避免业务拒绝丢失 `data.request_id`/`execution_status`。
+   - Token 只保存在组件内存；默认掩码，点击才展开；验证输入为密码型；不进 URL/localStorage/sessionStorage/Pinia/console；错误消息对 Token 做替换脱敏；离开页面或清空按钮清除。
+   - Gateway 调用前展示请求预览并弹出二次确认，明确会执行本地 Mock Tool；确认前不发请求。结果分开显示授权（通过/拒绝/请求异常）与执行（`EXECUTED`/`FAILED`/`OUTCOME_UNKNOWN`/`DENIED`）；修复 `ok=false` 一律当拒绝的问题，`TOOL_EXECUTION_FAILED` 现在显示“授权通过、工具执行失败”。
+   - 场景按钮仅填充参数，不预判结果；`max_uses` 的 nonce 限制在页面明示，未承诺同 tool 重复调用。
+4. **测试命令及结果**：`npm test` **42 passed / 6 files**（新增 Authorization 13 项，router 增加 `/authorization` 与认证守卫断言；Dashboard 28 项保持通过）；`npm run build` 成功，AuthorizationView JS 28.85 KB、CSS 10.50 KB，入口 68.44 KB，Element Plus 392.87 KB，ECharts 492.56 KB。真实 Uvicorn + Vite + Edge headless 验收：`EXECUTED`、`AUTH_REPLAY_DETECTED`、`AUTH_SCOPE_DENIED`、`AUTH_ACTION_DENIED`、`AUTH_SIGNATURE_INVALID`、`AUTH_EXPIRED`、`TOOL_EXECUTION_FAILED/FAILED` 均来自真实响应；二次确认前 Gateway 请求计数 0；1920/1366/1024/768 均 `scrollWidth === clientWidth`，`localStorage/sessionStorage=0`，URL 不含 Token。
+5. **实验数据变化**：无。未调用 DeepSeek，未重跑 E5，未修改 `results/` 或后端密钥/数据库；截图中的 Token 已掩码。
+6. **遗留问题/GAP**：同一 Token 同一 tool 只能成功一次，`max_uses>1` 不能重复调用；token 不含 tool 时后端复用 `AUTH_SCOPE_DENIED`（reason `tool not allowed`）；`OUTCOME_UNKNOWN` 需审计写入失败等异常，普通 UI 未稳定构造，仅单元分类；`issue/verify` 不返回 `iat`/`nonce`，页面显示“未提供”。负向 INVALID/EXPIRED 用例会产生浏览器网络 400 日志，无 JS/pageerror。
+7. **下一步计划**：按 Agent Lab → Audit Center → Experiment Analysis 开发；复用真实数据、来源标签、空状态与后端唯一授权来源规则。
+
 ## 2026-12-01 · PHASE6-004 · 修正 Dashboard 统计口径、事件阶段命名与详情展示
 
 1. **修改原因**：上一版授权决策时间线把 `pending`、`result` 等所有非 deny 生命周期事件都计为 allow，14 条事件被误显示为 13 条允许、1 条拒绝；同时事件表“授权/执行”两列混合生命周期语义，长哈希在详情弹窗中缺少复制入口且存在撑破布局风险。本阶段只修正统计语义与 UI 细节，不改布局、主题和其他页面。
@@ -219,5 +234,4 @@
 5. **实验数据变化**：新增常规路径 500 次测量+100 预热，Merkle 50 次+5 预热。v2 文件夹保存原始 latency CSV、summary、环境、中文图和哈希。
 6. **遗留问题**：仍是单机单轮 microbenchmark，不作生产或跨机推断。
 7. **下一步计划**：校验 v2 清单并提交最终修订。
-
 

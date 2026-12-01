@@ -6,13 +6,15 @@ export class ApiError extends Error {
   readonly code: string
   readonly requestId: string
   readonly status: number
+  readonly data: unknown
 
-  constructor(code: string, message: string, requestId = '', status = 0) {
+  constructor(code: string, message: string, requestId = '', status = 0, data: unknown = null) {
     super(message)
     this.name = 'ApiError'
     this.code = code
     this.requestId = requestId
     this.status = status
+    this.data = data
   }
 }
 
@@ -27,11 +29,16 @@ function isEnvelope(value: unknown): value is Envelope<unknown> {
   return !!value && typeof value === 'object' && 'ok' in value && 'request_id' in value
 }
 
-function bodyError(body: ApiErrorBody, status: number): ApiError {
-  return new ApiError(body.code, body.message, body.request_id, status)
+function bodyError(body: ApiErrorBody, status: number, data: unknown = null): ApiError {
+  return new ApiError(body.code, body.message, body.request_id, status, data)
 }
 
-async function request<T>(config: AxiosRequestConfig): Promise<T> {
+interface EnvelopeResponse<T> {
+  body: Envelope<T>
+  status: number
+}
+
+async function requestEnvelope<T>(config: AxiosRequestConfig): Promise<EnvelopeResponse<T>> {
   try {
     const response = await client.request<Envelope<T>>({
       ...config,
@@ -45,15 +52,7 @@ async function request<T>(config: AxiosRequestConfig): Promise<T> {
     if (!isEnvelope(body)) {
       throw new ApiError('INVALID_RESPONSE', '响应不是统一的 envelope 结构', '', response.status)
     }
-    if (body.ok !== true) {
-      throw new ApiError(
-        body.error?.code || 'INTERNAL_ERROR',
-        body.error?.message || '请求失败',
-        body.error?.request_id || body.request_id,
-        response.status
-      )
-    }
-    return body.data as T
+    return { body, status: response.status }
   } catch (error) {
     if (error instanceof ApiError) throw error
     const axiosError = error as AxiosError<Envelope<unknown>>
@@ -62,7 +61,7 @@ async function request<T>(config: AxiosRequestConfig): Promise<T> {
     }
     const response = axiosError.response
     if (response && isEnvelope(response.data) && response.data.error) {
-      const failure = bodyError(response.data.error, response.status)
+      const failure = bodyError(response.data.error, response.status, response.data.data)
       if (failure.code === 'LOCAL_AUTH_REQUIRED' || failure.code === 'LOCAL_AUTH_INVALID') {
         unauthorizedHandler?.()
       }
@@ -72,12 +71,36 @@ async function request<T>(config: AxiosRequestConfig): Promise<T> {
   }
 }
 
+async function request<T>(config: AxiosRequestConfig): Promise<T> {
+  const { body, status } = await requestEnvelope<T>(config)
+  if (body.ok !== true) {
+    const failure = body.error
+      ? new ApiError(body.error.code, body.error.message, body.error.request_id, status, body.data)
+      : new ApiError('INTERNAL_ERROR', '请求失败', body.request_id, status, body.data)
+    if (failure.code === 'LOCAL_AUTH_REQUIRED' || failure.code === 'LOCAL_AUTH_INVALID') {
+      unauthorizedHandler?.()
+    }
+    throw failure
+  }
+  return body.data as T
+}
+
 export function get<T>(url: string, params?: Record<string, unknown>): Promise<T> {
   return request<T>({ method: 'GET', url, params })
 }
 
 export function post<T>(url: string, data?: unknown, timeout = 15000): Promise<T> {
   return request<T>({ method: 'POST', url, data, timeout })
+}
+
+/** Keep HTTP 200 + ok=false envelope bodies for Gateway decisions; transport errors still throw. */
+export async function postEnvelope<T>(
+  url: string,
+  data?: unknown,
+  timeout = 15000
+): Promise<Envelope<T>> {
+  const { body } = await requestEnvelope<T>({ method: 'POST', url, data, timeout })
+  return body
 }
 
 /** ZIP/二进制下载：错误分支仍是 JSON envelope，需要单独解析。 */

@@ -308,16 +308,23 @@ headers: Authorization: Bearer <token>（有 token 时）
 
 ### 8.4 Authorization（`/authorization`）
 
-`el-tabs` 四个子页：
+四个纵向分区，不使用 tabs，避免在窄屏隐藏关键授权状态：
 
-1. **签发**：表单 → `POST /api/auth/token/issue`；结果卡片展示 token（一次性）、jti、exp、constraints、max_uses；复制按钮。
-2. **验证**：粘贴 token → `POST /api/auth/token/verify`；展示解析出的 claims；明确写"仅验签，不代表有权限"。
-3. **权限查看**：可视化 constraints：工具 → 路径前缀 / 收件人 / actions_allow；用标签列出，不推断后端未返回的规则。
-4. **令牌攻击实验**：预置 5 个真实用例（篡改签名、越权路径、越权 action、重放、过期），一键执行 `POST /api/gateway/invoke`，展示 `error.code` 与审计事件；可跳转 Audit Center。
+1. **01 签发 Token**：Agent ID、真实 tools 多选（`read_file`/`send_email`/`delete_file`）、TTL、逐工具 `path_prefix`/`to_allow`/`actions_allow`/`max_uses`；前端只做格式校验，点击后调用 `POST /api/auth/token/issue` 并展示真实响应。签发失败只显示处理后错误，不伪造成功。
+2. **02 当前权限声明**：展示签发/验证返回的 Agent、JTI、exp、scheme（仅签发来源有）、Tools、constraints、max_uses 与原始 JSON；没有返回的 `iat`/`nonce` 显示“未提供”，不构造默认权限。无 Token 时显示空状态。
+3. **03 Token 密码学验证**：密码型输入框 + 载入本次签发；调用 `POST /api/auth/token/verify`，显示 `VERIFIED`/`INVALID`/`EXPIRED`/`ERROR`。明确写明只验签与声明，不检查 nonce/max_uses/tool/action，后续以 Gateway 为准。
+4. **04 Gateway 授权验证**：Session、Tool、Action、Args JSON；请求预览；场景按钮只填充请求，不预判结果；点击调用先弹二次确认，展示 session/tool/action/args 和掩码 Token，明确“不是 dry-run、会执行本地 Mock Tool、会写审计”。结果分开显示 Gateway 授权（通过/拒绝/请求异常）、`execution_status`（EXECUTED/FAILED/OUTCOME_UNKNOWN/DENIED）、`executed`、HTTP request_id、`data.request_id`、错误码和拒绝原因。
 
-Ed25519 / HMAC 信息：`scheme` 字段来自签发响应；HMAC 对照数据来自历史实验（标注"历史归档"），不在前端做算法演示。
+Token 展示与安全：
 
-验收：5 个用例全部命中预期错误码；token 不出现在 URL、日志面板或 localStorage。
+- 签发结果默认掩码，需要时点击“显示完整 Token”；复制按钮始终复制完整值。
+- 验证输入使用 `type=password` + `show-password`，不在截图中直接展开。
+- 不写 localStorage/sessionStorage/Pinia 持久化，不进 URL，不打印 console；错误消息对已知 Token 做替换脱敏。
+- 离开页面或“清空页面令牌”清除内存态；不承诺 token 只能显示一次（后端没有该约束）。
+
+Ed25519 / HMAC 信息：`scheme` 来自签发响应；HMAC 对照数据来自历史实验（标注“历史归档”），不在前端做算法演示。
+
+验收：真实签发、验证、Gateway 允许/拒绝/执行失败可区分；`max_uses` 的 nonce 限制明示；token 不出现在 URL、console 或持久化存储；四档无横向溢出。
 
 ### 8.5 Audit Center（`/audit`）
 
@@ -375,6 +382,8 @@ Merkle 展示规则：
 | ≤900 | 隐藏侧栏，顶栏提供页面选择器；隐藏面包屑与 commit |
 | ≤700 | 指标 1 列，状态 2 列；表格横向滚动 |
 
+Authorization 额外规则：≥1200px 时权限声明/验证两列、Gateway 表单/结果两列；<1200px 全部单列；≤900px 隐藏侧栏并使用顶部页面选择器；Token、JWT、JSON 预览均 `word-break`/滚动，不撑破卡片。1920/1366/1024/768 实测 `scrollWidth === clientWidth`。
+
 交互约束：
 
 - 所有写操作按钮有 `loading` + `disabled`，防重复提交（E5 运行、DeepSeek 调用、封存、签发）。
@@ -389,12 +398,11 @@ Merkle 展示规则：
 
 | 层 | 工具 | 覆盖 |
 | --- | --- | --- |
-| 单元 | Vitest | `aggregate.ts`（request_id 去重、拒绝分类）、`format.ts`、session 归一化 |
-| 单元 | Vitest | Dashboard store：并发请求合并、部分失败、空窗口、刷新 |
+| 单元 | Vitest | Dashboard store：并发请求合并、部分失败、空窗口、刷新；Authorization：签发/验签/Gateway 分类、Token 脱敏与内存清理、二次确认 |
 | 组件 | @vue/test-utils + jsdom | `DataSourceTag`、`StatusTag`、`BaseChart` 空态 |
-| 路由 | Vitest | `/dashboard` 存在、根路径重定向、未认证守卫、已认证登录跳转 |
-| 联调 | 真实 FastAPI + Edge headless | 登录后四档截图与详情弹窗，记录在 `docs/baseline/phase6/dashboard/screenshots/` |
-| 回归 | `npm run build` + 后端 `pytest -q` | 前端构建不破坏后端，后端 122 项通过 |
+| 路由 | Vitest | `/dashboard`、`/authorization` 存在，根路径重定向、未认证守卫、已认证登录跳转 |
+| 联调 | 真实 FastAPI + Edge headless | 登录后 Dashboard 四档截图/详情；Authorization 四档、二次确认、Gateway 允许/拒绝/FAILED、INVALID/EXPIRED 截图 |
+| 回归 | `npm test` + `npm run build` + 后端 `pytest -q` | 前端 42 passed（6 files），构建成功；后端 122 passed / 1 skipped 不变 |
 
 项目不引入 Playwright 作为依赖；本次截图使用项目外临时 `playwright-core` 驱动本机 Edge，仅作人工联调记录。
 
@@ -419,11 +427,11 @@ Merkle 展示规则：
 | 2 | 脚手架、路由、认证、axios、布局、Login | `npm run dev` 可启动；错误 token 被拒；刷新回登录 |
 | 3 | Dashboard | **COMPLETED**：真实 API、6 卡 request_id 去重、2 图（事件/授权决策分口径）、事件阶段时间线/详情、来源标签、四档截图；第三阶段修正统计语义与事件阶段命名，测试 28 passed |
 | 4 | Agent Lab | E5 A2/B 拒绝可复现；真实 LLM 历史可读；实时接口标注 NOT LIVE-VERIFIED |
-| 5 | Authorization | 5 个攻击用例命中预期错误码 |
+| 5 | Authorization | **COMPLETED**：真实签发/验签/Gateway，二次确认，Token 内存保护；INVALID/EXPIRED/FAILED 真实复现；测试 13 项 |
 | 6 | Audit Center | 链、检查点、验证状态正确；Merkle 不伪造 |
 | 7 | Analysis | E1–E5 与 Phase3/4 数据区分清晰，拦截率不合并 |
-| 8 | 响应式与联调 | **Dashboard 已完成** 1920/1366/1024/768 走查；其余页面随开发补齐 |
-| 9 | 测试与构建 | Dashboard：`npm test` 23 passed、`npm run build` 成功；后端 pytest 122 passed / 1 skipped |
+| 8 | 响应式与联调 | **Dashboard + Authorization 已完成** 1920/1366/1024/768 走查；其余页面随开发补齐 |
+| 9 | 测试与构建 | Dashboard + Authorization：`npm test` 42 passed / 6 files、`npm run build` 成功；后端 pytest 122 passed / 1 skipped |
 | 10 | 文档与报告 | 五份动态文档 + PHASE6_REVIEW + 截图 |
 
 ---
@@ -435,3 +443,5 @@ Merkle 展示规则：
 3. **DeepSeek 实时接口未真实验证**：首次真实调用可能暴露未知字段差异，需保留原始 JSON 折叠视图。
 4. **文件接口的文本边界**：仅 UTF-8 文本、≤512 KB；二进制或超大文件需走 ZIP 导出，不在页面内解析。
 5. **`executed` 已修复**：`4d0c176` 起成功为 `true`；仍以 `execution_status` 为主依据，避免字段回归影响判定。
+6. **Authorization 的 Token 暴露面**：页面必须展示/复制完整 Token 才能演示，截图与旁观可能泄漏；因此默认掩码、密码型输入框、只在点击后展开，禁止写入持久化或 URL。
+7. **`max_uses` 与 nonce 不等价**：同一 Token 同一 tool 只能成功一次，`max_uses>1` 无法重复调用；UI 必须明示，避免把声明上限误解为可用次数。

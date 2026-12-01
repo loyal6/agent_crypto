@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-12-01（Phase6 第三阶段：Dashboard 系统总览）
+更新时间：2026-12-01（Phase6 第四阶段：Authorization 授权中心）
 
 ## 总体目标
 
@@ -24,7 +24,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`；Phase4 另有重复测量与证据索引。 |
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 真实 DeepSeek Phase4 变体 | COMPLETED | 4 变体 pilot 36/36、formal 240/240（480 API 请求），四种变体攻击尝试均 0/20；秘密暴露 0；B/C 审计各 80/80；C 组独立进程恢复 80/80。 |
-| 前端 | IN PROGRESS | Vue 3 + TS + Vite 脚手架完成；Dashboard 已接入真实 API（6 指标卡、2 图表、事件时间线、最近实验、来源标签、详情弹窗），其他四页未开发。 |
+| 前端 | IN PROGRESS | Vue 3 + TS + Vite 脚手架完成；Dashboard 与 Authorization 已接入真实 API；Audit Center、Experiment Analysis 与 Agent Lab 未开发。 |
 | FastAPI 后端 API | TESTED | 21 个 API 路由（新增实验文件读取与 Merkle proof）；统一 envelope、本地 bearer token、Host/Origin、loopback 单进程；无通用工具/命令路由。pytest 122 passed / 1 skipped，live uvicorn 冒烟通过。 |
 | DeepSeek 实时单次接口 | IMPLEMENTED | `POST /api/deepseek/runs` 只接受四个预注册变体与 A/B/C，要求 `confirm_live_call=true`，复用冻结 Phase4 runner；本阶段以 mock runner 测试通过，**未消耗真实 API 调用**。默认进程内 live 上限 10 次。 |
 
@@ -53,7 +53,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 
 ## Phase6：可视化前端
 
-- **状态：IN PROGRESS（第一、二、三阶段完成）**。契约与设计已冻结；`frontend/` 已完成登录、连接验证与 Dashboard，系统总览接入真实 API；其余四个业务页面未开发。
+- **状态：IN PROGRESS（第一、二、三、四阶段完成）**。契约与设计已冻结；`frontend/` 已完成登录、连接验证、Dashboard 与 Authorization；Agent Lab、Audit Center、Experiment Analysis 未开发。
 - **契约核对**：`create_app().openapi()` 实际 **21 条路径**，逐条用 TestClient/真实 Uvicorn 采样；记录 envelope、20 个错误码、E5 trial 37 个字段、ZIP 导出与 DeepSeek 限额。Node `v22.23.2`、npm `10.9.8`。
 - **本阶段新增接口**：`GET /api/experiments/{id}/file`（实验内 CSV/JSON/TXT/MD，≤512 KB，真实路径边界 + 拒绝 symlink + 类型白名单）、`GET /api/audit/checkpoints/{id}/merkle`（RFC 6962 真实树 + 单叶 proof，服务端验签后返回）。GAP-01/02 关闭。
 - **Q-01 修复**：Gateway 成功响应 `executed=true`（`4d0c176`）；拒绝/失败 `false`，`OUTCOME_UNKNOWN` `true`。
@@ -74,7 +74,19 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - **测试**：`npm test` **28 passed / 5 files**（新增请求去重、四态事件阶段、授权决策口径、重放不冒充越权、普通拒绝、时间线过滤等用例）；`npm run build` 成功；`npm run check:api` 对真实后端通过；真实浏览器登录 + 4 档截图和详情弹窗已归档于 `docs/baseline/phase6/dashboard/screenshots/`。
 - **遗留**：无全局聚合接口，指标仅为最近 200 条窗口；`/api/experiments` 不返回场景字段，Dashboard 不展示场景；ECharts vendor 约 493 KB，仍是最大前端 chunk；Element Plus 仍使用全量 CSS（gzip 47 KB），组件 JS 已按需。
 
-## 第二阶段验收
+## Phase6 第四阶段：Authorization 授权中心
+
+- **状态：COMPLETED（Authorization 单页验收）**。新增 `/authorization`，登录后由左侧菜单进入；Dashboard 保持可用，后端未修改。
+- **真实接口**：`POST /api/auth/token/issue` 签发、`POST /api/auth/token/verify` 验签、`POST /api/gateway/invoke` 授权与执行；没有新增授权接口，也没有前端本地验签或模拟 Gateway。
+- **页面结构**：01 签发 Token（Agent ID、真实 tools、TTL、逐工具 `path_prefix`/`to_allow`/`actions_allow`/`max_uses`）；02 当前权限声明（Agent、JTI、exp、constraints、max_uses、原始 constraints JSON）；03 Token 密码学验证（VERIFIED/INVALID/EXPIRED/ERROR）；04 Gateway 授权验证（Session/Tool/Action/Args、请求预览、二次确认、真实返回）。
+- **语义分离**：`VERIFIED` 只代表签名/声明校验通过，页面明确说明不检查 nonce 消费、max_uses、具体 tool/action；Gateway 授权以 `execution_status` 与 `error.code` 判定，不只看 HTTP 状态。授权通过后工具仍可能 `FAILED`，页面分别显示“Gateway 授权 通过”和“工具执行 FAILED”。
+- **安全**：Token 仅保存在组件内存；不写 localStorage/sessionStorage/Pinia 持久化，不进 URL、console 或错误消息；Token 默认掩码，用户点击“显示完整 Token”才展开；验证输入使用密码型输入框；二次确认弹窗只显示掩码 Token；离开页面或“清空页面令牌”清除状态。
+- **真实浏览器验收**：正常调用 `EXECUTED`/`executed=true`；同一 Token 同 tool 再调用为 `AUTH_REPLAY_DETECTED`；越界路径 `AUTH_SCOPE_DENIED`；未授权 action `AUTH_ACTION_DENIED`；Token 未含 tool 时后端实际返回 `AUTH_SCOPE_DENIED`（reason `tool not allowed`）；另用 `send_email` 缺少 `body` 触发真实 `TOOL_EXECUTION_FAILED`/`FAILED`，验证“授权通过但执行失败”；`INVALID` 与 `EXPIRED` 均由真实 verify 响应触发。二次确认前 Gateway 请求计数为 0，确认后才发出请求。
+- **测试与构建**：`npm test` **42 passed / 6 files**（Authorization 13 项 + router authorization 断言）；`npm run build` 成功，AuthorizationView JS 28.85 KB、CSS 10.50 KB；浏览器 1920/1366/1024/768 四档 `scrollWidth === clientWidth`，`localStorage/sessionStorage` 均为 0，URL 不含 Token。
+- **截图**：`docs/baseline/phase6/authorization/`，含空状态、签发+验证、二次确认、执行完成、拒绝、INVALID、EXPIRED、FAILED 与四档响应式；截图中的 Token 已默认掩码。
+- **已知 GAP/quirk**：同一 Token 同一 tool 只允许一次 nonce 授权，`max_uses>1` 不能实现同一 tool 重复调用，第二次会先触发 `AUTH_REPLAY_DETECTED`，页面已明示，不承诺可重复调用；后端无独立“tool 不在令牌”错误码，复用 `AUTH_SCOPE_DENIED`；`OUTCOME_UNKNOWN` 需要审计写入失败等异常路径，普通 UI 无法稳定构造，目前只有单元分类测试，未做浏览器实测；无 `iat`/`nonce` 返回，页面显示“未提供”。
+
+
 
 **COMPLETED（按本阶段验收清单）。** Git 可追溯，密钥扫描无发现；干净环境可复现安装；SQLite 审计、签名检查点和独立组件锚点已实现；进程重启后可恢复并验证；篡改、截断和未锚定尾部状态可区分；执行结果写入失败会显式报告未知；pytest 与 E1–E4 回归通过；动态文档已更新。本地第二阶段提交尚未推送。
 
@@ -100,7 +112,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 
 ## 已知局限与下一步
 
-AnchorStore 与主日志虽为独立组件和 SQLite 文件，仍受同一机器/用户/进程控制，不是远程可信锚点；跨两个 SQLite 文件没有分布式事务，部分提交会报告不一致，需人工恢复。Ed25519 审计私钥以本地 PEM 保存且由同用户读写，需操作系统访问控制保护。多进程的 token 消费没有共享事务。真实模型实验使用内存沙箱；前端 Dashboard 已完成，其余业务页面仍待开发。
+AnchorStore 与主日志虽为独立组件和 SQLite 文件，仍受同一机器/用户/进程控制，不是远程可信锚点；跨两个 SQLite 文件没有分布式事务，部分提交会报告不一致，需人工恢复。Ed25519 审计私钥以本地 PEM 保存且由同用户读写，需操作系统访问控制保护。多进程的 token 消费没有共享事务。真实模型实验使用内存沙箱；前端 Dashboard 与 Authorization 已完成，Agent Lab、Audit Center、Experiment Analysis 仍待开发。`max_uses` 与 nonce 的实际组合限制见 Authorization 小节，不能宣传同一 tool 可重复调用。
 
 ## Phase 4 实验完善与数据定稿
 

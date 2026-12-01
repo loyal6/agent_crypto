@@ -1,5 +1,15 @@
 # 技术决策记录
 
+## TD-020 · Authorization 页面以真实 API 为唯一授权来源，验签与 Gateway 决策分离（2026-12-01）
+
+- **决策**：Authorization 页面只调用真实 `token/issue`、`token/verify`、`gateway/invoke`。`VERIFIED` 只表示签名/声明校验通过，页面明确写出不检查 nonce/max_uses/具体 tool/action；Gateway 是否授权以 HTTP 200 + envelope `data.execution_status`/`error.code` 判定，不能只用 HTTP status 或 `ok`。`EXECUTED`、`FAILED`、`OUTCOME_UNKNOWN` 都表示 Gateway 已放行，工具执行结果另列；`DENIED` 才表示授权拒绝。表单校验、场景按钮和二次确认只是交互辅助，不构成安全控制。
+- **备选方案**：前端本地验签或模拟 Gateway 结果；把 `ok=true` 直接当成“授权+执行都成功”；把 `FAILED` 归为授权拒绝；用前端禁用按钮代替后端权限判断；把 `max_uses` 宣传为可重复调用。
+- **选择原因**：真实后端对工具执行异常返回 HTTP 200 + `ok=false` + `data.execution_status=FAILED` + `TOOL_EXECUTION_FAILED`；若沿用“ok=false 即拒绝”，会把“授权通过、工具失败”误报成“Gateway 拒绝”，违反本阶段核心区分。真实响应也表明 `VERIFIED` 不消费 nonce，不能保证后续 Gateway 一定通过。
+- **依据**：真实 Uvicorn + Vite/Edge 验收覆盖 `EXECUTED`、`AUTH_REPLAY_DETECTED`、`AUTH_SCOPE_DENIED`、`AUTH_ACTION_DENIED`、`AUTH_SIGNATURE_INVALID`、`AUTH_EXPIRED`，以及 `send_email` 缺少 `body` 的 `TOOL_EXECUTION_FAILED`；二次确认前 Gateway 请求计数 0；`tests/authorization.test.ts` 覆盖分类、验签、脱敏、二次确认、FAILED 与 DENIED 区分；`npm test` 42 passed；四档浏览器 `scrollWidth === clientWidth`、`localStorage/sessionStorage=0`。
+- **安全处理**：Token 仅组件内存；默认掩码，用户主动点击才展开；验证输入为密码型控件；不写 URL、console、localStorage、sessionStorage 或 Pinia 持久化；错误消息对已知 Token 做替换脱敏；离开页面/清空按钮清除。
+- **局限/GAP**：同一 Token 同一 tool 只能成功调用一次，`max_uses>1` 不能突破 nonce；tool 不在令牌时后端复用 `AUTH_SCOPE_DENIED`，无独立错误码；`OUTCOME_UNKNOWN` 依赖审计写入失败等异常，未在浏览器稳定构造；`issue/verify` 不返回 `iat`/`nonce`，页面显示“未提供”，不推断。后端未修改。
+- **影响范围**：`frontend/src/{views,api,composables,utils}`、`frontend/tests`、路由/布局/共享样式、`API_CONTRACT.md` 第 5 节、`FRONTEND_DESIGN.md` 第 8.4/9/10/12 节、Phase6 授权审查文档。
+
 ## TD-019 · Dashboard 以工具调用 request_id 为统计单位，来源与窗口显式标注（2026-12-01）
 
 - **决策**：Dashboard 客户端并发读取 health、system、最近 200 条审计事件、检查点、verify 与实验索引；请求数按工具调用 `request_id` 去重，事件数按审计记录计数，授权决策数只统计真实 `decision=allow/deny`，不把 PENDING/EXECUTED/result 生命周期事件算作允许；`decision` 事件值保留原始四态（`pending`/`allow`/`deny`/`result`），表格与筛选统一使用“事件阶段”`execution_status` 七项并显示中文标签 + 原始代码。拒绝拆为越权（scope/action）、重放（replay/max_uses）与普通拒绝，三种互不冒充。每张指标卡、图表和实验条目显示来源标签；实验按 `kind` 区分真实 LLM 与受控模拟；无聚合接口时不伪造全局累计值。

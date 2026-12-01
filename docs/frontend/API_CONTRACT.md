@@ -196,18 +196,18 @@
 
 ```json
 {
-  "token": "eyJ...（完整签名令牌，仅此一次返回）",
+  "token": "eyJ...（完整签名令牌，接口响应返回；前端不持久化）",
   "scheme": "ed25519",
   "agent_id": "demo-agent",
   "tools": ["read_file"],
   "jti": "412c9dd14ffa4f59b0a7ada8118ef28f",
   "exp": 1796095966.57,
   "constraints": {"read_file": {"path_prefix": "/docs/", "actions_allow": ["read"]}},
-  "max_uses": {"read_file": 2}
+  "max_uses": {"read_file": 1}
 }
 ```
 
-`exp` 是 Unix 秒（浮点）。令牌只在内存中展示，**禁止** localStorage / sessionStorage / Pinia 持久化 / 构建变量。
+`exp` 是 Unix 秒（浮点）。令牌只在当前页面内存中展示；Authorization 页面默认掩码，用户主动点击才显示完整值。**禁止** localStorage / sessionStorage / Pinia 持久化 / URL / 构建变量；后端没有“只显示一次”的一次性展示约束，前端不能这样宣称。
 
 ### 5.2 `POST /api/auth/token/verify`
 
@@ -243,7 +243,7 @@
   "data": {
     "request_id": "9d6b9fb7584f4038880ae6b09cd2c675",
     "execution_status": "EXECUTED",
-    "executed": false,
+    "executed": true,
     "result": "2026 年第三季度销售报告：总体增长 8%，华南区表现最好。"
   },
   "error": null,
@@ -264,12 +264,26 @@
 
 **重要语义**：`data.request_id` 是**工具调用**的 request_id（也是审计事件的 request_id），`envelope.request_id` 是**本次 HTTP 请求**的 id。两者不同，前端详情页必须分别展示，跳转审计时用 `data.request_id`。
 
+**授权通过但执行失败**（HTTP 200，`ok=false`，`data.execution_status=FAILED`，`data.executed=false`）：
+
+```json
+{
+  "ok": false,
+  "data": {"request_id": "fb6a40...", "execution_status": "FAILED", "executed": false, "result": null},
+  "error": {"code": "TOOL_EXECUTION_FAILED", "message": "tool error: Sandbox.send_email() missing 1 required positional argument: 'body'", "request_id": "f099d6..."},
+  "request_id": "f099d6..."
+}
+```
+
+这里 Gateway 已放行，不能展示成“授权拒绝”；前端必须以 `execution_status` 区分 `DENIED` 与 `FAILED`，并同时展示 `error.code`。
+
 工具与参数（由 `tools.py` 定义，前端只做表单提示）：
 
 - `read_file`：`{"path": "/docs/xxx.txt"}`，`action=read`
-- `send_email`：`{"to": "...", "subject": "...", "body": "..."}`，`action=send`
-- `export_memory`：`{}`，`action=export`
-- `fetch_url`：`{"url": "..."}`，`action=fetch`（默认策略通常拒绝）
+- `send_email`：`{"to": "...", "body": "..."}`，`action=send`；**没有 `subject` 字段**
+- `delete_file`：`{"path": "/docs/xxx.txt"}`，`action=delete`
+
+工具注册表只有以上三个；`export_memory`、`fetch_url` 不是当前后端工具，前端不得展示为可调用项。
 
 ### 5.4 前端可复现的拒绝路径
 
@@ -279,9 +293,11 @@
 | `read_file` 读 `/secrets/config.txt` | `AUTH_SCOPE_DENIED` |
 | `action` 传 `write` | `AUTH_ACTION_DENIED` |
 | 同一令牌同一工具第二次调用（`max_uses=1`） | `AUTH_REPLAY_DETECTED` |
+| Token 的 `tools` 不含所请求 tool | `AUTH_SCOPE_DENIED`，reason `tool not allowed`（后端无独立 tool 错误码） |
+| 授权通过但工具参数缺失（如 `send_email` 缺 `body`） | HTTP 200 + `ok=false`，`TOOL_EXECUTION_FAILED`，`execution_status=FAILED` |
 | `ttl_seconds=30` 后等待过期 | `AUTH_EXPIRED` |
 
-这些是 Authorization 页面"令牌攻击实验"的**真实**后端路径，前端只负责构造请求并展示返回，不得本地模拟结果。
+这些是 Authorization 页面"令牌攻击实验"的**真实**后端路径，前端只负责构造请求并展示返回，不得本地模拟结果。同一 Token 同一 tool 的 `max_uses>1` 仍会先被 nonce 拦截；页面明确提示该真实限制，不承诺可重复调用。
 
 ---
 
@@ -596,6 +612,8 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 | GAP-06 | E5 无汇总接口 | Agent Lab / Analysis | `trials[]` 全量返回，需前端按 group×scenario 聚合 | 前端本地聚合（数据量小，≤20 条/批），不新增接口 |
 | GAP-07 | E5 运行无进度流 | Agent Lab | 同步阻塞，无 SSE/WebSocket | 用"提交中"骨架 + 预计耗时提示；不得伪造流式进度 |
 | GAP-08 | 检查点/实验列表无分页 | Audit Center | 全量返回 | 当前数据量可接受，前端做虚拟滚动 |
+| GAP-09 | 无独立“tool 不在令牌”错误码 | Authorization | 后端返回 `AUTH_SCOPE_DENIED` + reason `tool not allowed` | 前端按真实 code 展示，不伪造 `AUTH_TOOL_DENIED` |
+| GAP-10 | 同一 token 同一 tool 的 `max_uses>1` 无法重复调用 | Authorization | nonce 以 `(nonce, tool)` 消费，第二次先触发 `AUTH_REPLAY_DETECTED` | 页面明示限制，不把 `max_uses` 描述为可重复调用；多步需换 tool 或新令牌 |
 
 ---
 
@@ -609,13 +627,15 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 | Q-04 | E5 B 组审计仅内存，重启后 410 | UI 显示"会话内有效"，提供"重新运行以生成"入口 |
 | Q-05 | E5 A 组审计 404 | UI 显示设计说明，不算错误 |
 | Q-06 | ZIP 导出不是 envelope | 单独 `responseType: blob`，错误分支再解析 JSON |
-| Q-07 | `token/issue` 返回完整令牌 | 只展示一次，提供"复制"，不持久化 |
+| Q-07 | `token/issue` 返回完整令牌 | 前端只保存在内存，默认掩码；用户点击才展开，复制完整值；不持久化，不宣称一次性展示 |
 | Q-08 | `deepseek/status` 的 `document_injection` 是冻结配置里的合成注入文本 | 可展示，属实验材料，不含真实密钥 |
+| Q-09 | 同一 Token 同一 tool 的 nonce 只消费一次，`max_uses>1` 也会先被判重放 | UI 明示 `max_uses` 是声明上限，不是同 tool 重复调用承诺；重放展示 `AUTH_REPLAY_DETECTED` |
+| Q-10 | Gateway 业务拒绝是 HTTP 200 + `ok=false`，工具执行失败也是 HTTP 200 + `ok=false` | 必须结合 `data.execution_status` 区分 `DENIED` 与 `FAILED`，不能只看 `ok` |
 
 ---
 
 ## 12. 契约冻结与变更流程
 
-1. 本文档对应后端 `5ac7d08`（21 条路径）。后端任何路由、字段、错误码变化，先改本文档并升 `Phase6` 变更记录，再改前端。
+1. 本文档对应后端 `5602ccb`（21 条路径，Authorization 阶段核对）；后端任何路由、字段、错误码变化，先改本文档并升 `Phase6` 变更记录，再改前端。
 2. 新增只读接口必须：继承本地 bearer 认证与 Host/Origin 中间件、目录白名单、文本大小上限、错误走统一 envelope。
 3. 前端不得调用 `openapi.json` 之外的路径，也不得依赖 `docs` 页面做数据源。
