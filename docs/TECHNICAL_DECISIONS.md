@@ -1,5 +1,14 @@
 # 技术决策记录
 
+## TD-019 · Dashboard 以工具调用 request_id 为统计单位，来源与窗口显式标注（2026-12-01）
+
+- **决策**：Dashboard 客户端并发读取 health、system、最近 200 条审计事件、检查点、verify 与实验索引；请求数按工具调用 `request_id` 去重，不把 PENDING/ALLOWED/EXECUTED 生命周期事件条数当请求数；`decision` 事件值按真实四态（`pending`/`allow`/`deny`/`result`）展示，筛选使用 `execution_status` 六态。每张指标卡、图表和实验条目显示来源标签；实验按 `kind` 区分真实 LLM 与受控模拟；无聚合接口时不伪造全局累计值。
+- **备选方案**：直接 `events.length` 当请求数；把 Envelope `request_id` 当工具调用 id；前端为凑图表生成随机/写死数据；把 E5 受控模拟标为真实 LLM；新增 `/api/audit/stats` 聚合接口。
+- **选择原因**：一次 Gateway 调用会写 PENDING、ALLOWED、EXECUTED 多条事件，直接用事件数会把 5 次调用显示为 14 次；Envelope request_id 是 HTTP 请求 id，与审计关联会断链。客户端聚合可在现有只读契约内完成，且窗口可诚实标注。
+- **依据**：真实后端采样 14 事件 / 5 request_id / 4 EXECUTED / 1 replay；`tests/aggregate.test.ts` 覆盖多事件去重、scope 与 replay 分类；`tests/dashboard.test.ts` 覆盖并发只发一轮、部分失败、空窗口、刷新；四档浏览器截图 `scrollWidth === clientWidth`。
+- **局限**：指标只覆盖最近 200 条，不是全局累计；实验接口无场景字段；`decision` 查询参数后端未做枚举白名单，前端不依赖它筛选；ECharts 与 Element Plus CSS 仍带来较大资源体积。
+- **影响范围**：`frontend/src/{views,stores,utils,components}`、`API_CONTRACT.md` 第 6.6 节、`FRONTEND_DESIGN.md` 第 8.2/9/10 节；不修改后端统计或审计语义。
+
 ## TD-018 · 只读实验文件与 Merkle 证明接口的边界（2026-12-01）
 
 - **决策**：新增 `GET /api/experiments/{id}/file` 与 `GET /api/audit/checkpoints/{id}/merkle`，只读、复用现有模块。文件接口按路径分段校验 + 逐段 symlink 拒绝 + `resolve()` 真实路径目录边界判断（不做字符串前缀比较），仅允许 `.csv/.json/.txt/.md`，上限 512 KB，UTF-8。Merkle 接口从已持久化条目用 `merkle.py` 重建树，调用 `AuditLog.prove()` 与 `verify_proof()` 校验签名、根和证明，失败返回 409，绝不返回未验证 proof。

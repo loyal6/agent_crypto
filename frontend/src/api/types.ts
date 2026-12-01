@@ -52,3 +52,71 @@ export interface SystemInfo {
   }
   deepseek: DeepSeekStatus
 }
+
+export interface AuditEvent {
+  seq: number
+  log_id: string
+  request_id: string
+  jti: string | null
+  agent_id: string | null
+  tool: string
+  action: string | null
+  scope: string | null
+  requested_at: number
+  validation_result: string
+  execution_status: string
+  decision: string
+  reason: string | null
+  args_digest: string
+  token_fingerprint: string
+  prev_hash: string
+  current_hash: string
+}
+
+export interface AuditEventsPage {
+  total: number
+  limit: number
+  offset: number
+  log_id: string
+  events: AuditEvent[]
+}
+
+export interface AuditCheckpoint {
+  checkpoint_id: string
+  start: number
+  end: number
+  count: number
+  root: string
+  head: string
+  created_at: number
+  sig_alg: string
+  key_id: string
+  sig: string
+}
+
+export interface AuditVerifyResult {
+  ok: boolean
+  status: string
+  index: number | null
+  reason: string
+  covered_end: number
+  total: number
+  checkpoint_id: string | null
+}
+
+export type ExperimentKind =
+  | 'real_llm'
+  | 'controlled_simulation'
+  | 'controlled_simulation_api'
+  | 'local_regression'
+
+export interface ExperimentSummary {
+  experiment_id: string
+  kind: ExperimentKind
+  title: string
+  stage: string
+  completed_trials: number | null
+  model: string | null
+  git_commit: string | null
+  created_utc: string | null
+}

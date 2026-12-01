@@ -17,6 +17,17 @@ export default defineConfig({
     port: 4173,
     strictPort: true
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (id.includes('node_modules/echarts') || id.includes('node_modules/zrender')) return 'echarts'
+          if (id.includes('node_modules/element-plus')) return 'element-plus'
+          return undefined
+        }
+      }
+    }
+  },
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.ts']

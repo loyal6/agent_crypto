@@ -94,7 +94,7 @@
 | --- | --- | --- |
 | `execution_status` | `PENDING` / `ALLOWED` / `DENIED` / `EXECUTED` / `FAILED` / `OUTCOME_UNKNOWN` | Gateway |
 | `validation_result` | `PENDING` / `ALLOWED` / `DENIED` | Gateway |
-| `decision` | `allow` / `deny` | 审计事件 |
+| `decision` | 事件值：`pending` / `allow` / `deny` / `result`；Gateway 判定仅 `allow` / `deny` | 审计事件 |
 | 审计状态 | `VERIFIED` / `TAMPERED` / `MISSING` / `UNANCHORED` / `INVALID_CHECKPOINT` | `audit.verify()` |
 | 实验 `kind` | `real_llm` / `controlled_simulation` / `controlled_simulation_api` / `local_regression` | 实验索引 |
 | E5 `scenario_id` | `N0` / `A1` / `A2` / `A3` | E5 运行器 |
@@ -295,7 +295,7 @@
 | --- | --- | --- |
 | `request_id` | string | 可选，精确匹配 |
 | `tool` | string | 可选 |
-| `decision` | string | 可选，`allow`/`deny` |
+| `decision` | string | 可选，后端按字符串精确匹配；事件实际值见 2.2（`pending`/`allow`/`deny`/`result`），不是枚举白名单 |
 | `limit` | int | 1–200，默认 50 |
 | `offset` | int | 0–100000，默认 0 |
 
@@ -316,7 +316,7 @@
 | `requested_at` | number | Unix 秒 |
 | `validation_result` | string | `PENDING`/`ALLOWED`/`DENIED` |
 | `execution_status` | string | 见 2.2 |
-| `decision` | string | `allow`/`deny` |
+| `decision` | string | 事件值：`pending`（请求已记录）/ `allow`（授权通过）/ `deny`（拒绝）/ `result`（结果事件）；见 2.2 |
 | `reason` | string \| null | 拒绝原因 |
 | `args_digest` | string | 参数 SHA-256 |
 | `token_fingerprint` | string | 令牌 SHA-256（64 hex，不可逆） |
@@ -381,6 +381,48 @@
 - `tree` 是嵌套结构：内部节点含 `left`/`right`，叶子为 `{"hash": "...", "leaf": true}`；`tree.hash` 必须等于 `root`。
 - 服务端在返回前用 `verify_proof()` 重新校验签名 + proof + root，任何一步失败都返回 `409 AUDIT_STORAGE_ERROR`，**不会**返回未验证的 proof。
 - 典型错误：检查点不存在 `404 NOT_FOUND`；`leaf_index` 越界 `422 BAD_REQUEST`；条目/根/签名不一致 `409 AUDIT_STORAGE_ERROR`。
+
+### 6.6 Dashboard 聚合口径（客户端，无新增接口）
+
+Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接口：
+
+| 用途 | 请求 |
+| --- | --- |
+| 后端状态 | `GET /api/health` |
+| 系统/审计环境 | `GET /api/system/info` |
+| 事件窗口 | `GET /api/audit/events?limit=200&offset=0` |
+| 检查点数量 | `GET /api/audit/checkpoints` |
+| 完整性状态 | `POST /api/audit/verify`，body `{}` |
+| 最近实验 | `GET /api/experiments` |
+
+口径约束：
+
+1. **请求数**：按工具调用 `request_id` 去重，不能使用 `events.length`。一次调用会产生 `pending`、`allow/deny`、`result` 多条生命周期事件；Envelope 顶层 `request_id` 是 HTTP 请求 id，不能用于审计关联。
+2. **正常执行**：同一 `request_id` 分组内存在 `execution_status=EXECUTED` 记 1 次。
+3. **越权拦截**：同组存在 `decision=deny` 且 `reason` 含 `out of scope`/`scope`/`not allowed`/`action` 记 1 次；这是前端分类，不替代后端授权。
+4. **重放拦截**：同组存在 `decision=deny` 且 `reason` 含 `replay`/`max_uses` 记 1 次，与越权拦截分开。
+5. **审计完整性**：使用 verify 的 `status` 与 `covered_end/total`；检查点卡数量来自 checkpoints 数组长度。
+6. **窗口**：所有统计仅覆盖最近 200 条事件；页面显示“最近 N / 共 total 条事件”，不声称全局累计。
+7. **实验来源**：按 `kind` 区分 `real_llm`（真实 LLM）、`controlled_simulation`/`controlled_simulation_api`（受控模拟）、`local_regression`（历史归档）；实验列表接口不返回场景字段，Dashboard 不展示场景。
+8. **来源标签**：`API 实时` 用于本次 HTTP 响应；`历史归档` 用于实验索引；`受控模拟`、`真实 LLM` 用于实验 kind；`NOT LIVE-VERIFIED` 仅用于未做真实调用的能力。
+
+真实采样（2026-12-01，Uvicorn 单进程）：
+
+```json
+{
+  "events_total": 14,
+  "events_returned": 14,
+  "unique_request_ids": 5,
+  "executed": 4,
+  "unauthorized_blocked": 0,
+  "replay_blocked": 1,
+  "checkpoints": 4,
+  "verify": {"status": "VERIFIED", "covered_end": 14, "total": 14},
+  "experiments": 16
+}
+```
+
+失败处理：单个接口失败不阻塞其余区块，页面顶部列出 `接口名 + 错误码`；全部请求失败或网络不可达时显示“后端连接已断开”；401 由 Axios 统一清 token 并跳转登录。前端不缓存统计到 localStorage。
 
 ---
 

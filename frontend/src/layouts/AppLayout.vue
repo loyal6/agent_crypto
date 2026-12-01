@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -9,7 +9,19 @@ const route = useRoute()
 const router = useRouter()
 
 const commit = computed(() => auth.system?.git_commit?.slice(0, 7) ?? 'unknown')
-const active = computed(() => (route.name as string) || 'home')
+const active = computed(() => (route.name as string) || 'dashboard')
+const mobileTarget = ref('dashboard')
+watchEffect(() => {
+  mobileTarget.value = route.name === 'connection' ? 'connection' : 'dashboard'
+})
+function goMobile(name: string): void {
+  void router.push({ name })
+}
+const pageName = computed(() => {
+  if (route.name === 'connection') return '连接验证'
+  if (route.name === 'dashboard') return '系统总览'
+  return String(route.name || '')
+})
 
 const planned = [
   { key: 'agent-lab', label: '智能体实验台' },
@@ -36,21 +48,26 @@ function logout(): void {
         </div>
       </div>
       <el-menu :default-active="active" class="menu" router>
-        <el-menu-item index="home" :route="{ name: 'home' }">连接验证</el-menu-item>
+        <el-menu-item index="dashboard" :route="{ name: 'dashboard' }">系统总览</el-menu-item>
+        <el-menu-item index="connection" :route="{ name: 'connection' }">连接验证</el-menu-item>
         <el-menu-item v-for="item in planned" :key="item.key" :index="item.key" disabled>
           {{ item.label }}
           <span class="soon">规划中</span>
         </el-menu-item>
       </el-menu>
-      <div class="aside-foot">Phase6 · 第二阶段</div>
+      <div class="aside-foot">Phase6 · 第三阶段</div>
     </el-aside>
 
     <el-container>
       <el-header class="topbar">
-        <div class="crumbs">总览 / {{ route.name === 'home' ? '连接验证' : route.name }}</div>
+        <div class="crumbs">Agent Security Lab / {{ pageName }}</div>
+        <el-select v-model="mobileTarget" class="mobile-nav" size="small" @change="goMobile">
+          <el-option label="系统总览" value="dashboard" />
+          <el-option label="连接验证" value="connection" />
+        </el-select>
         <div class="status">
           <span class="dot" :class="{ ok: auth.connected }" />
-          <span>{{ auth.connected ? '后端已连接' : '未连接' }}</span>
+          <span>{{ auth.connected ? 'Bearer 已加载' : '未认证' }}</span>
           <el-divider direction="vertical" />
           <span class="mono">{{ commit }}</span>
           <el-button link type="primary" @click="logout">退出</el-button>
@@ -126,7 +143,7 @@ function logout(): void {
 }
 .topbar {
   height: 56px;
-  background: #fff;
+  background: var(--bg-card);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -135,6 +152,10 @@ function logout(): void {
 .crumbs {
   color: var(--text-secondary);
   font-size: 13px;
+}
+.mobile-nav {
+  display: none;
+  width: 128px;
 }
 .status {
   display: flex;
@@ -158,5 +179,23 @@ function logout(): void {
 .main {
   background: var(--bg-page);
   padding: 20px 22px;
+}
+@media (max-width: 900px) {
+  .aside {
+    display: none;
+  }
+  .crumbs {
+    display: none;
+  }
+  .mobile-nav {
+    display: block;
+  }
+  .status .mono,
+  .status :deep(.el-divider) {
+    display: none;
+  }
+  .main {
+    padding: 16px 14px;
+  }
 }
 </style>

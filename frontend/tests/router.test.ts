@@ -1,0 +1,28 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import router from '@/router'
+import { authToken } from '@/api/session'
+
+beforeEach(() => {
+  authToken.value = ''
+})
+
+describe('dashboard route', () => {
+  it('exposes /dashboard and redirects the root there', () => {
+    const dashboard = router.getRoutes().find((route) => route.name === 'dashboard')
+    expect(dashboard?.path).toBe('/dashboard')
+    const root = router.getRoutes().find((route) => route.path === '/')
+    expect(root?.redirect).toBe('/dashboard')
+  })
+
+  it('sends unauthenticated visitors to the login page with a redirect', async () => {
+    await router.push('/dashboard')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/dashboard')
+  })
+
+  it('sends an authenticated visitor from login to the dashboard', async () => {
+    authToken.value = 'token-123'
+    await router.push('/login')
+    expect(router.currentRoute.value.name).toBe('dashboard')
+  })
+})

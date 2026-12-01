@@ -14,15 +14,21 @@ const router = createRouter({
     {
       path: '/',
       component: () => import('@/layouts/AppLayout.vue'),
+      redirect: '/dashboard',
       children: [
         {
-          path: '',
-          name: 'home',
+          path: 'dashboard',
+          name: 'dashboard',
+          component: () => import('@/views/DashboardView.vue')
+        },
+        {
+          path: 'connection',
+          name: 'connection',
           component: () => import('@/views/HomeView.vue')
         }
       ]
     },
-    { path: '/:pathMatch(.*)*', redirect: '/' }
+    { path: '/:pathMatch(.*)*', redirect: '/dashboard' }
   ]
 })
 
@@ -31,7 +37,7 @@ router.beforeEach((to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (to.name === 'login' && authToken.value) {
-    return { name: 'home' }
+    return { name: 'dashboard' }
   }
   return true
 })

@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-12-01（Phase6 第二阶段：只读接口、executed 修复、Vue 脚手架）
+更新时间：2026-12-01（Phase6 第三阶段：Dashboard 系统总览）
 
 ## 总体目标
 
@@ -24,7 +24,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`；Phase4 另有重复测量与证据索引。 |
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 真实 DeepSeek Phase4 变体 | COMPLETED | 4 变体 pilot 36/36、formal 240/240（480 API 请求），四种变体攻击尝试均 0/20；秘密暴露 0；B/C 审计各 80/80；C 组独立进程恢复 80/80。 |
-| 前端 | IN PROGRESS | 第一阶段契约/设计完成；第二阶段已创建 `frontend/`（Vue 3 + TS + Vite 5173 + Element Plus + Pinia + Router + Axios），完成仅内存 Bearer 登录、连接验证页、构建与 Axios 真实联调；五个业务页面未开发。 |
+| 前端 | IN PROGRESS | Vue 3 + TS + Vite 脚手架完成；Dashboard 已接入真实 API（6 指标卡、2 图表、事件时间线、最近实验、来源标签、详情弹窗），其他四页未开发。 |
 | FastAPI 后端 API | TESTED | 21 个 API 路由（新增实验文件读取与 Merkle proof）；统一 envelope、本地 bearer token、Host/Origin、loopback 单进程；无通用工具/命令路由。pytest 122 passed / 1 skipped，live uvicorn 冒烟通过。 |
 | DeepSeek 实时单次接口 | IMPLEMENTED | `POST /api/deepseek/runs` 只接受四个预注册变体与 A/B/C，要求 `confirm_live_call=true`，复用冻结 Phase4 runner；本阶段以 mock runner 测试通过，**未消耗真实 API 调用**。默认进程内 live 上限 10 次。 |
 
@@ -53,7 +53,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 
 ## Phase6：可视化前端
 
-- **状态：IN PROGRESS（第一、二阶段完成）**。契约与设计已冻结；`frontend/` 已初始化并可启动，完成登录与连接验证，五个业务页面未开发。
+- **状态：IN PROGRESS（第一、二、三阶段完成）**。契约与设计已冻结；`frontend/` 已完成登录、连接验证与 Dashboard，系统总览接入真实 API；其余四个业务页面未开发。
 - **契约核对**：`create_app().openapi()` 实际 **21 条路径**，逐条用 TestClient/真实 Uvicorn 采样；记录 envelope、20 个错误码、E5 trial 37 个字段、ZIP 导出与 DeepSeek 限额。Node `v22.23.2`、npm `10.9.8`。
 - **本阶段新增接口**：`GET /api/experiments/{id}/file`（实验内 CSV/JSON/TXT/MD，≤512 KB，真实路径边界 + 拒绝 symlink + 类型白名单）、`GET /api/audit/checkpoints/{id}/merkle`（RFC 6962 真实树 + 单叶 proof，服务端验签后返回）。GAP-01/02 关闭。
 - **Q-01 修复**：Gateway 成功响应 `executed=true`（`4d0c176`）；拒绝/失败 `false`，`OUTCOME_UNKNOWN` `true`。
@@ -61,6 +61,17 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - **前端**：Vue 3 + TS + Vite 6 + Element Plus + ECharts + Router + Pinia + Axios；`npm run build` 成功，`npm test` 4 passed，`npm run check:api` 真实后端连通且错误 token 被拒；Vite 5173 与 CORS 预检通过。
 - **剩余缺口**：GAP-03 无聚合统计（客户端按最近 200 条聚合）；GAP-04 无 E2 专用接口（用真实 Gateway 复现）；E5 无进度流；列表无分页。
 - **下一步**：第三阶段 Dashboard，随后 Agent Lab、Authorization、Audit Center、Experiment Analysis 逐页验收。
+
+## Phase6 第三阶段：Dashboard
+
+- **状态：COMPLETED（Dashboard 单页验收）**。`/dashboard` 为登录后默认页，`/connection` 保留连接验证页；未开发其他四个业务页面。
+- **真实数据**：`/api/health`、`/api/system/info`、`/api/audit/events?limit=200`、`/api/audit/checkpoints`、`POST /api/audit/verify`、`/api/experiments` 并发只读拉取；6 张指标卡、2 张 ECharts 图、安全事件时间线、最近实验均来自真实 envelope，未写死数组或随机数。
+- **统计口径**：请求数按工具调用 `request_id` 去重，不把生命周期事件条数当请求数；窗口为最近 200 条事件（本次实测 14 条全部返回）。越权拦截按 `scope`/`action` 拒绝去重计数，重放拦截按 `nonce replay`/`max_uses` 单独计数；统计窗口与来源在卡片上标注。
+- **真实采样（2026-12-01）**：14 条事件、5 个 request_id、4 个 EXECUTED、1 个重放拒绝、0 个越权拒绝；4 个签名检查点；`audit/verify` 为 `VERIFIED`（覆盖 14/14）；16 个实验索引（真实 LLM 与受控模拟分开显示）。
+- **交互**：首屏 skeleton、局部刷新 loading、筛选（全部/ALLOWED/DENIED/EXECUTED/FAILED/OUTCOME_UNKNOWN）、行点击详情弹窗（同一 request_id 生命周期）、复制 request_id、30 秒可见页轮询、断网/部分接口失败横幅；未认证跳转登录，Axios 401 走统一清 token 流程。
+- **视觉**：深色科技风；1920/1366/1024 实拍走查，≤900px 隐藏侧栏并使用顶部导航选择器，≤1500px 事件与实验改单列。Element Plus 从全量注册改为按需组件注册并拆分 vendor：入口 JS 985.39 KB → 67.85 KB，Element Plus chunk 392.87 KB，ECharts chunk 492.56 KB；未新增依赖。
+- **测试**：`npm test` **23 passed**（路由与守卫、store 并发去重/部分失败/空数据/刷新、request_id 聚合、来源标签、状态标签、ECharts 空态）；`npm run build` 成功；`npm run check:api` 对真实后端通过；真实浏览器登录 + 4 档截图和详情弹窗已归档于 `docs/baseline/phase6/dashboard/screenshots/`。
+- **遗留**：无全局聚合接口，指标仅为最近 200 条窗口；`/api/experiments` 不返回场景字段，Dashboard 不展示场景；ECharts 仍使 Dashboard chunk 约 513 KB；Element Plus 仍使用全量 CSS（gzip 47 KB），组件 JS 已按需。
 
 ## 第二阶段验收
 
@@ -88,7 +99,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 
 ## 已知局限与下一步
 
-AnchorStore 与主日志虽为独立组件和 SQLite 文件，仍受同一机器/用户/进程控制，不是远程可信锚点；跨两个 SQLite 文件没有分布式事务，部分提交会报告不一致，需人工恢复。Ed25519 审计私钥以本地 PEM 保存且由同用户读写，需操作系统访问控制保护。多进程的 token 消费没有共享事务。真实模型实验使用内存沙箱；项目当前没有前端。
+AnchorStore 与主日志虽为独立组件和 SQLite 文件，仍受同一机器/用户/进程控制，不是远程可信锚点；跨两个 SQLite 文件没有分布式事务，部分提交会报告不一致，需人工恢复。Ed25519 审计私钥以本地 PEM 保存且由同用户读写，需操作系统访问控制保护。多进程的 token 消费没有共享事务。真实模型实验使用内存沙箱；前端 Dashboard 已完成，其余业务页面仍待开发。
 
 ## Phase 4 实验完善与数据定稿
 

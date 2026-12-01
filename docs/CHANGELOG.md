@@ -1,5 +1,19 @@
 # 变更记录
 
+## 2026-12-01 · PHASE6-003 · 完成 Dashboard 系统总览并接入真实 API
+
+1. **修改原因**：Phase6 第二阶段只有登录与连接验证页，需要交付第一个完整业务页面，验证前端能以真实数据展示运行状态、审计生命周期与实验来源，同时避免把事件条数误当请求数、把历史 E5 当真实 LLM。
+2. **涉及文件**：新增 `frontend/src/views/DashboardView.vue`、`frontend/src/stores/dashboard.ts`、`frontend/src/api/audit.ts`、`frontend/src/api/experiments.ts`、`frontend/src/utils/aggregate.ts`、`frontend/src/utils/format.ts`、`components/common/DataSourceTag.vue`、`components/common/StatusTag.vue`、`components/charts/BaseChart.vue`、`frontend/tests/{aggregate,dashboard,components,router}.test.ts`、`docs/baseline/phase6/dashboard/PHASE6_DASHBOARD_REVIEW.md` 与 5 张运行截图；修改路由、布局、Element Plus 注册、深色 token、`API_CONTRACT.md`、`FRONTEND_DESIGN.md`、`PROJECT_STATUS.md`、`DEVELOPMENT_ROADMAP.md`、`TECHNICAL_DECISIONS.md`（TD-019）。
+3. **具体修改**：
+   - `/dashboard` 并发请求 health/system/events/checkpoints/verify/experiments，六个指标卡显示工具调用请求、正常执行、越权拦截、重放拦截、审计完整性、签名检查点；请求数按 `request_id` 去重。
+   - 安全事件时间线按后端 `execution_status` 筛选（全部/ALLOWED/DENIED/EXECUTED/FAILED/OUTCOME_UNKNOWN），行点击弹窗展示事件字段与同一 `request_id` 的完整生命周期；最近实验区分 `real_llm`、`controlled_simulation`、`controlled_simulation_api`、`local_regression` 并使用统一来源标签。
+   - 两个 ECharts 图（事件状态环图、按分钟 allow/deny 堆叠柱）绑定真实聚合结果，空数组显示空态；无随机数或写死数据。
+   - 深色主题、四档响应式；Element Plus 由 `app.use(ElementPlus)` 改为显式注册 25 个组件，ECharts 与 Element Plus 分 vendor chunk；未新增依赖。
+4. **测试命令及结果**：`npm test` **23 passed**（5 个测试文件）；`npm run build` 成功，入口 JS 985.39 KB → 67.85 KB，拆分 `element-plus` 392.87 KB 与 `echarts` 492.56 KB vendor chunk；`npm run check:api` 真实后端 health/system/audit 通过，错误 token 返回 `LOCAL_AUTH_INVALID`。真实浏览器（Edge headless + 临时 playwright-core，未加入项目依赖）登录后实测：14 事件 / 5 请求 / 4 执行 / 1 重放 / 4 检查点 / VERIFIED 14-14 / 16 实验；1920、1366、1024、768 四档页面 `scrollWidth === clientWidth`，无横向页面溢出。后端 `pytest` **122 passed, 1 skipped** 保持。
+5. **实验数据变化**：无。未调用 DeepSeek，未新增或重跑 E5 trial，未修改 `results/` 历史文件；Dashboard 只读。
+6. **遗留问题**：无全局统计接口，指标窗口为最近 200 条；实验列表接口不提供场景字段；Element Plus CSS 仍全量（47 KB gzip）；Dashboard chunk 约 513 KB（ECharts）。
+7. **下一步计划**：按 Agent Lab → Authorization → Audit Center → Experiment Analysis 顺序开发，先复用本次的来源标签、状态标签和真实数据规则。
+
 ## 2026-12-01 · PHASE6-002 · 补两个只读接口、修复 executed 字段并初始化 Vue 项目
 
 1. **修改原因**：Phase6 第一阶段确认 GAP-01（无 Merkle 节点/proof）与 GAP-02（无实验文件读取）会阻断 Audit Center 与 Experiment Analysis；同时 Q-01 导致成功调用 `executed=false`。

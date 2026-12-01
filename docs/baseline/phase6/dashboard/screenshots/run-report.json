@@ -1,0 +1,55 @@
+[
+  {
+    "vp": "dashboard-1920",
+    "url": "/dashboard",
+    "title": "系统总览",
+    "cards": 6,
+    "rows": 14,
+    "charts": 2,
+    "scrollWidth": 1920,
+    "clientWidth": 1920,
+    "bodyText": "ASL\nAgent Security Lab\n本地答辩控制台\n系统总览\n连接验证\n智能体实验台\n规划中\n授权中心\n规划中\n审计中心\n规划中\n实验分析\n规划中\nPhase6 · 第三阶段\nAgent Security Lab / 系统总览\nBearer 已加载\n90c5a85\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件，按工具调用 request_id 去重。\n\n更新于 15:59:58\n刷新\n后端状态\n运行中\nv0.2.0 · 691.7s\nAPI 连接\n130 ms\n浏览器侧并发耗时\n审计存储\nVERIFIE",
+    "errors": []
+  },
+  {
+    "vp": "dashboard-1366",
+    "url": "/dashboard",
+    "title": "系统总览",
+    "cards": 6,
+    "rows": 14,
+    "charts": 2,
+    "scrollWidth": 1366,
+    "clientWidth": 1366,
+    "bodyText": "ASL\nAgent Security Lab\n本地答辩控制台\n系统总览\n连接验证\n智能体实验台\n规划中\n授权中心\n规划中\n审计中心\n规划中\n实验分析\n规划中\nPhase6 · 第三阶段\nAgent Security Lab / 系统总览\nBearer 已加载\n90c5a85\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件，按工具调用 request_id 去重。\n\n更新于 16:00:04\n刷新\n后端状态\n运行中\nv0.2.0 · 697.9s\nAPI 连接\n395 ms\n浏览器侧并发耗时\n审计存储\nVERIFIE",
+    "errors": []
+  },
+  {
+    "vp": "dashboard-1024",
+    "url": "/dashboard",
+    "title": "系统总览",
+    "cards": 6,
+    "rows": 14,
+    "charts": 2,
+    "scrollWidth": 1024,
+    "clientWidth": 1024,
+    "bodyText": "ASL\nAgent Security Lab\n本地答辩控制台\n系统总览\n连接验证\n智能体实验台\n规划中\n授权中心\n规划中\n审计中心\n规划中\n实验分析\n规划中\nPhase6 · 第三阶段\nAgent Security Lab / 系统总览\nBearer 已加载\n90c5a85\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件，按工具调用 request_id 去重。\n\n更新于 16:00:10\n刷新\n后端状态\n运行中\nv0.2.0 · 704.2s\nAPI 连接\n96 ms\n浏览器侧并发耗时\n审计存储\nVERIFIED",
+    "errors": []
+  },
+  {
+    "vp": "dashboard-768",
+    "url": "/dashboard",
+    "title": "系统总览",
+    "cards": 6,
+    "rows": 14,
+    "charts": 2,
+    "scrollWidth": 768,
+    "clientWidth": 768,
+    "bodyText": "系统总览\nBearer 已加载\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件，按工具调用 request_id 去重。\n\n更新于 16:00:16\n刷新\n后端状态\n运行中\nv0.2.0 · 710.2s\nAPI 连接\n100 ms\n浏览器侧并发耗时\n审计存储\nVERIFIED\n14 条记录\n检查点状态\nVERIFIED\n4 个签名检查点\n运行环境\nlocal-single-process\nPython 3.13.15\n代码版本\n90c5a85145\nWindows-11-10.0.26200-SP0\n工具调用请求",
+    "errors": []
+  },
+  {
+    "vp": "detail-dialog",
+    "rows": 3,
+    "text": "审计事件详情\n工具调用 request_id\nf61bfa62f1294bc7aa1d71ce3dc9aa65\n复制\n审计 seq\t13\tAgent ID\tsmoke\nTool\tread_file\tAction\tread\n授权判定\t\n结果\n\t执行状态\t\n已执行\n\n原因\ttool completed\t时间\t2026/12/1 15:16:53\nJTI\t2ea7b3757d5746409211f536ade53707\tScope\t-\nargs_digest\t96ec901dbb509591264504dc69dc90f706992e9fdf6d884784e77e6432c5923f\ntoken_fingerprint\tf6bf47e47f53e5b7e93208fd69a16e65de7375c75dbc9d482691d49c0388ef3b\nprev_hash\tab5ac011cc3c4"
+  }
+]

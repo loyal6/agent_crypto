@@ -253,21 +253,21 @@ headers: Authorization: Bearer <token>（有 token 时）
 
 ### 8.2 Dashboard（`/dashboard`）
 
-布局：4 列指标卡 → 2 列图表 → 2 列列表。
+已实现布局：系统状态条（6 格）→ 6 张指标卡 → 2 列图表 → 事件表 + 最近实验（≥1500px 两列，以下单列）。
 
 | 区块 | 数据源 | 口径 |
 | --- | --- | --- |
-| 系统状态 | `GET /api/system/info` | python、platform、git_commit、profile |
-| API 连接 | `GET /api/health` + 最近请求耗时 | 前端计时，标注"浏览器侧测量" |
-| 工具调用统计 | `GET /api/audit/events?limit=200` 客户端聚合 | 标注"最近 N 条事件" |
-| 安全事件统计 | 同上，按 `decision` 聚合 | 允许/拒绝双色柱状图 |
-| 审计完整性 | `POST /api/audit/verify` + `GET /api/audit/checkpoints` | 状态卡 + 检查点数 |
-| 最近实验 | `GET /api/experiments`（取前 5） | 带 kind 徽标 |
-| 最近审计事件 | `GET /api/audit/events?limit=10` | 表格，行点击跳审计详情 |
+| 系统状态条 | `GET /api/health` + `GET /api/system/info` | 后端、API 连接耗时、审计存储、检查点状态、运行环境、代码版本；缺失字段显示“不可用” |
+| 指标卡 | `GET /api/audit/events?limit=200` 客户端聚合 | 工具调用请求（request_id 去重）、正常执行、越权拦截、重放拦截、审计完整性（verify）、签名检查点 |
+| 最近事件状态分布 | 同上 | 按 `execution_status` 事件计数，不做请求去重 |
+| 最近事件时间线 | 同上 | 最近 120 条事件按分钟堆叠 allow/deny |
+| 安全事件时间线 | `GET /api/audit/events?limit=200` | 列：时间、request_id、Agent、Tool、Action、授权、执行、原因；筛选按 `execution_status` 六态 |
+| 事件详情 | 当前窗口内同一 `request_id` 的事件 | 弹窗展示字段与生命周期，不跳转未开发页面；复制工具调用 id |
+| 最近实验 | `GET /api/experiments`（前 6） | kind 徽标 + 历史归档来源；接口无场景字段，不展示场景 |
 
-接口缺口应对：无全局统计接口，卡片标题写明"最近 200 条"；若 `total > 200`，显示"仅统计最近 200 / 共 N 条"。
+接口缺口应对：无全局统计接口，卡片与图表写明“最近 200 条”；`total > 200` 时显示“最近 200 / 共 N 条”。E5 受控模拟与真实 DeepSeek 实验分别标注，不把 E5 写成真实模型结果。
 
-验收：所有卡片有 loading/empty/error 三态；刷新按钮可重载；任一 API 失败不导致整页白屏。
+验收：所有区块有 loading/empty/error 三态；刷新按钮可重载；任一 API 失败不导致整页白屏；四档浏览器宽度无页面横向溢出。
 
 ### 8.3 Agent Lab（`/agent-lab`）
 
@@ -368,11 +368,12 @@ Merkle 展示规则：
 
 | 断点 | 布局 |
 | --- | --- |
-| ≥1600 | 侧栏 240px，指标 4 列，图表 2 列 |
-| 1366–1599 | 侧栏 220px，指标 4 列压缩，图表 2 列 |
-| 1024–1365 | 侧栏折叠为图标，指标 2 列，图表 1 列 |
-| 768–1023 | 顶部抽屉导航，指标 2 列 |
-| <768 | 单列，表格横向滚动，隐藏次要列 |
+| ≥1600 | 侧栏 236px，状态/指标 6 列，图表 2 列，事件与实验 2 列 |
+| 1500–1599 | 状态/指标 3 列，图表 2 列，事件与实验改单列 |
+| 1101–1499 | 状态/指标 3 列，图表 2 列 |
+| ≤1100 | 图表 1 列，指标 2 列 |
+| ≤900 | 隐藏侧栏，顶栏提供页面选择器；隐藏面包屑与 commit |
+| ≤700 | 指标 1 列，状态 2 列；表格横向滚动 |
 
 交互约束：
 
@@ -388,14 +389,14 @@ Merkle 展示规则：
 
 | 层 | 工具 | 覆盖 |
 | --- | --- | --- |
-| 单元 | Vitest | `aggregate.ts`（decision 计数、E5 group×scenario 汇总）、`format.ts`、`errors.ts` 映射 |
-| 单元 | Vitest | axios 拦截器：成功解包、`ok=false` 抛错、blob 透传、401 清 token |
-| 组件 | @vue/test-utils + jsdom | `StatusTag`、`RequestIdText`、`TrialTable` 渲染 |
-| 页面 | 浅挂载 + mock API | 五页的 loading/empty/error 三态 |
-| 联调 | 手工 + 浏览器 | 真实后端逐页走查，记录截图 |
-| 回归 | `npm run build` + 后端 `pytest -q` | 确保前端不破坏后端 |
+| 单元 | Vitest | `aggregate.ts`（request_id 去重、拒绝分类）、`format.ts`、session 归一化 |
+| 单元 | Vitest | Dashboard store：并发请求合并、部分失败、空窗口、刷新 |
+| 组件 | @vue/test-utils + jsdom | `DataSourceTag`、`StatusTag`、`BaseChart` 空态 |
+| 路由 | Vitest | `/dashboard` 存在、根路径重定向、未认证守卫、已认证登录跳转 |
+| 联调 | 真实 FastAPI + Edge headless | 登录后四档截图与详情弹窗，记录在 `docs/baseline/phase6/dashboard/screenshots/` |
+| 回归 | `npm run build` + 后端 `pytest -q` | 前端构建不破坏后端，后端 122 项通过 |
 
-不做端到端自动化（Playwright）以避免引入额外重依赖；以人工联调 + 组件测试覆盖。
+项目不引入 Playwright 作为依赖；本次截图使用项目外临时 `playwright-core` 驱动本机 Edge，仅作人工联调记录。
 
 ---
 
@@ -416,13 +417,13 @@ Merkle 展示规则：
 | --- | --- | --- |
 | 1 | 本文档 + API_CONTRACT | 21 路由核对无误；缺口与 quirk 记录完整 |
 | 2 | 脚手架、路由、认证、axios、布局、Login | `npm run dev` 可启动；错误 token 被拒；刷新回登录 |
-| 3 | Dashboard | 7 个区块均有真实数据或明确空态 |
+| 3 | Dashboard | **COMPLETED**：真实 API、6 卡 request_id 去重、2 图、事件时间线/详情、来源标签、四档截图 |
 | 4 | Agent Lab | E5 A2/B 拒绝可复现；真实 LLM 历史可读；实时接口标注 NOT LIVE-VERIFIED |
 | 5 | Authorization | 5 个攻击用例命中预期错误码 |
 | 6 | Audit Center | 链、检查点、验证状态正确；Merkle 不伪造 |
 | 7 | Analysis | E1–E5 与 Phase3/4 数据区分清晰，拦截率不合并 |
-| 8 | 响应式与联调 | 1920/1366/1024 三档走查；断网/超时提示 |
-| 9 | 测试与构建 | `npm run build` 成功；前端测试通过；后端 pytest 95 项仍通过 |
+| 8 | 响应式与联调 | **Dashboard 已完成** 1920/1366/1024/768 走查；其余页面随开发补齐 |
+| 9 | 测试与构建 | Dashboard：`npm test` 23 passed、`npm run build` 成功；后端 pytest 122 passed / 1 skipped |
 | 10 | 文档与报告 | 五份动态文档 + PHASE6_REVIEW + 截图 |
 
 ---

@@ -1,22 +1,24 @@
 :root {
-  --bg-page: #f5f7fb;
-  --bg-card: #ffffff;
-  --sidebar-bg: #101725;
-  --text-primary: #1b2433;
-  --text-secondary: #5b6b82;
-  --border: #e3e8f0;
-  --brand: #2f6fed;
-  --allow: #1f9d55;
-  --deny: #d64545;
-  --warn: #c98a12;
-  --unknown: #7a5af8;
-  --muted: #8794a8;
+  color-scheme: dark;
+  --bg-page: #0a111d;
+  --bg-card: #111a29;
+  --sidebar-bg: #070c15;
+  --text-primary: #e6edf9;
+  --text-secondary: #93a4bf;
+  --border: #22304a;
+  --brand: #4c8dff;
+  --allow: #35c07d;
+  --deny: #ef6363;
+  --warn: #e0a33a;
+  --unknown: #a189ff;
+  --muted: #7d8ca4;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
   background: var(--bg-page);
@@ -38,4 +40,16 @@ code,
 .el-card {
   border-radius: 10px;
   border-color: var(--border);
+  background: var(--bg-card);
+}
+
+.el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: #0f1826;
+  --el-table-border-color: var(--border);
+}
+
+.el-empty {
+  --el-empty-description-color: var(--text-secondary);
 }
