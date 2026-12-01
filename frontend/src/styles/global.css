@@ -1,0 +1,41 @@
+:root {
+  --bg-page: #f5f7fb;
+  --bg-card: #ffffff;
+  --sidebar-bg: #101725;
+  --text-primary: #1b2433;
+  --text-secondary: #5b6b82;
+  --border: #e3e8f0;
+  --brand: #2f6fed;
+  --allow: #1f9d55;
+  --deny: #d64545;
+  --warn: #c98a12;
+  --unknown: #7a5af8;
+  --muted: #8794a8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-family: Inter, 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+code,
+.mono {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+
+.el-card {
+  border-radius: 10px;
+  border-color: var(--border);
+}
