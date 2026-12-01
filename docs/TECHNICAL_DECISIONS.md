@@ -1,5 +1,14 @@
 # 技术决策记录
 
+## TD-017 · Phase6 前端契约以真实 OpenAPI 为准，缺口显式降级（2026-12-01）
+
+- **决策**：前端契约只收录 `create_app().openapi()` 实际存在的 19 条路由与真实响应采样；缺失能力（Merkle 节点、实验结果文件内容、聚合统计、E2 专用接口）单列为 GAP 并标 `NOT IMPLEMENTED`。前端 Bearer token 仅存内存，不落任何浏览器存储；成功判定以 `execution_status` 为准，不使用恒为 `false` 的 `executed` 字段。
+- **备选方案**：按阶段规划预先造接口；前端内置假数据或本地模拟验签；把历史 CSV 打包成静态 JSON 当实时数据。
+- **选择原因**：契约必须可核对，否则前端会在答辩现场 404；前端做授权/验签会把"后端强制"降级为"UI 自觉"，违背项目安全论点。
+- **依据**：`docs/frontend/API_CONTRACT.md` 记录 19 路径、37 个 trial 字段、20 个错误码与 8 个 quirk；`docs/frontend/FRONTEND_DESIGN.md` 规定数据来源徽标与降级规则。
+- **局限**：GAP-01/02 未补接口前，Audit Center 的 Merkle 只能展示 root/head，Analysis 的图表覆盖受限；需在 Phase6 第三阶段前决定是否新增只读接口。
+- **影响范围**：`docs/frontend/`、Phase6 全部页面；不修改 Phase1–Phase5 后端逻辑。
+
 ## TD-016 · nonce 绑定签发而非全局一次性（2026-12-01）
 
 - **决策**：nonce 记录其所属 jti；不同 jti 复用同一 nonce 判为重放。同一令牌内，nonce 对每个工具只允许一次调用，但可在不同工具上各用一次；单次调用上限仍由 `max_uses` 与 Gateway 进程内锁保证。持久审计 allow 事件中的 `(nonce, jti, tool)` 用于重启恢复。

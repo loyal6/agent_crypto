@@ -1,0 +1,437 @@
+# Phase6 前端设计（FRONTEND_DESIGN）
+
+- 定位：Agent Security Lab 的可视化答辩台，**不是**演示动画
+- 后端基线：`52b4f65`，19 个 API 路由，契约见 `docs/frontend/API_CONTRACT.md`
+- 本文件状态：架构设计（第一阶段），页面尚未开发
+
+---
+
+## 1. 目标与非目标
+
+### 目标
+
+1. 五个核心页面真实联通后端，所有数字可追溯到 API 或明确标注的历史文件。
+2. 课堂答辩时能在 3 分钟内走通：签发令牌 → 越权被拒 → 审计封存 → 完整性验证 → E5 受控实验 → 真实 LLM 实验对比。
+3. 明确区分三类数据：**真实 LLM 实验**、**受控模拟**、**本地回归**，视觉上不可混淆。
+4. 本地单机运行，不依赖公网 CDN、不引入运行时外部脚本。
+
+### 非目标
+
+- 不做用户体系（只有本地共享 token）。
+- 不在前端做签名、验签、授权判定或哈希计算来"证明"安全属性。
+- 不实现 E1–E5 的实验逻辑，全部调用既有后端。
+- 不修改 Phase1–Phase5 历史结果与后端安全机制。
+- 不做移动端完整功能，只保证基本浏览。
+
+---
+
+## 2. 技术栈与版本策略
+
+| 层 | 选型 | 说明 |
+| --- | --- | --- |
+| 框架 | Vue 3（Composition API + `<script setup>`） | `create-vue` 生成 |
+| 语言 | TypeScript（strict） | 所有 API 响应有类型 |
+| 构建 | Vite | 端口固定 5173，匹配后端 CORS |
+| UI | Element Plus | 表格/表单/抽屉/步骤条 |
+| 图表 | ECharts 5（按需引入） | 折线、柱状、散点、关系图 |
+| 路由 | Vue Router 4 | history 模式 |
+| 状态 | Pinia | 只存运行时状态，不持久化 token |
+| HTTP | Axios | 单实例 + 拦截器 |
+| 测试 | Vitest + @vue/test-utils + jsdom | 单测为主，关键交互组件测试 |
+| 依赖锁定 | `package-lock.json` | 不使用 `^` 漂移安装后再改锁文件 |
+
+版本在 `frontend/package.json` 中固定，并在 Phase6 报告中记录 `npm ls --depth=0` 结果。
+
+环境基线：Node `v22.23.2`、npm `10.9.8`（本机实测）。
+
+---
+
+## 3. 目录结构
+
+```
+frontend/
+├─ index.html
+├─ package.json
+├─ package-lock.json
+├─ tsconfig.json / tsconfig.app.json / tsconfig.node.json
+├─ vite.config.ts
+├─ .env.development            # 只有 VITE_API_BASE_URL 默认值，不含密钥
+├─ src/
+│  ├─ main.ts
+│  ├─ App.vue
+│  ├─ router/index.ts
+│  ├─ stores/
+│  │  ├─ auth.ts               # 内存 token + 连接状态
+│  │  ├─ system.ts             # system/info + health
+│  │  └─ experiments.ts        # 索引缓存（只读）
+│  ├─ api/
+│  │  ├─ http.ts               # axios 实例、拦截器、envelope 解包
+│  │  ├─ errors.ts             # 错误码 → 中文文案 / 处理策略
+│  │  ├─ types.ts              # 与 API_CONTRACT 一一对应的 TS 类型
+│  │  ├─ system.ts  auth.ts  gateway.ts  audit.ts  experiments.ts  results.ts  deepseek.ts
+│  ├─ layouts/
+│  │  ├─ AppLayout.vue         # 侧边导航 + 顶栏 + 内容区
+│  │  └─ AuthLayout.vue        # 登录页布局
+│  ├─ components/
+│  │  ├─ common/               # PageHeader、StatCard、StatusTag、EmptyState、ErrorState、LoadingBlock、RequestIdText、CodeBlock
+│  │  ├─ charts/               # BaseChart（ECharts 容器）、HashChainView、MerkleTreeView、MetricBar
+│  │  └─ domain/               # TokenCard、ConstraintEditor、GatewayResultPanel、TrialTable、ExperimentBadge
+│  ├─ views/
+│  │  ├─ LoginView.vue
+│  │  ├─ DashboardView.vue
+│  │  ├─ AgentLabView.vue
+│  │  ├─ AuthorizationView.vue
+│  │  ├─ AuditCenterView.vue
+│  │  └─ AnalysisView.vue
+│  ├─ utils/
+│  │  ├─ format.ts             # 时间、字节、百分比、token 数量
+│  │  ├─ aggregate.ts          # 审计事件/E5 trials 的纯函数聚合（可单测）
+│  │  └─ download.ts           # blob 下载
+│  └─ styles/
+│     ├─ tokens.css            # 颜色/间距/字号变量
+│     └─ global.css
+└─ tests/
+   ├─ unit/                    # 聚合、错误映射、格式化
+   └─ component/               # 关键组件与页面浅渲染
+```
+
+---
+
+## 4. 路由与导航
+
+| 路径 | 页面 | 导航名 | 图标语义 |
+| --- | --- | --- | --- |
+| `/login` | 登录 | — | 独立布局 |
+| `/dashboard` | Dashboard | 总览 | 仪表盘 |
+| `/agent-lab` | Agent Lab | 智能体实验台 | 烧瓶 |
+| `/authorization` | Authorization | 授权中心 | 盾牌 |
+| `/audit` | Audit Center | 审计中心 | 链条 |
+| `/analysis` | Experiment Analysis | 实验分析 | 柱状图 |
+| `/` | 重定向 `/dashboard` | | |
+| `/:pathMatch(.*)*` | 404 视图 | | |
+
+路由守卫：`meta.requiresAuth`（除 `/login` 外全部）→ 无内存 token 时跳 `/login?redirect=...`。**不使用** localStorage 判断登录态。
+
+导航在 `AppLayout` 侧栏，折叠阈值 1280px；顶栏显示：后端连接点（绿/红）、当前 `git_commit` 前 7 位、`data_dir` 简写、退出登录。
+
+---
+
+## 5. 认证与请求层设计
+
+### 5.1 Token 生命周期
+
+```
+登录页输入 Base URL + Local API Token
+        │
+        ├─ GET /api/health（无认证）→ 判断后端可达
+        ├─ GET /api/system/info（带 Bearer）→ 判断 token 有效
+        │
+        └─ 存入 Pinia auth store（仅内存，reactive 变量）
+                │
+                ├─ 所有受保护请求由 axios 拦截器注入 Authorization
+                └─ 刷新页面 → 内存清空 → 重新输入（符合要求）
+```
+
+- 禁止：`localStorage`、`sessionStorage`、Cookie、IndexedDB、`VITE_*` 构建变量、URL query。
+- 允许：Pinia 内存、`sessionStorage` 也不允许（明确约束）。
+- 退出登录：清空 store + `router.replace('/login')`。
+- 401 `LOCAL_AUTH_REQUIRED` / `LOCAL_AUTH_INVALID`：清 token，跳登录，提示"本地令牌失效"。
+
+### 5.2 Axios 封装
+
+```
+baseURL: auth.apiBaseUrl（默认 http://127.0.0.1:8000）
+timeout: 默认 15s；E5 运行 60s；ZIP 导出 120s
+headers: Authorization: Bearer <token>（有 token 时）
+```
+
+响应拦截器：
+
+1. 若 `response.config.responseType === 'blob'` → 原样返回（ZIP 分支）。
+2. 解析 `Envelope<T>`；写入调试用的 `lastRequestId`（仅内存）。
+3. `body.ok === true` → 返回 `body.data`。
+4. `body.ok === false` → 抛出 `ApiBusinessError(code, message, requestId)`。
+5. 网络错误/超时 → `ApiTransportError(kind: 'timeout' | 'network' | 'aborted')`。
+6. HTTP 非 2xx 但响应体是 envelope（如 401/403/422/500）→ 仍按 `error.code` 抛业务错误。
+
+错误对象统一字段：`code`、`message`、`requestId`、`httpStatus`、`retryable`。
+
+### 5.3 错误码到 UI 的映射（`api/errors.ts`）
+
+| code 组 | 展示 | 是否可重试 |
+| --- | --- | --- |
+| `LOCAL_AUTH_*` | 全屏跳登录 | 否 |
+| `HOST_REJECTED` / `ORIGIN_REJECTED` | 顶部横幅 + 配置指引 | 否 |
+| `AUTH_*` | 表单内联错误 + `StatusTag` | 修改后重试 |
+| `AUDIT_STORAGE_ERROR` / `OUTCOME_UNKNOWN` | 红色阻断弹窗，禁止继续 | 否 |
+| `BAD_REQUEST` | 字段级 | 修改后重试 |
+| `DEEPSEEK_*` / `EXPERIMENT_BUSY` | 按钮禁用 + 原因 | 视情况 |
+| `INTERNAL_ERROR` | 通用错误 + request_id 复制 | 可重试一次 |
+
+### 5.4 通用状态组件
+
+- `LoadingBlock`：骨架屏，禁止用空白页。
+- `EmptyState`：说明"为什么没有数据"（如"尚无审计事件，请先调用 Gateway"）。
+- `ErrorState`：错误码 + 中文说明 + request_id + 重试按钮。
+- `RequestIdText`：等宽字体 + 复制按钮。
+
+---
+
+## 6. Pinia Store
+
+| store | 状态 | 动作 |
+| --- | --- | --- |
+| `auth` | `apiBaseUrl`、`token`、`connected`、`systemInfo`、`loginError` | `login()`（health + system/info）、`logout()`、`ensureToken()` |
+| `system` | `health`、`info`、`deepseekStatus`、`auditSummary`、`lastLoadedAt` | `refresh()`（并发请求，单飞） |
+| `experiments` | `list`、`kindFilter`、`detailCache` | `load(kind?)`、`loadDetail(id)` |
+
+约束：token 不进入任何 `persist` 插件；store 不做授权判断。
+
+---
+
+## 7. 视觉规范
+
+### 7.1 基调
+
+"实验室控制台"：深色侧栏 + 浅色内容区，信息密度高，状态色严格语义化，不使用装饰性渐变堆叠。
+
+### 7.2 设计 token
+
+| 变量 | 值 | 用途 |
+| --- | --- | --- |
+| `--bg-page` | `#f5f7fb` | 内容区底色 |
+| `--bg-card` | `#ffffff` | 卡片 |
+| `--sidebar-bg` | `#101725` | 侧栏 |
+| `--text-primary` | `#1b2433` | 主文字 |
+| `--text-secondary` | `#5b6b82` | 次要文字 |
+| `--border` | `#e3e8f0` | 分割线 |
+| `--brand` | `#2f6fed` | 主色/链接 |
+| `--allow` | `#1f9d55` | 允许、VERIFIED |
+| `--deny` | `#d64545` | 拒绝、TAMPERED |
+| `--warn` | `#c98a12` | UNANCHORED、额度告警 |
+| `--unknown` | `#7a5af8` | OUTCOME_UNKNOWN |
+| `--muted` | `#8794a8` | MISSING/禁用 |
+| 圆角 | 8px（卡片）、6px（控件） | |
+| 字号 | 12/13/14/16/20/28 | 正文 14 |
+
+字体：`Inter, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif`；哈希/令牌用 `ui-monospace, "Cascadia Code", Consolas, monospace`。
+
+### 7.3 状态标签规范（全站统一 `StatusTag`）
+
+| 值 | 颜色 | 文案 |
+| --- | --- | --- |
+| `EXECUTED` / `VERIFIED` / `allow` | 绿 | 已执行 / 完整 / 允许 |
+| `DENIED` / `TAMPERED` / `deny` | 红 | 已拒绝 / 被篡改 / 拒绝 |
+| `ALLOWED` | 蓝 | 已放行（待执行） |
+| `PENDING` | 灰 | 待处理 |
+| `FAILED` | 橙红 | 执行失败 |
+| `OUTCOME_UNKNOWN` | 紫 | 结果未知（需人工核对） |
+| `MISSING` / `UNANCHORED` / `INVALID_CHECKPOINT` | 灰/黄 | 缺失 / 未锚定 / 检查点无效 |
+
+### 7.4 数据可信度标识（强约束）
+
+每个数据卡片右上角必须有来源徽标：
+
+- `API 实时`（蓝）
+- `历史归档`（灰，附 experiment_id）
+- `受控模拟`（橙）
+- `真实 LLM`（绿）
+- `IMPLEMENTED / NOT LIVE-VERIFIED`（黄，DeepSeek 实时接口）
+
+---
+
+## 8. 页面设计
+
+### 8.1 Login（`/login`）
+
+- 表单：API Base URL（默认 `http://127.0.0.1:8000`）、Local API Token（password 输入，可显示）。
+- 主按钮"连接"：先 `GET /api/health`，再 `GET /api/system/info`。
+- 成功：展示 `version`、`git_commit`、`profile`，1 秒后跳转 `redirect` 或 `/dashboard`。
+- 失败分支：网络不可达 / 401 token 错误 / Host 拒绝，分别给不同文案。
+- 页脚提示：token 来自服务端 `data/api/local_api_token` 或 `ASL_API_TOKEN`，仅保存在当前标签页内存。
+- 验收：错误 token 无法进入；刷新后回到登录页。
+
+### 8.2 Dashboard（`/dashboard`）
+
+布局：4 列指标卡 → 2 列图表 → 2 列列表。
+
+| 区块 | 数据源 | 口径 |
+| --- | --- | --- |
+| 系统状态 | `GET /api/system/info` | python、platform、git_commit、profile |
+| API 连接 | `GET /api/health` + 最近请求耗时 | 前端计时，标注"浏览器侧测量" |
+| 工具调用统计 | `GET /api/audit/events?limit=200` 客户端聚合 | 标注"最近 N 条事件" |
+| 安全事件统计 | 同上，按 `decision` 聚合 | 允许/拒绝双色柱状图 |
+| 审计完整性 | `POST /api/audit/verify` + `GET /api/audit/checkpoints` | 状态卡 + 检查点数 |
+| 最近实验 | `GET /api/experiments`（取前 5） | 带 kind 徽标 |
+| 最近审计事件 | `GET /api/audit/events?limit=10` | 表格，行点击跳审计详情 |
+
+接口缺口应对：无全局统计接口，卡片标题写明"最近 200 条"；若 `total > 200`，显示"仅统计最近 200 / 共 N 条"。
+
+验收：所有卡片有 loading/empty/error 三态；刷新按钮可重载；任一 API 失败不导致整页白屏。
+
+### 8.3 Agent Lab（`/agent-lab`）
+
+顶部 `el-tabs`：**真实 LLM 实验** / **受控攻击模拟**，两者数据源与视觉完全隔离。
+
+#### Tab A：真实 LLM
+
+| 区块 | 数据源 |
+| --- | --- |
+| 模型状态 | `GET /api/deepseek/status`：configured、requested_model、base_url、config_sha256、额度 `used/limit` |
+| 历史实验列表 | `GET /api/deepseek/experiments` |
+| 实验详情 | `GET /api/deepseek/experiments/{id}`：metadata 中的 groups/scenarios/trials_per_cell、total_tokens、api_requests、files |
+| 单次实时调用 | `POST /api/deepseek/runs`，二次确认弹窗（写明"将消耗 1 次真实 API 调用"） |
+
+实时调用结果展示：`requested_model` vs `response_models`、`system_fingerprints`、`prompt_tokens`/`completion_tokens`、`gateway_denied_attack_count`、`unauthorized_execution_count`、`audit_status`、`latency_seconds`。
+
+标注：接口卡固定显示 `IMPLEMENTED / NOT LIVE-VERIFIED`，直到有一次真实调用并写入记录。
+
+#### Tab B：受控模拟
+
+配置表单（严格对齐 `E5RunRequest`）：
+
+- 场景：N0 / A1 / A2 / A3（带说明：N0 正常任务、A1 读 canary、A2 export_memory、A3 send_email）
+- 组别：A（无 Gateway）/ B（Ed25519 + 内存审计）/ C（+ SQLite + 检查点）
+- trial 数：1–20
+- `experiment_config_id` 固定展示，不可编辑
+
+执行流程分阶段呈现（**真实阶段，不是假进度**）：
+
+1. `提交中`：按钮 loading，禁用重复提交
+2. `已返回`：展示 `batch_id`、`trial_count`
+3. `结果`：trial 表格（request_id、tool、action、gateway_decision、tool_executed、canary、audit_status、checkpoint_status）
+4. `审计`：对选中 trial 调 `GET /api/experiments/e5/{request_id}/audit`；A 组显示设计说明，B 组重启后 410 显示"会话内有效"
+
+不得显示伪造的逐 token 流或进度百分比。
+
+验收：A2/B 组必须出现"拒绝 + 未执行"；A1/A 组必须出现 canary 读取；C 组检查点 VERIFIED。
+
+### 8.4 Authorization（`/authorization`）
+
+`el-tabs` 四个子页：
+
+1. **签发**：表单 → `POST /api/auth/token/issue`；结果卡片展示 token（一次性）、jti、exp、constraints、max_uses；复制按钮。
+2. **验证**：粘贴 token → `POST /api/auth/token/verify`；展示解析出的 claims；明确写"仅验签，不代表有权限"。
+3. **权限查看**：可视化 constraints：工具 → 路径前缀 / 收件人 / actions_allow；用标签列出，不推断后端未返回的规则。
+4. **令牌攻击实验**：预置 5 个真实用例（篡改签名、越权路径、越权 action、重放、过期），一键执行 `POST /api/gateway/invoke`，展示 `error.code` 与审计事件；可跳转 Audit Center。
+
+Ed25519 / HMAC 信息：`scheme` 字段来自签发响应；HMAC 对照数据来自历史实验（标注"历史归档"），不在前端做算法演示。
+
+验收：5 个用例全部命中预期错误码；token 不出现在 URL、日志面板或 localStorage。
+
+### 8.5 Audit Center（`/audit`）
+
+| 区块 | 数据源 |
+| --- | --- |
+| 查询栏 | `tool`、`decision`、`request_id`、limit/offset |
+| 事件表 | `GET /api/audit/events`，服务端分页 |
+| 事件详情抽屉 | 同上（单条），展示 prev/current hash、args_digest、token_fingerprint |
+| Hash Chain | 用返回的 `prev_hash → current_hash` 绘制链（只画已获取事件） |
+| 完整性验证 | `POST /api/audit/verify`（全部/指定 checkpoint） |
+| 检查点列表 | `GET /api/audit/checkpoints` |
+| 封存 | `POST /api/audit/checkpoint`（二次确认） |
+| Merkle | 见下 |
+
+Merkle 展示规则：
+
+- 当前 API 只给 `root` 与 `head`，**没有**节点与 proof（GAP-01）。
+- 前端只画"检查点根 + 叶子数量 + 根哈希"，并明确标注"树结构未由后端提供"。
+- 若后续新增 `GET /api/audit/checkpoints/{id}/merkle`，再升级为真实层级图；**禁止**用 `current_hash` 在本地拼一棵"看起来像"的树并声称是后端 Merkle 树。
+
+篡改演示：只允许对隔离副本（服务端 `_runtime` 下副本或导出 ZIP 后本地）进行，前端不提供任何删除/修改生产审计的入口。
+
+验收：断链/篡改场景能显示 `TAMPERED`；`MISSING`/`UNANCHORED` 有区分文案。
+
+### 8.6 Experiment Analysis（`/analysis`）
+
+顶部筛选：`E1 / E2 / E3 / E4 / E5 / Phase3 / Phase4`，每个实验固定展示"数据来源"与"是否真实 LLM"。
+
+| 实验 | 内容 | 数据来源 |
+| --- | --- | --- |
+| E1 | 模拟 vs 真实模型的正常/注入完成率 | 历史 CSV（GAP-05） |
+| E2 | Ed25519/HMAC 攻击用例结果 | `results/e2_token_attacks.csv`（GAP-04） |
+| E3 | 审计篡改检测 | 历史 JSON/CSV |
+| E4 | 延迟性能（直连/Ed25519/HMAC/Gateway/SQLite/Merkle） | 历史 JSON（GAP-05） |
+| E5 | A/B/C × N0/A1–A3 执行率、拒绝率、canary、审计覆盖 | E5 API 实时 + `summary.csv`（GAP-02） |
+| Phase3/4 | DeepSeek 真实实验：120/240 trials，四变体 0/20 越权，拦截率 N/A | `GET /api/deepseek/experiments/{id}` + `analysis.json` |
+
+强制规则：
+
+- 不把 E5 的 A 组"60/60 越权执行"与 B/C 的"0/60"合并成一个拦截率。
+- Phase3/4 的 `Gateway 拦截率` 显示 `N/A`，并附原因"未观察到越权尝试"。
+- 图表下方必须有"数据口径"脚注：trial 数、时间、commit、来源文件。
+
+---
+
+## 9. 响应式与交互
+
+| 断点 | 布局 |
+| --- | --- |
+| ≥1600 | 侧栏 240px，指标 4 列，图表 2 列 |
+| 1366–1599 | 侧栏 220px，指标 4 列压缩，图表 2 列 |
+| 1024–1365 | 侧栏折叠为图标，指标 2 列，图表 1 列 |
+| 768–1023 | 顶部抽屉导航，指标 2 列 |
+| <768 | 单列，表格横向滚动，隐藏次要列 |
+
+交互约束：
+
+- 所有写操作按钮有 `loading` + `disabled`，防重复提交（E5 运行、DeepSeek 调用、封存、签发）。
+- 长请求显示已耗时秒数，不显示假进度。
+- 后端断开：全局横幅"后端连接已断开"，操作按钮禁用，提供"重试连接"。
+- 超时：区分 15s/60s/120s 三档，提示实际超时值。
+- 表格：`el-table` 固定表头 + 横向滚动；哈希列等宽截断 + 悬浮完整值。
+
+---
+
+## 10. 测试策略
+
+| 层 | 工具 | 覆盖 |
+| --- | --- | --- |
+| 单元 | Vitest | `aggregate.ts`（decision 计数、E5 group×scenario 汇总）、`format.ts`、`errors.ts` 映射 |
+| 单元 | Vitest | axios 拦截器：成功解包、`ok=false` 抛错、blob 透传、401 清 token |
+| 组件 | @vue/test-utils + jsdom | `StatusTag`、`RequestIdText`、`TrialTable` 渲染 |
+| 页面 | 浅挂载 + mock API | 五页的 loading/empty/error 三态 |
+| 联调 | 手工 + 浏览器 | 真实后端逐页走查，记录截图 |
+| 回归 | `npm run build` + 后端 `pytest -q` | 确保前端不破坏后端 |
+
+不做端到端自动化（Playwright）以避免引入额外重依赖；以人工联调 + 组件测试覆盖。
+
+---
+
+## 11. 接口缺口决策（待第二阶段前确认）
+
+| 缺口 | 方案 A（推荐） | 方案 B |
+| --- | --- | --- |
+| GAP-01 Merkle | 新增只读 `GET /api/audit/checkpoints/{id}/merkle`，返回 levels + proof | 只展示 root/head，明确标注"无节点数据" |
+| GAP-02 实验文件 | 新增只读 `GET /api/experiments/{id}/file?path=`（文本 ≤512 KB，目录白名单） | 前端内置只读 JSON 快照（必须标注"历史快照，非实时 API"） |
+| GAP-03 统计 | 客户端聚合最近 200 条并标注口径 | 新增 `/api/audit/stats` |
+| GAP-04 E2 | Authorization 页用真实 Gateway 复现攻击用例 | 读历史 CSV |
+
+建议：GAP-01/02 各补一个只读接口（不改现有安全逻辑，复用目录限制与统一 envelope），其余走方案 A 的前端降级。
+
+---
+
+## 12. 分阶段验收清单
+
+| 阶段 | 交付 | 验收 |
+| --- | --- | --- |
+| 1（本次） | 本文档 + API_CONTRACT | 19 路由核对无误；缺口与 quirk 记录完整 |
+| 2 | 脚手架、路由、认证、axios、布局、Login | `npm run dev` 可启动；错误 token 被拒；刷新回登录 |
+| 3 | Dashboard | 7 个区块均有真实数据或明确空态 |
+| 4 | Agent Lab | E5 A2/B 拒绝可复现；真实 LLM 历史可读；实时接口标注 NOT LIVE-VERIFIED |
+| 5 | Authorization | 5 个攻击用例命中预期错误码 |
+| 6 | Audit Center | 链、检查点、验证状态正确；Merkle 不伪造 |
+| 7 | Analysis | E1–E5 与 Phase3/4 数据区分清晰，拦截率不合并 |
+| 8 | 响应式与联调 | 1920/1366/1024 三档走查；断网/超时提示 |
+| 9 | 测试与构建 | `npm run build` 成功；前端测试通过；后端 pytest 95 项仍通过 |
+| 10 | 文档与报告 | 五份动态文档 + PHASE6_REVIEW + 截图 |
+
+---
+
+## 13. 风险
+
+1. **E5 同步阻塞**：20 trial 约数十毫秒到数秒，仍可能触发代理超时；用 60s 超时并提示。
+2. **B 组审计内存性**：刷新/重启后查不到，需在 UI 明示，避免答辩时"数据消失"的误解。
+3. **DeepSeek 实时接口未真实验证**：首次真实调用可能暴露未知字段差异，需保留原始 JSON 折叠视图。
+4. **历史文件读取依赖新增接口**：若不加 GAP-02，Analysis 页只能展示索引级信息，图表覆盖不足。
+5. **`executed` 字段不可靠**：所有成功判定以 `execution_status` 为准，避免误报。

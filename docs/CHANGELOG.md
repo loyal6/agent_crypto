@@ -1,5 +1,15 @@
 # 变更记录
 
+## 2026-12-01 · PHASE6-001 · 完成前端 API 契约与架构设计
+
+1. **修改原因**：Phase6 进入前端阶段，需先以真实 OpenAPI 与响应采样冻结接口契约，避免按规划臆造路由，并为五页设计统一数据来源与降级规则。
+2. **涉及文件**：新增 `docs/frontend/API_CONTRACT.md`、`docs/frontend/FRONTEND_DESIGN.md`；更新 `docs/CHANGELOG.md`、`docs/PROJECT_STATUS.md`、`docs/DEVELOPMENT_ROADMAP.md`、`docs/TECHNICAL_DECISIONS.md`（TD-017）。
+3. **具体修改**：核对 `create_app().openapi()` 共 19 条路径并逐条用 TestClient 采样真实响应；记录 envelope、20 个错误码、状态枚举、E5 trial 37 个字段、ZIP 导出与 DeepSeek 实时调用限制。识别并记录 8 个接口缺口（Merkle 节点/proof、实验结果文件内容、聚合统计、E2 专用接口等，均标 `NOT IMPLEMENTED`）与 8 个行为 quirk（如 Gateway 成功响应 `executed` 恒 `false`、双 request_id、拒绝返回 HTTP 200）。设计文档给出技术栈、目录结构、路由、认证（token 仅内存）、视觉 token、五页信息架构、响应式断点与分阶段验收。
+4. **测试命令及结果**：未改业务代码。`OPENAPI paths=19` 与 Phase5 报告一致；采样覆盖 health/system/issue/verify/invoke（允许、拒绝、审计事件）/experiments/detail/deepseek status/checkpoints/seal/verify/E5 A2-B。Node `v22.23.2`、npm `10.9.8`；`frontend/` 目录不存在，需下一阶段创建。
+5. **实验数据变化**：无。未调用 DeepSeek，未新增 E5 trial，未修改 `results/`。
+6. **遗留问题**：GAP-01（Merkle 证明）与 GAP-02（实验文件只读）需在开发前决定是否补只读接口；Q-01 `executed` 字段待后端修复；前端尚未初始化。
+7. **下一步计划**：第二阶段建立 Vue 3 + TypeScript + Vite 脚手架、路由、认证与 Axios 封装，先交付 Login 与布局并通过独立验收。
+
 ## 2026-12-01 · PHASE5-002 · 完成 Phase5 后端 API、DeepSeek 接口与本地安全边界
 
 1. **修改原因**：Phase5 只完成了 E5 run/audit 两个路由，缺少统一的授权、网关、审计、实验、结果与 DeepSeek 查询接口，无法支撑 Phase6 前端；同时需要明确本机访问控制与统一响应契约。

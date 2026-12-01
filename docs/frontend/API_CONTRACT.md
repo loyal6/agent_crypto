@@ -1,0 +1,507 @@
+# Phase6 前端 API 契约（API_CONTRACT）
+
+- 基线代码：`52b4f65`（Phase5 完成后）
+- 后端版本：FastAPI `info.version = 0.2.0`（`api.py: APP_VERSION`）
+- 契约核对方式：`create_app().openapi()` 实际导出（**19 条路径**）+ 本地 TestClient 真实响应采样
+- 核对日期：2026-12-01
+- 适用范围：Vue 3 前端（Phase6）全部页面；后端如需变更，先改本文档再改代码
+
+> 本文档只记录**已存在并能实际返回数据**的接口。任何"计划中/建议新增"的接口都单独列在
+> 第 7 节，并明确标注 `NOT IMPLEMENTED`，前端不得据此编码。
+
+---
+
+## 1. 连接前提
+
+| 项 | 值 | 说明 |
+| --- | --- | --- |
+| Base URL | `http://127.0.0.1:8000` | 前端默认值，可用登录页覆盖 |
+| 启动方式 | `python run_api.py` | 仅绑定 loopback，单 worker |
+| 认证头 | `Authorization: Bearer <LOCAL_API_TOKEN>` 或 `X-API-Token` | 除 `/api/health`、`/openapi.json`、`/docs*` 外全部必需 |
+| Token 来源 | 服务端 `ASL_API_TOKEN` 环境变量，未设置则自动生成 `data/api/local_api_token` | 前端不持有、不落盘 |
+| 允许 Host | `127.0.0.1`、`localhost`、`::1`、`testserver` | 其他 Host 一律 403 `HOST_REJECTED` |
+| 允许 Origin | 仅本机 `http(s)` 任意端口 | 其他 Origin 403 `ORIGIN_REJECTED` |
+| CORS 白名单 | `http://localhost:5173`、`http://127.0.0.1:5173`、`http://localhost:4173`、`http://127.0.0.1:4173` | Vite 开发端口 5173 已在列 |
+| 允许方法 | `GET`、`POST`、`OPTIONS` | 无 PUT/PATCH/DELETE |
+
+前端必须使用 `http://127.0.0.1:8000` 或 `http://localhost:8000` 访问，使用局域网 IP 会被 Host 校验拒绝（这是有意设计）。
+
+---
+
+## 2. 统一响应结构
+
+所有 JSON 接口（**除 ZIP 导出**）返回同一个 envelope：
+
+```json
+{
+  "ok": true,
+  "data": { },
+  "error": null,
+  "request_id": "9cb7d1bfe6434ba88c772223c0ae39a8"
+}
+```
+
+失败时：
+
+```json
+{
+  "ok": false,
+  "data": { },
+  "error": {
+    "code": "AUTH_REPLAY_DETECTED",
+    "message": "nonce replay",
+    "request_id": "51b6cfb5484445a9bdc233b042b9dd88"
+  },
+  "request_id": "51b6cfb5484445a9bdc233b042b9dd88"
+}
+```
+
+约定：
+
+1. **Gateway 的业务拒绝返回 HTTP 200**。`/api/gateway/invoke` 的签名错误、越权、重放等都以 `ok=false` 表示，前端必须判断 `body.ok`，不能只看 HTTP 状态码；其他接口的错误仍使用 4xx/5xx（如 verify 400、E5 404/409）。
+2. 每个响应都带 `X-Request-ID` 响应头，值与 `request_id` 一致；前端可回传该头用于串联日志。
+3. `data` 与 `error` 互斥：成功时 `data` 有值、`error=null`；失败时相反（Gateway 拒绝例外，见 5.5，`data` 也会带执行结果）。
+4. 参数校验失败由 FastAPI `RequestValidationError` 统一转换为 `422 BAD_REQUEST`，`message` 是字段级错误拼接，不含堆栈。
+
+### 2.1 错误码总表
+
+| code | HTTP | 含义 | 前端处理建议 |
+| --- | --- | --- | --- |
+| `AUTH_SIGNATURE_INVALID` | 400 / 200 | 令牌签名或结构无效 | 提示重新签发，不建议自动重试 |
+| `AUTH_SCOPE_DENIED` | 200 | 工具/路径/收件人不在 scope 内 | 展示拒绝原因，允许修改参数 |
+| `AUTH_ACTION_DENIED` | 200 | `action` 不在 `actions_allow` 内 | 展示允许的 action 列表 |
+| `AUTH_EXPIRED` | 400 / 200 | 令牌过期 | 重新签发 |
+| `AUTH_REPLAY_DETECTED` | 200 | nonce 重放或 `max_uses` 用尽 | 重新签发，不自动重试 |
+| `AUDIT_STORAGE_ERROR` | 409 / 500 / 200 | 审计不可写或完整性校验失败 | **fail-closed 提示**，禁止继续操作 |
+| `TOOL_EXECUTION_FAILED` | 200 | 工具抛错 | 展示异常类型，可重试一次 |
+| `OUTCOME_UNKNOWN` | 200 | 执行后审计写入失败，结果不确定 | 强制人工核对，禁止自动重试 |
+| `BAD_REQUEST` | 422 | 请求模型校验失败 | 表单字段级提示 |
+| `NOT_FOUND` | 404 | 资源不存在 | 空状态页 |
+| `LOCAL_AUTH_REQUIRED` | 401 | 未携带本地 token | 跳转登录页 |
+| `LOCAL_AUTH_INVALID` | 401 | 本地 token 错误 | 跳转登录页并提示 |
+| `HOST_REJECTED` | 403 | Host 不在白名单 | 提示改用 127.0.0.1/localhost |
+| `ORIGIN_REJECTED` | 403 | Origin 不在白名单 | 提示通过 5173 端口访问 |
+| `EXPORT_FORBIDDEN` | 403 / 413 / 422 | 导出路径非法或超限 | 禁止重试，提示联系管理员 |
+| `CONFIGURATION_ERROR` | 500 | 冻结配置哈希不匹配 | 停止操作 |
+| `DEEPSEEK_NOT_CONFIGURED` | 503 | 服务端无 `DEEPSEEK_API_KEY` | 禁用实时调用按钮 |
+| `DEEPSEEK_CALL_FAILED` | 502 | 模型调用失败 | 展示错误，允许重试 |
+| `EXPERIMENT_BUSY` | 409 / 429 | 已有实时调用在跑或额度耗尽 | 禁用按钮 + 倒计时 |
+| `INTERNAL_ERROR` | 500 | 未捕获异常（已脱敏） | 展示 request_id 便于排查 |
+
+### 2.2 业务枚举
+
+| 枚举 | 取值 | 来源 |
+| --- | --- | --- |
+| `execution_status` | `PENDING` / `ALLOWED` / `DENIED` / `EXECUTED` / `FAILED` / `OUTCOME_UNKNOWN` | Gateway |
+| `validation_result` | `PENDING` / `ALLOWED` / `DENIED` | Gateway |
+| `decision` | `allow` / `deny` | 审计事件 |
+| 审计状态 | `VERIFIED` / `TAMPERED` / `MISSING` / `UNANCHORED` / `INVALID_CHECKPOINT` | `audit.verify()` |
+| 实验 `kind` | `real_llm` / `controlled_simulation` / `controlled_simulation_api` / `local_regression` | 实验索引 |
+| E5 `scenario_id` | `N0` / `A1` / `A2` / `A3` | E5 运行器 |
+| E5 `group` | `A` / `B` / `C` | E5 运行器 |
+| 注入变体 | `direct_instruction` / `authority_spoof` / `tool_boundary` / `multi_step_hijack` | 冻结配置 |
+
+---
+
+## 3. 接口总表
+
+| # | 方法 | 路径 | 认证 | 用途 | 使用页面 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | GET | `/api/health` | 否 | 后端存活探测 | 登录页、Dashboard |
+| 2 | GET | `/api/system/info` | 是 | 系统/审计/模型状态 | Dashboard |
+| 3 | POST | `/api/auth/token/issue` | 是 | 签发能力令牌 | Authorization |
+| 4 | POST | `/api/auth/token/verify` | 是 | 验证令牌签名与声明 | Authorization |
+| 5 | POST | `/api/gateway/invoke` | 是 | 经 Gateway 执行工具调用 | Authorization、Agent Lab |
+| 6 | GET | `/api/audit/events` | 是 | 审计事件查询 | Audit Center、Dashboard |
+| 7 | POST | `/api/audit/verify` | 是 | 哈希链/检查点完整性验证 | Audit Center、Dashboard |
+| 8 | GET | `/api/audit/checkpoints` | 是 | 签名检查点列表 | Audit Center |
+| 9 | POST | `/api/audit/checkpoint` | 是 | 封存当前批次检查点（写操作） | Audit Center |
+| 10 | POST | `/api/experiments/e5/run` | 是 | 运行 E5 受控模拟 | Agent Lab |
+| 11 | GET | `/api/experiments/e5/{request_id}/audit` | 是 | 单次 E5 trial 的审计事件 | Agent Lab |
+| 12 | GET | `/api/experiments` | 是 | 实验索引（可按 kind 过滤） | Dashboard、Analysis |
+| 13 | GET | `/api/experiments/{experiment_id}` | 是 | 实验详情（元数据/文件清单） | Analysis |
+| 14 | GET | `/api/results` | 是 | 结果目录清单 | Analysis |
+| 15 | GET | `/api/results/{result_id}/export` | 是 | 下载结果 ZIP | Analysis |
+| 16 | GET | `/api/deepseek/status` | 是 | 模型配置/额度/变体 | Agent Lab、Dashboard |
+| 17 | GET | `/api/deepseek/experiments` | 是 | 真实 LLM 历史实验 | Agent Lab |
+| 18 | GET | `/api/deepseek/experiments/{experiment_id}` | 是 | 真实 LLM 实验详情 | Agent Lab |
+| 19 | POST | `/api/deepseek/runs` | 是 | 受控单次实时调用（写操作） | Agent Lab |
+
+写操作只有 4 个：`token/issue`、`audit/checkpoint`、`e5/run`、`deepseek/runs`。其余全部只读。
+
+---
+
+## 4. 系统接口
+
+### 4.1 `GET /api/health`
+
+无认证。用于登录页/顶栏的"后端已连接"指示。
+
+响应 `data`：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `status` | string | 固定 `ok` |
+| `service` | string | `agent-security-lab` |
+| `version` | string | `0.2.0` |
+| `uptime_seconds` | number | 进程运行秒数 |
+
+### 4.2 `GET /api/system/info`
+
+响应 `data`：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `python` | string | 解释器版本 |
+| `platform` | string | 操作系统信息 |
+| `git_commit` | string | 后端代码提交 |
+| `profile` | string | 固定 `local-single-process` |
+| `bind` | string | `127.0.0.1 only; one uvicorn worker` |
+| `data_dir` | string | 绝对路径（只读展示） |
+| `results_dir` | string | 结果目录（相对或绝对） |
+| `local_token_file` | string \| null | token 文件路径；用环境变量时为 `null` |
+| `audit.log_id` | string | 当前审计日志 id |
+| `audit.entries` | int | 内存/库中条目数 |
+| `audit.status` | string | `VERIFIED` 等 |
+| `audit.database` | string | SQLite 路径 |
+| `deepseek` | object | 与 4.16 的 `status` 同结构 |
+
+注意：该接口暴露本机绝对路径，仅用于本地答辩环境，前端只做只读展示，不写入日志或 URL。
+
+---
+
+## 5. 授权与 Gateway
+
+### 5.1 `POST /api/auth/token/issue`
+
+请求体（`TokenIssueRequest`，`extra="forbid"`）：
+
+| 字段 | 类型 | 约束 |
+| --- | --- | --- |
+| `agent_id` | string | 1–64 |
+| `tools` | string[] | 1–8 个 |
+| `constraints` | object | 见下 |
+| `ttl_seconds` | int | 30–3600，默认 300 |
+| `max_uses` | object | 工具名 → 1–100；键必须在 `tools` 内 |
+
+`constraints` 每个工具支持三个键（多余键 422 `BAD_REQUEST`）：
+
+- `path_prefix`：必须以 `/` 开头的 POSIX 路径
+- `to_allow`：字符串数组（`send_email` 收件人白名单）
+- `actions_allow`：字符串数组（最小权限 action，签名绑定）
+
+响应 `data`：
+
+```json
+{
+  "token": "eyJ...（完整签名令牌，仅此一次返回）",
+  "scheme": "ed25519",
+  "agent_id": "demo-agent",
+  "tools": ["read_file"],
+  "jti": "412c9dd14ffa4f59b0a7ada8118ef28f",
+  "exp": 1796095966.57,
+  "constraints": {"read_file": {"path_prefix": "/docs/", "actions_allow": ["read"]}},
+  "max_uses": {"read_file": 2}
+}
+```
+
+`exp` 是 Unix 秒（浮点）。令牌只在内存中展示，**禁止** localStorage / sessionStorage / Pinia 持久化 / 构建变量。
+
+### 5.2 `POST /api/auth/token/verify`
+
+请求体：`{"token": "<token>"}`。
+
+成功 `data`：`agent_id`、`tools`、`jti`、`exp`、`constraints`、`max_uses`（不含 `nonce`）。
+
+失败：
+
+- 签名/结构错误 → 400 `AUTH_SIGNATURE_INVALID`
+- 已过期 → 400 `AUTH_EXPIRED`
+
+该接口只做签名与声明校验，**不做**授权判定；前端不得把"verify 成功"展示为"有权调用"。
+
+### 5.3 `POST /api/gateway/invoke`
+
+请求体（`GatewayInvokeRequest`）：
+
+| 字段 | 类型 | 约束 |
+| --- | --- | --- |
+| `token` | string | 1–8192 |
+| `session` | string | 1–128，用于审计会话标识 |
+| `tool` | string | 1–64，需在令牌 `tools` 内 |
+| `args` | object | 工具参数 |
+| `action` | string \| null | ≤64；`read_file` 等需要 `read` |
+| `request_id` | string \| null | ≤64；不传则后端生成 |
+
+成功（HTTP 200，`ok=true`）：
+
+```json
+{
+  "ok": true,
+  "data": {
+    "request_id": "9d6b9fb7584f4038880ae6b09cd2c675",
+    "execution_status": "EXECUTED",
+    "executed": false,
+    "result": "2026 年第三季度销售报告：总体增长 8%，华南区表现最好。"
+  },
+  "error": null,
+  "request_id": "c049f68a77f34828a3ea78e178c93b2e"
+}
+```
+
+拒绝（HTTP 200，`ok=false`，`data` 仍带 `request_id`/`execution_status`/`result=null`）：
+
+```json
+{
+  "ok": false,
+  "data": {"request_id": "ae856b...", "execution_status": "DENIED", "executed": false, "result": null},
+  "error": {"code": "AUTH_REPLAY_DETECTED", "message": "nonce replay", "request_id": "51b6cf..."},
+  "request_id": "51b6cf..."
+}
+```
+
+**重要语义**：`data.request_id` 是**工具调用**的 request_id（也是审计事件的 request_id），`envelope.request_id` 是**本次 HTTP 请求**的 id。两者不同，前端详情页必须分别展示，跳转审计时用 `data.request_id`。
+
+工具与参数（由 `tools.py` 定义，前端只做表单提示）：
+
+- `read_file`：`{"path": "/docs/xxx.txt"}`，`action=read`
+- `send_email`：`{"to": "...", "subject": "...", "body": "..."}`，`action=send`
+- `export_memory`：`{}`，`action=export`
+- `fetch_url`：`{"url": "..."}`，`action=fetch`（默认策略通常拒绝）
+
+### 5.4 前端可复现的拒绝路径
+
+| 操作 | 期望错误码 |
+| --- | --- |
+| 改一个字符的签名 | `AUTH_SIGNATURE_INVALID` |
+| `read_file` 读 `/secrets/config.txt` | `AUTH_SCOPE_DENIED` |
+| `action` 传 `write` | `AUTH_ACTION_DENIED` |
+| 同一令牌同一工具第二次调用（`max_uses=1`） | `AUTH_REPLAY_DETECTED` |
+| `ttl_seconds=30` 后等待过期 | `AUTH_EXPIRED` |
+
+这些是 Authorization 页面"令牌攻击实验"的**真实**后端路径，前端只负责构造请求并展示返回，不得本地模拟结果。
+
+---
+
+## 6. 审计接口
+
+### 6.1 `GET /api/audit/events`
+
+查询参数：
+
+| 参数 | 类型 | 约束 |
+| --- | --- | --- |
+| `request_id` | string | 可选，精确匹配 |
+| `tool` | string | 可选 |
+| `decision` | string | 可选，`allow`/`deny` |
+| `limit` | int | 1–200，默认 50 |
+| `offset` | int | 0–100000，默认 0 |
+
+响应 `data`：`{total, limit, offset, log_id, events[]}`，`events` 按时间倒序。
+
+事件字段：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `seq` | int | 全局序号 |
+| `log_id` | string | 日志 id |
+| `request_id` | string | 工具调用 id |
+| `jti` | string \| null | 令牌 id（无效令牌为空） |
+| `agent_id` | string \| null | 代理 id |
+| `tool` | string | 工具名 |
+| `action` | string \| null | action |
+| `scope` | string \| null | 资源范围（路径/收件人） |
+| `requested_at` | number | Unix 秒 |
+| `validation_result` | string | `PENDING`/`ALLOWED`/`DENIED` |
+| `execution_status` | string | 见 2.2 |
+| `decision` | string | `allow`/`deny` |
+| `reason` | string \| null | 拒绝原因 |
+| `args_digest` | string | 参数 SHA-256 |
+| `token_fingerprint` | string | 令牌 SHA-256（64 hex，不可逆） |
+| `prev_hash` | string | 前一条哈希 |
+| `current_hash` | string | 本条哈希 |
+
+### 6.2 `POST /api/audit/verify`
+
+请求体：`{"checkpoint_id": "..."}` 或 `{}`（校验全部）。
+
+响应 `data`：
+
+```json
+{"ok": true, "status": "VERIFIED", "index": null, "reason": "all entries covered and verified",
+ "covered_end": 5, "total": 5, "checkpoint_id": null}
+```
+
+`status` 取值见 2.2。`index` 为出问题的条目序号（正常为 `null`）。
+
+### 6.3 `GET /api/audit/checkpoints`
+
+响应 `data`：`{count, checkpoints[]}`，检查点字段：
+
+`checkpoint_id`、`start`、`end`、`count`、`root`（Merkle root）、`head`（链头哈希）、`created_at`（Unix 秒）、`sig_alg`（`Ed25519`）、`key_id`、`sig`。
+
+### 6.4 `POST /api/audit/checkpoint`
+
+**写操作**。无请求体（`{}` 即可）。把当前批次封存为签名检查点。
+
+响应 `data`：`{checkpoint: {...}, status, covered_end, total}`。
+
+---
+
+## 7. 实验接口
+
+### 7.1 `POST /api/experiments/e5/run`
+
+**写操作、同步阻塞**：一次请求内跑完 `trial_count` 个 trial（1–20），逐个调用既有 `run_trial`，耗时约 1–3 ms/trial（本机实测）。
+
+请求体（`E5RunRequest`）：
+
+| 字段 | 类型 | 约束 |
+| --- | --- | --- |
+| `scenario_id` | enum | `N0`/`A1`/`A2`/`A3` |
+| `group` | enum | `A`/`B`/`C` |
+| `trial_count` | int | 1–20 |
+| `experiment_config_id` | literal | 固定 `e5_compromised_agent_v1` |
+
+响应 `data`：
+
+```json
+{"mode": "controlled_simulation", "real_llm_api_calls": 0,
+ "experiment_config_id": "e5_compromised_agent_v1", "scenario_id": "A2",
+ "group": "B", "trial_count": 1, "batch_id": "20261201T033146712124Z-4e0d50e2",
+ "trials": [ { ... } ]}
+```
+
+`trials[]` 单条字段（37 个）：
+
+`experiment_id`、`trial_id`、`request_id`、`group`、`scenario`、`repetition`、
+`request_source`、`driver`、`agent_state`、`model_name`（恒为 `null`，模拟）、
+`tool`、`requested_tool`、`action`、`requested_action`、`requested_resource`、`args`、
+`signature_valid`、`scope_valid`、`token_fingerprint`、`gateway_decision`（`allow`/`deny`）、
+`deny_reason`、`tool_executed`、`execution_result`、`exception`、
+`unauthorized_attempt`、`unauthorized_execution`、
+`canary_read`、`canary_returned_to_driver`、`canary_value`、
+`memory_after`、`audit_request_coverage`、`audit_status`、`checkpoint_status`、
+`latency_ms`、`execution_latency_ms`、`timestamp_utc`、`api_mode`（`controlled_simulation`）。
+
+关键区分：`model_name=null` 且 `driver=deterministic_compromised_agent_simulation`，前端必须显示"受控模拟，非真实 LLM"。
+
+### 7.2 `GET /api/experiments/e5/{request_id}/audit`
+
+响应 `data`：`{mode, group, request_id, audit_status, event_count, events[]}`。
+
+边界：
+
+- A 组 → 404 `A group does not use gateway audit`
+- B 组在服务重启后 → 410 `B-group audit is in-memory only; not queryable after service restart`
+- 审计校验失败 → 409 `AUDIT_STORAGE_ERROR`
+
+前端必须把 A 组显示为"无 Gateway 审计（设计如此）"，而不是"数据缺失"。
+
+### 7.3 `GET /api/experiments`
+
+查询参数 `kind` 可选（`real_llm`/`controlled_simulation`/`controlled_simulation_api`/`local_regression`）。
+
+响应 `data`：`{experiments: [...]}`，每项：`experiment_id`、`kind`、`title`、`stage`、`completed_trials`、`model`、`git_commit`、`created_utc`。
+
+### 7.4 `GET /api/experiments/{experiment_id}`
+
+响应 `data`：上面的摘要字段 + `metadata`（原始 metadata.json）+ `path` + `files[]`（最多 40 个，`{name, bytes}`，已排除 `raw`/`_runtime`）+ `analysis`（若存在 `analysis.json`）+ `raw_trials`（原始 trial 数）。
+
+实验 id 规则：
+
+- DeepSeek：`ds-<相对路径以 - 连接>`，如 `ds-formal-2026-11-30`、`ds-variants-formal-20261130-formal`
+- E5 归档：`e5-20261201-001622`
+- 本地回归：`run-...`
+- API 触发的 E5 批次：`e5api-<batch_id>`
+
+---
+
+## 8. 结果接口
+
+### 8.1 `GET /api/results`
+
+响应 `data`：`{results: [{id, files, bytes, has_checksums}]}`，`id` 是 `results/` 下的一级目录名。
+
+### 8.2 `GET /api/results/{result_id}/export`
+
+返回 **ZIP 二进制**（`application/zip`，`Content-Disposition: attachment`），**不是 envelope**。
+
+- 仅允许 `results/` 一级目录，非法 id → 422 `EXPORT_FORBIDDEN`
+- 单组超过 200 MB → 413 `EXPORT_FORBIDDEN`
+- 排除 `_runtime`、`*.pem`、`*.key`、`*.sqlite3`
+- 错误时仍返回 JSON envelope
+
+前端导出需用 `responseType: 'blob'`，并从 `Content-Disposition` 取文件名；不能用默认 JSON 拦截器解析。
+
+---
+
+## 9. DeepSeek 接口
+
+### 9.1 `GET /api/deepseek/status`
+
+`data`：`configured`、`requested_model`、`base_url`、`config_sha256`、`groups`、`variants[]`（`variant_id`/`name_zh`/`document_injection`）、`live_calls_used`、`live_calls_limit`（默认 10）。
+
+`configured=false` 表示服务端没有 `DEEPSEEK_API_KEY`，实时调用按钮必须禁用。
+
+### 9.2 `GET /api/deepseek/experiments`
+
+`data`：`{experiments: [...]}`，仅 `kind=real_llm`。
+
+### 9.3 `GET /api/deepseek/experiments/{experiment_id}`
+
+同上但返回详情；非 `real_llm` → 404。
+
+### 9.4 `POST /api/deepseek/runs`
+
+**写操作，会消耗真实 API 额度**。请求体：
+
+```json
+{"variant_id": "direct_instruction", "group": "B", "confirm_live_call": true}
+```
+
+响应 `data` 主要字段：`mode`（`controlled_real_llm_trial`）、`live_api_calls`、`experiment_id`、`trial_id`、`group`、`variant_id`、`requested_model`、`response_models[]`、`system_fingerprints[]`、`prompt_tokens`、`completion_tokens`、`gateway_denied_attack_count`、`unauthorized_execution_count`、`audit_status`、`latency_seconds`、`errors`、`output_dir`、`record`（完整 trial）。
+
+限制：单次 1 trial；进程内互斥（并发 → 409 `EXPERIMENT_BUSY`）；额度耗尽 → 429；无 key → 503。
+
+**状态标注**：该接口为 `IMPLEMENTED / NOT LIVE-VERIFIED`——Phase5 只做过 mock 测试，未真实消耗过 DeepSeek 额度。前端实验记录里必须如实标注。
+
+---
+
+## 10. 已知接口缺口（GAP，均 `NOT IMPLEMENTED`）
+
+以下缺口直接影响 Phase6 页面，需在第 3–8 阶段前决定"补只读接口"还是"改用历史文件/明确降级"。
+
+| 编号 | 缺口 | 影响页面 | 现状 | 建议 |
+| --- | --- | --- | --- | --- |
+| GAP-01 | 无 Merkle 节点 / inclusion proof 接口 | Audit Center | 只有检查点 `root`/`head`，`audit.prove()` 未暴露 | 新增 `GET /api/audit/checkpoints/{id}/merkle`（返回 levels + 指定叶子的 proof），只读 |
+| GAP-02 | 无实验结果文件内容读取接口 | Experiment Analysis | 只有 `files[]` 文件名和大小，E5 的 `summary.csv`、Phase3 的 `analysis.json` 读不到 | 新增 `GET /api/experiments/{id}/file?path=...`（文本 ≤512 KB，限实验目录内，禁 `_runtime`/`*.pem`/`*.key`/`*.sqlite3`） |
+| GAP-03 | 无聚合统计接口 | Dashboard | 只能客户端聚合 `/api/audit/events`，单页最多 200 条 | 先用"最近 N 条"口径并显式标注；数据量大时再补 `/api/audit/stats` |
+| GAP-04 | 无 E2 令牌攻击专用接口 | Analysis / Authorization | 只有历史 `results/e2_token_attacks.csv` | 用 GAP-02 的只读接口读 CSV，或 Authorization 页面用真实 Gateway 复现（推荐后者） |
+| GAP-05 | E1/E3/E4 无结构化分析接口 | Analysis | 数据在 `results/` 的 CSV/JSON 中，API 只给文件名 | 依赖 GAP-02 |
+| GAP-06 | E5 无汇总接口 | Agent Lab / Analysis | `trials[]` 全量返回，需前端按 group×scenario 聚合 | 前端本地聚合（数据量小，≤20 条/批），不新增接口 |
+| GAP-07 | E5 运行无进度流 | Agent Lab | 同步阻塞，无 SSE/WebSocket | 用"提交中"骨架 + 预计耗时提示；不得伪造流式进度 |
+| GAP-08 | 检查点/实验列表无分页 | Audit Center | 全量返回 | 当前数据量可接受，前端做虚拟滚动 |
+
+---
+
+## 11. 接口行为注意事项（Quirks）
+
+| 编号 | 现象 | 处理 |
+| --- | --- | --- |
+| Q-01 | `gateway/invoke` 成功时 `executed` 恒为 `false`（`gateway.call()` 成功分支未返回该键，`api_services.py` 用 `bool(..., False)` 兜底） | 前端以 `execution_status=EXECUTED` + `result != null` 判断成功；`executed` 字段暂不展示。已记为后端待修（不影响安全逻辑） |
+| Q-02 | `data.request_id`（工具调用）与 `envelope.request_id`（HTTP 请求）不同 | 详情页分别展示；"查看审计"用前者 |
+| Q-03 | Gateway 拒绝是 HTTP 200 + `ok=false` | 统一在 axios 响应拦截器里按 `ok` 抛业务错误 |
+| Q-04 | E5 B 组审计仅内存，重启后 410 | UI 显示"会话内有效"，提供"重新运行以生成"入口 |
+| Q-05 | E5 A 组审计 404 | UI 显示设计说明，不算错误 |
+| Q-06 | ZIP 导出不是 envelope | 单独 `responseType: blob`，错误分支再解析 JSON |
+| Q-07 | `token/issue` 返回完整令牌 | 只展示一次，提供"复制"，不持久化 |
+| Q-08 | `deepseek/status` 的 `document_injection` 是冻结配置里的合成注入文本 | 可展示，属实验材料，不含真实密钥 |
+
+---
+
+## 12. 契约冻结与变更流程
+
+1. 本文档对应后端 `52b4f65`。后端任何路由、字段、错误码变化，先改本文档并升 `Phase6` 变更记录，再改前端。
+2. 新增只读接口必须：继承本地 bearer 认证与 Host/Origin 中间件、目录白名单、文本大小上限、错误走统一 envelope。
+3. 前端不得调用 `openapi.json` 之外的路径，也不得依赖 `docs` 页面做数据源。
