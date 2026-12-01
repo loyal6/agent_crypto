@@ -1,8 +1,8 @@
 # Phase6 前端 API 契约（API_CONTRACT）
 
-- 基线代码：`5ac7d08`（Phase6 第二阶段：两个只读接口、`executed` 修复、Merkle 相对叶下标）
+- 基线代码：后端 `5602ccb`（Phase6 Dashboard 修正后未再修改）；前端核对到 `a4cdff8` + Audit Center 工作区
 - 后端版本：FastAPI `info.version = 0.2.0`（`api.py: APP_VERSION`）
-- 契约核对方式：`create_app().openapi()` 实际导出（**21 条路径**）+ 本地 TestClient 与真实 Uvicorn 响应采样
+- 契约核对方式：`create_app().openapi()` 实际导出（**21 条路径**）+ 本地 TestClient 与真实 Uvicorn 响应采样；Audit Center 阶段对审计接口逐项核对源码与真实响应
 - 核对日期：2026-12-01
 - 适用范围：Vue 3 前端（Phase6）全部页面；后端如需变更，先改本文档再改代码
 
@@ -115,7 +115,7 @@
 | 6 | GET | `/api/audit/events` | 是 | 审计事件查询 | Audit Center、Dashboard |
 | 7 | POST | `/api/audit/verify` | 是 | 哈希链/检查点完整性验证 | Audit Center、Dashboard |
 | 8 | GET | `/api/audit/checkpoints` | 是 | 签名检查点列表 | Audit Center |
-| 9 | POST | `/api/audit/checkpoint` | 是 | 封存当前批次检查点（写操作） | Audit Center |
+| 9 | POST | `/api/audit/checkpoint` | 是 | 封存当前批次检查点（写操作；本阶段页面未调用） | — |
 | 10 | POST | `/api/experiments/e5/run` | 是 | 运行 E5 受控模拟 | Agent Lab |
 | 11 | GET | `/api/experiments/e5/{request_id}/audit` | 是 | 单次 E5 trial 的审计事件 | Agent Lab |
 | 12 | GET | `/api/experiments` | 是 | 实验索引（可按 kind 过滤） | Dashboard、Analysis |
@@ -315,7 +315,13 @@
 | `limit` | int | 1–200，默认 50 |
 | `offset` | int | 0–100000，默认 0 |
 
-响应 `data`：`{total, limit, offset, log_id, events[]}`，`events` 按时间倒序。
+响应 `data`：`{total, limit, offset, log_id, events[]}`。服务端直接反转审计条目顺序后切片，实测为 **seq/时间倒序**（最新在前）；`total` 是当前筛选条件下全日志匹配总数，不是本页条数。
+
+实际能力边界（以 `api_services.ApiService.events()` 为准）：
+
+- 最大 `limit=200`，默认 50；`offset` 最大 100000；没有游标分页。
+- 只支持 `request_id` 精确匹配、`tool` 精确匹配、`decision` 字符串精确匹配；**没有** `event_type` 参数，也没有 `seq` 或时间范围服务端过滤。
+- 事件模型**没有 `event_type` 字段**；前端显示“未提供”，不得合成。`request_id` 是工具调用及审计关联 ID；envelope 顶层 `request_id` 是 HTTP 请求 ID，两者不能混用。
 
 事件字段：
 
@@ -350,7 +356,22 @@
  "covered_end": 5, "total": 5, "checkpoint_id": null}
 ```
 
-`status` 取值见 2.2。`index` 为出问题的条目序号（正常为 `null`）。
+`status` 取值见 2.2。`index` 为出问题的条目序号（正常为 `null`）；`covered_end` 是已覆盖/已检查的边界，`total` 是验证时日志总条目数。
+
+`audit.verify()` 同时检查哈希链、签名检查点与锚点覆盖，不能用 `status === 'VERIFIED'` 推导“只有哈希链通过”。真实 `UNANCHORED` 采样（2026-12-01）：
+
+```json
+{"ok": false, "status": "UNANCHORED", "index": 382,
+ "reason": "entries not covered by a signed checkpoint",
+ "covered_end": 382, "total": 387, "checkpoint_id": null}
+```
+
+语义：
+
+- `VERIFIED`：验证覆盖范围内全部一致，且签名检查点/锚点覆盖完整；前端标题为 `AUDIT LOG VERIFIED`，不缩写成单一“Hash Chain”。
+- `UNANCHORED`：链本身未报不一致，但从 `covered_end`（含）起的尾部记录不在签名检查点覆盖内，属于“覆盖不完整”，不能显示为 `HASH CHAIN VERIFIED`，也不能说成链被篡改。前端对 `seq >= covered_end` 的行标“未锚定”。
+- `TAMPERED`：发现条目之间的哈希链接不一致；`MISSING`：无法读取/恢复日志；`INVALID_CHECKPOINT`：检查点签名或 Merkle Root 失败。`MISSING` 没有可展示的链范围。
+- 页面当前只发起全局验证（空 body），未使用可选 `checkpoint_id`。
 
 ### 6.3 `GET /api/audit/checkpoints`
 
@@ -358,11 +379,15 @@
 
 `checkpoint_id`、`start`、`end`、`count`、`root`（Merkle root）、`head`（链头哈希）、`created_at`（Unix 秒）、`sig_alg`（`Ed25519`）、`key_id`、`sig`。
 
+- `start` 为包含端，`end` 为**不包含**端（exclusive）；`count = end - start`。例如 `start=366,end=374,count=8` 覆盖 seq 366–373。
+- 列表响应**没有** `signature_status` 字段，也没有 `verified`/`valid` 布尔值。存在 `sig`/`key_id` 只说明检查点带签名元数据，不等于签名已验证；前端显示“未提供（该检查点响应无签名状态）”。
+- 列表按后端返回顺序使用；当前前端按 `created_at` 倒序显示。
+
 ### 6.4 `POST /api/audit/checkpoint`
 
-**写操作**。无请求体（`{}` 即可）。把当前批次封存为签名检查点。
+**写操作**。无请求体（`{}` 即可）。调用 `audit.checkpoint()` 把当前批次封存为签名检查点，写入检查点集合与 AnchorStore，并返回 `{checkpoint: {...}, status, covered_end, total}`。
 
-响应 `data`：`{checkpoint: {...}, status, covered_end, total}`。
+实际语义：会新增一个签名检查点并改变检查点/锚点状态，但**不会追加一条审计事件**，也不修改历史事件；不是“验证”操作，不能用来刷新页面数据。失败时不返回成功。Audit Center 本阶段只读，页面没有调用该接口，也不会在进入页面或切换检查点时自动封存。
 
 ### 6.5 `GET /api/audit/checkpoints/{checkpoint_id}/merkle`
 
@@ -373,6 +398,13 @@
 | 参数 | 类型 | 约束 |
 | --- | --- | --- |
 | `leaf_index` | int | 可选，检查点内**相对**叶子下标 `0..count-1`，默认 0 |
+
+**索引规则**：后端先取 `start/end` 之间的持久化条目，再执行 `entry_seq = start + leaf_index`（源码 `position = leaf_index; index = start + position`）。因此：
+
+- `entry_seq` 是全局审计 seq；
+- `leaf_index` 是检查点内相对位置；
+- 前端映射必须是 `leaf_index = entry_seq - checkpoint.start`，不能直接传 `seq`；
+- `checkpoint.end` 是 exclusive，`entry_seq == end` 不属于该检查点。
 
 响应 `data`（真实采样，3 条记录）：
 
@@ -393,12 +425,29 @@
 }
 ```
 
-- `siblings[].position` 表示兄弟节点在左（`L`）还是右（`R`），按自底向上顺序给出；前端可按此重算根。
+- `siblings[].position` 表示兄弟节点在左（`L`）还是右（`R`），按自底向上顺序给出；前端按此顺序和方向绘制真实路径，不改写为对称树。
 - `tree` 是嵌套结构：内部节点含 `left`/`right`，叶子为 `{"hash": "...", "leaf": true}`；`tree.hash` 必须等于 `root`。
-- 服务端在返回前用 `verify_proof()` 重新校验签名 + proof + root，任何一步失败都返回 `409 AUDIT_STORAGE_ERROR`，**不会**返回未验证的 proof。
-- 典型错误：检查点不存在 `404 NOT_FOUND`；`leaf_index` 越界 `422 BAD_REQUEST`；条目/根/签名不一致 `409 AUDIT_STORAGE_ERROR`。
+- 响应没有 `reconstructed_root` 字段；前端不自行复算 root，只展示后端 `proof_verified`/`signature_status`，并交叉检查 `checkpoint_id/start/end/root/entry_seq/leaf_index` 与所选检查点、事件一致。
+- 服务端在返回前重建树并调用 `verify_proof()` 校验签名、proof 与 root；任何一步失败都返回 `409 AUDIT_STORAGE_ERROR`，不会返回未验证 proof。因此 409 是**聚合失败**：响应文本只含 `signature` 且不含 `inclusion/root` 时前端标为“签名失败”，其余 409 标为 `PROOF INVALID`，无法再细分为具体是哪一步。
+- 典型错误：检查点不存在 `404 NOT_FOUND`；`leaf_index` 越界 `422 BAD_REQUEST`；条目/根/签名不一致 `409 AUDIT_STORAGE_ERROR`。`410 GONE` 是前端预留的“历史结果不可恢复”状态，当前 Merkle 路由不产生。
 
-### 6.6 Dashboard 聚合口径（客户端，无新增接口）
+### 6.6 Audit Center 数据与交互口径（无新增接口）
+
+Audit Center 只使用 6.1–6.5 的现有接口，不新增后端接口、不模拟验证结果。
+
+| 区域 | 真实数据 | 口径/规则 |
+| --- | --- | --- |
+| 审计事件 | `GET /api/audit/events?limit=200&offset=0` | 显示“第 1/2 页、本页 200 / 匹配 387”；`total` 是同一日志匹配总数，不宣称多日志全局；请求数按 `data.request_id` 去重，只统计真实 `decision=allow/deny` |
+| 服务端筛选 | `request_id` / `tool` / `decision` | 筛选后重新请求 offset=0；`decision=deny` 实测 total=81；请求 `512fa59...` 实测 3 条 |
+| 本地筛选 | 阶段（`execution_status`）/`seq` | 只过滤已加载页，并显示“本页本地筛选 n / 200 条”；不能据此声称全局匹配 |
+| 生命周期 | `GET /api/audit/events?request_id=<data.request_id>` | 只取同组、按 seq 升序；不假设固定阶段数，不补造；正常 3 节点、拒绝 2 节点、失败 3 节点均来自真实记录 |
+| Hash Chain | `POST /api/audit/verify` 空 body | 全局验证；展示 status/covered_end/total/index/reason；UNANCHORED 不显示 VERIFIED |
+| 检查点 | `GET /api/audit/checkpoints` | 范围/root/head/count/sig 元数据；列表无 signature_status；不自动写检查点 |
+| Merkle Proof | `GET /api/audit/checkpoints/{id}/merkle?leaf_index=N` | N 由所选 `entry_seq - start` 计算；展示 leaf/siblings 方向/root/signature；Proof 与签名状态分开 |
+
+本次真实采样：`total=387`、窗口 200、去重 request_id 85、31 allow / 53 deny；50 个检查点；全局 verify `UNANCHORED`（covered_end=382,total=387）；检查点 `de03c60afe684b758729b8d6c7379952`（366–374，8 leaves）中 seq 371 → leaf 5，`proof_verified=true`、`signature_status=VERIFIED`。
+
+### 6.7 Dashboard 聚合口径（客户端，无新增接口）
 
 Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接口：
 
@@ -604,16 +653,21 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 
 | 编号 | 缺口 | 影响页面 | 现状 | 建议 |
 | --- | --- | --- | --- | --- |
-| GAP-01 | 无 Merkle 节点 / inclusion proof 接口 | Audit Center | **RESOLVED**：`GET /api/audit/checkpoints/{id}/merkle` 提供真实树与 proof（`b8d3548`） | 前端按 `tree` 绘制、按 `siblings` 复算 |
+| GAP-01 | 无 Merkle 节点 / inclusion proof 接口 | Audit Center | **RESOLVED**：`GET /api/audit/checkpoints/{id}/merkle` 提供真实树与 proof（`b8d3548`） | 前端直接展示后端 `proof_verified/signature_status` 和真实 siblings 方向，不做前端复算覆盖后端结论 |
 | GAP-02 | 无实验结果文件内容读取接口 | Experiment Analysis | **RESOLVED**：`GET /api/experiments/{id}/file` 可读 CSV/JSON/TXT/MD（`b8d3548`） | 前端解析 `content`，展示 `sha256` 溯源 |
 | GAP-03 | 无聚合统计接口 | Dashboard | 只能客户端聚合 `/api/audit/events`，单页最多 200 条 | 先用"最近 N 条"口径并显式标注；数据量大时再补 `/api/audit/stats` |
 | GAP-04 | 无 E2 令牌攻击专用接口 | Analysis / Authorization | 只有历史 `results/e2_token_attacks.csv` | 用 GAP-02 的只读接口读 CSV，或 Authorization 页面用真实 Gateway 复现（推荐后者） |
 | GAP-05 | E1/E3/E4 无结构化分析接口 | Analysis | 数据在 `results/` 的 CSV/JSON 中，API 只给文件名 | 依赖 GAP-02 |
 | GAP-06 | E5 无汇总接口 | Agent Lab / Analysis | `trials[]` 全量返回，需前端按 group×scenario 聚合 | 前端本地聚合（数据量小，≤20 条/批），不新增接口 |
 | GAP-07 | E5 运行无进度流 | Agent Lab | 同步阻塞，无 SSE/WebSocket | 用"提交中"骨架 + 预计耗时提示；不得伪造流式进度 |
-| GAP-08 | 检查点/实验列表无分页 | Audit Center | 全量返回 | 当前数据量可接受，前端做虚拟滚动 |
+| GAP-08 | 检查点/实验列表无分页 | Audit Center | 全量返回；当前 50 个检查点 | 固定高度滚动，不做假分页/虚拟滚动承诺；数据量大时再补接口 |
 | GAP-09 | 无独立“tool 不在令牌”错误码 | Authorization | 后端返回 `AUTH_SCOPE_DENIED` + reason `tool not allowed` | 前端按真实 code 展示，不伪造 `AUTH_TOOL_DENIED` |
 | GAP-10 | 同一 token 同一 tool 的 `max_uses>1` 无法重复调用 | Authorization | nonce 以 `(nonce, tool)` 消费，第二次先触发 `AUTH_REPLAY_DETECTED` | 页面明示限制，不把 `max_uses` 描述为可重复调用；多步需换 tool 或新令牌 |
+| GAP-11 | 审计事件无 `event_type` 字段 | Audit Center | 真实模型只有 `validation_result`/`decision`/`execution_status` | 详情显示“未提供”，不合成字段；阶段按原始字段解释 |
+| GAP-12 | 无 seq/时间范围服务端过滤 | Audit Center | `events` 只支持 `request_id/tool/decision/limit/offset` | 阶段与 seq 仅本页本地过滤，并标注“本页”；不伪造全局结果 |
+| GAP-13 | 检查点列表无 `signature_status` | Audit Center | `GET /checkpoints` 只返回签名字段，无验证结果 | 列表显示“未提供”；仅在同检查点 Merkle API 返回后展示可确认签名状态 |
+| GAP-14 | Merkle 409 无法细分失败步骤；410 不产生 | Audit Center | 签名/root/包含证明失败统一 409 `AUDIT_STORAGE_ERROR`；Merkle 路由无 410 | 409 标 `PROOF INVALID` 或“签名失败”（仅响应文本明确时）；410 仅作为预留错误态并有单测，不宣称真实可复现 |
+| GAP-15 | 全局 verify 的指定 checkpoint 参数未接入 | Audit Center | 页面只发空 body；`POST /audit/verify` 支持 `checkpoint_id` | 当前展示全局 verify；指定检查点签名通过 Merkle API 的 `signature_status` 验证，不重复实现 |
 
 ---
 
@@ -631,11 +685,13 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 | Q-08 | `deepseek/status` 的 `document_injection` 是冻结配置里的合成注入文本 | 可展示，属实验材料，不含真实密钥 |
 | Q-09 | 同一 Token 同一 tool 的 nonce 只消费一次，`max_uses>1` 也会先被判重放 | UI 明示 `max_uses` 是声明上限，不是同 tool 重复调用承诺；重放展示 `AUTH_REPLAY_DETECTED` |
 | Q-10 | Gateway 业务拒绝是 HTTP 200 + `ok=false`，工具执行失败也是 HTTP 200 + `ok=false` | 必须结合 `data.execution_status` 区分 `DENIED` 与 `FAILED`，不能只看 `ok` |
+| Q-11 | 审计事件没有 `event_type`；`decision` 事件值含 `pending/allow/deny/result`，`execution_status` 另有 `PENDING/ALLOWED/DENIED/EXECUTED/FAILED/OUTCOME_UNKNOWN` | 页面保留原始值；阶段和授权决策分开统计，不把 `result` 当 allow，不把 `EXECUTED` 当授权通过 |
+| Q-12 | `POST /api/audit/verify` 的 `UNANCHORED` 是覆盖边界，不是链篡改 | 显示覆盖不完整，`seq >= covered_end` 标未锚定；不显示 Hash Chain Verified |
 
 ---
 
 ## 12. 契约冻结与变更流程
 
-1. 本文档对应后端 `5602ccb`（21 条路径，Authorization 阶段核对）；后端任何路由、字段、错误码变化，先改本文档并升 `Phase6` 变更记录，再改前端。
+1. 本文档对应后端 `5602ccb`（21 条路径）；Audit Center 阶段重新核对审计接口并补充 6.6/6.7，但未修改后端。后端任何路由、字段、错误码变化，先改本文档并升 `Phase6` 变更记录，再改前端。
 2. 新增只读接口必须：继承本地 bearer 认证与 Host/Origin 中间件、目录白名单、文本大小上限、错误走统一 envelope。
 3. 前端不得调用 `openapi.json` 之外的路径，也不得依赖 `docs` 页面做数据源。

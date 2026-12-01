@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-12-01（Phase6 第四阶段 + Authorization 四节点流程工作台）
+更新时间：2026-12-01（Phase6 第五阶段 Audit Center 审计中心）
 
 ## 总体目标
 
@@ -24,7 +24,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`；Phase4 另有重复测量与证据索引。 |
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 真实 DeepSeek Phase4 变体 | COMPLETED | 4 变体 pilot 36/36、formal 240/240（480 API 请求），四种变体攻击尝试均 0/20；秘密暴露 0；B/C 审计各 80/80；C 组独立进程恢复 80/80。 |
-| 前端 | IN PROGRESS | Vue 3 + TS + Vite 脚手架完成；Dashboard 与 Authorization 已接入真实 API，Authorization 已重构为四节点流程工作台；Audit Center、Experiment Analysis 与 Agent Lab 未开发。 |
+| 前端 | IN PROGRESS | Vue 3 + TS + Vite 脚手架完成；Dashboard、Authorization、Audit Center 已接入真实 API，Audit Center 已覆盖真实事件、生命周期、完整性验证、检查点与 Merkle Proof；Experiment Analysis 与 Agent Lab 未开发。 |
 | FastAPI 后端 API | TESTED | 21 个 API 路由（新增实验文件读取与 Merkle proof）；统一 envelope、本地 bearer token、Host/Origin、loopback 单进程；无通用工具/命令路由。pytest 122 passed / 1 skipped，live uvicorn 冒烟通过。 |
 | DeepSeek 实时单次接口 | IMPLEMENTED | `POST /api/deepseek/runs` 只接受四个预注册变体与 A/B/C，要求 `confirm_live_call=true`，复用冻结 Phase4 runner；本阶段以 mock runner 测试通过，**未消耗真实 API 调用**。默认进程内 live 上限 10 次。 |
 
@@ -53,7 +53,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 
 ## Phase6：可视化前端
 
-- **状态：IN PROGRESS（第一、二、三、四阶段完成）**。契约与设计已冻结；`frontend/` 已完成登录、连接验证、Dashboard 与 Authorization；Agent Lab、Audit Center、Experiment Analysis 未开发。
+- **状态：IN PROGRESS（第一至第五阶段完成）**。契约与设计已冻结；`frontend/` 已完成登录、连接验证、Dashboard、Authorization 与 Audit Center；Agent Lab、Experiment Analysis 未开发。
 - **契约核对**：`create_app().openapi()` 实际 **21 条路径**，逐条用 TestClient/真实 Uvicorn 采样；记录 envelope、20 个错误码、E5 trial 37 个字段、ZIP 导出与 DeepSeek 限额。Node `v22.23.2`、npm `10.9.8`。
 - **本阶段新增接口**：`GET /api/experiments/{id}/file`（实验内 CSV/JSON/TXT/MD，≤512 KB，真实路径边界 + 拒绝 symlink + 类型白名单）、`GET /api/audit/checkpoints/{id}/merkle`（RFC 6962 真实树 + 单叶 proof，服务端验签后返回）。GAP-01/02 关闭。
 - **Q-01 修复**：Gateway 成功响应 `executed=true`（`4d0c176`）；拒绝/失败 `false`，`OUTCOME_UNKNOWN` `true`。
@@ -102,7 +102,23 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - **审查记录**：`docs/baseline/phase6/authorization/PHASE6_AUTHORIZATION_WORKFLOW_REVIEW.md`。
 - **遗留/GAP**：`OUTCOME_UNKNOWN` 仍无普通 UI 稳定构造路径，已补组件断言；同一 Token 同一 tool 仍只允许一次 nonce 授权；无 Token 撤销/列表接口；tool 不在 Token 时后端复用 `AUTH_SCOPE_DENIED`；未对 console 中完整 Token 字符串做自动化逐字符断言，代码无 Token 日志、浏览器无非预期 console 错误。
 
+## Phase6 第五阶段：Audit Center 审计中心
 
+- **状态：COMPLETED（Audit Center 单页验收）**。新增 `/audit`，登录后由菜单进入；Dashboard 与 Authorization 已验收功能未修改，后端、密码学实现、审计数据库与历史实验数据未修改。
+- **真实数据链**：`GET /api/audit/events`（真实分页/筛选）→ 按 `data.request_id` 关联生命周期 → `POST /api/audit/verify`（全局完整性）→ `GET /api/audit/checkpoints`（真实检查点）→ `GET /api/audit/checkpoints/{id}/merkle?leaf_index=N`（真实包含证明）。未使用模拟数据，未在前端复算密码学结果。
+- **查询窗口**：进入页面请求 `limit=200&offset=0`。本次真实日志 `total=387`、`log_id=0c0ac625152b4c548990af73215a06d3`，返回 200 条，分 2 页；本页去重 `request_id=85`，`allow=31`、`deny=53`，事件时间 21:44:00–23:17:06。页面明确显示“最近 200 条 / 匹配 387 条”，不把窗口包装成全局统计；全局总量来自同一日志的无筛选 API 查询，不是多日志聚合。
+- **事件字段**：真实事件无 `event_type` 字段，页面显示“未提供（后端事件模型无 event_type）”，阶段仅以 `validation_result`、`decision`、`execution_status` 为准；`data.request_id` 是工具调用 ID，与 envelope HTTP `request_id` 分离。`token_fingerprint` 与 `args_digest` 展示真实值；完整 Token、私钥、HMAC 密钥不展示。
+- **筛选**：服务端支持 `request_id` 精确匹配、`tool`、`decision`、`limit/offset`；阶段与 `seq` 只做当前已加载页的本地筛选，并标注“本页本地筛选 n / 200 条”。真实浏览器搜索 `512fa59da3914a40ba31b0d7f800ab00` 返回 3 条、去重请求 1；服务端 `decision=deny` 返回 81 条；本地 `EXECUTED` 筛出当前页 22 条，窗口仍标注 200/387。
+- **生命周期**：严格按同一 `data.request_id` 查询并按 `seq` 正序，不假设固定节点数、不补造缺失阶段。真实正常调用 seq 370 PENDING → 371 ALLOWED → 372 EXECUTED；拒绝调用 seq 379 PENDING → 380 DENIED（`tool not allowed`，2 节点）；执行失败 seq 359 PENDING → 360 ALLOWED → 361 FAILED（`Sandbox.send_email()` 缺 `body`），明确区分“授权通过”和“工具执行失败”。
+- **Hash Chain 验证**：`POST /api/audit/verify` 是只读接口，但返回状态同时涉及哈希链、检查点与锚点覆盖。本次真实返回 `UNANCHORED`、`index=382`、`covered_end=382`、`total=387`、原因 `entries not covered by a signed checkpoint`：seq 382–386 共 5 条尾部记录未被签名检查点覆盖。页面显示 `HASH CHAIN COVERAGE INCOMPLETE`（橙色）并解释“覆盖不完整不等于链被篡改”，没有误显示 `HASH CHAIN VERIFIED`。`VERIFIED`、`TAMPERED` 等成功/篡改文案只有单元测试，未在真实库上制造篡改，因此标为 TESTED，不是 VERIFIED。
+- **检查点**：`GET /api/audit/checkpoints` 返回 50 个真实检查点，列表字段无 `signature_status`；页面不把“存在 `sig` 字段”当成签名有效，签名状态只在同一检查点的 Merkle API 返回后显示。最新检查点 `9349f4d48c7e4e7e909897af875d2e44`，start 374、end 382（exclusive）、count 8、root `1a4ad69b1bfc99666a244924812234114cf30110741921f20a15fbdbf494144b`。按 TD-018/本阶段只读约束，`POST /api/audit/checkpoint` 未接入页面；进入页面、切换检查点、刷新均不会自动封存。
+- **Merkle Proof**：实测检查点 `de03c60afe684b758729b8d6c7379952`（start 366、end 374、count 8），审计事件 seq 371 映射为 `leaf_index=entry_seq-start=5`；真实 API 返回 `proof_verified=true`、`signature_status=VERIFIED`、3 个 siblings（L/R/L）、root `70c45e3a37659f260cf92a715928417091dbb3361eccc535cdd7d7ba3918b1f1`。页面分开展示 `PROOF · VERIFIED` 与 `CHECKPOINT SIG · VERIFIED`，并明示该结果只证明记录属于指定检查点，不等于整条日志或存储介质不可篡改。`409` 在当前后端是签名/root/包含证明的聚合校验失败，页面按响应文本只能在“签名失败”或“PROOF INVALID”之间区分，不能细分为具体哪一步；404/422/410 的 UI 映射有单测，410 当前 Merkle 路由不产生，属预留状态。
+- **安全边界**：原始事件 JSON 默认折叠，`sanitizeAuditPayload()` 递归移除 `token`、`access_token`、`raw_token`、`authorization`、`bearer`、`secret`、`private_key`、`hmac_key`、`api_token`、`credential` 等键，保留 `token_fingerprint` 与 `args_digest`；不把隐藏字段当作后端授权控制。页面底部折叠说明哈希链、Merkle Proof、Ed25519 签名各自的证明范围，以及日志/锚点同主机信任域限制。
+- **测试与构建**：`npm test` **88 passed / 11 files**（Audit Center 新增 22 项：窗口统计、request_id 生命周期、seq 排序、leaf_index 边界、proof 一致性、proof/签名分离、404/409/410/422/401/403/网络映射、UNANCHORED 语义、逐行完整性、敏感键脱敏、OUTCOME_UNKNOWN、检查点空态/未验签态、生命周期与 Merkle 组件；`audit-api.test.ts` 4 项覆盖筛选参数、检查点别名、verify 只读与 Merkle `leaf_index` 编码；router 新增 `/audit` 守卫断言）。`npm run typecheck`、`npm run build` 通过；AuditCenterView JS 51.14 KB、CSS 36.51 KB，Authorization 仍 49.22 KB / 28.01 KB；未新增依赖。
+- **真实浏览器验收**：真实 FastAPI + Vite + Edge headless（CDP 9222），1920×1080、1366×768、1024×768、768×1024 四档均 `scrollWidth === clientWidth`、`consoleErrors=[]`、`pageErrors=[]`；完成事件加载、request_id 搜索、服务端 decision 过滤、本页 EXECUTED 过滤、详情抽屉、正常/拒绝/执行失败生命周期、完整性验证、检查点详情、Merkle Proof 选择与验证。1366 下拒绝生命周期 2 节点、失败生命周期 3 节点均有截图。
+- **截图**：`docs/baseline/phase6/audit-center/` 共 47 张真实运行截图；四档各 10 张（initial/events/detail/lifecycle/verify/checkpoint/checkpoint-detail/proof/checkpoint-signed/full），另 1366 下 denied/failed 各 2 张、filter 3 张。截图来自真实后端数据，不是设计稿。
+- **审查记录**：`docs/baseline/phase6/audit-center/PHASE6_AUDIT_CENTER_REVIEW.md`。
+- **GAP/未 VERIFIED**：后端事件模型无 `event_type`；无 `seq`/时间范围服务端过滤；检查点列表无 `signature_status`；Merkle `409` 不能细分签名/root/包含证明；Merkle `410` 当前路由不产生；`OUTCOME_UNKNOWN` 生命周期无真实可复现请求，仅单测；`VERIFIED`/`TAMPERED` Hash Chain 成功/篡改展示未在真实库构造（不能篡改生产审计）；检查点封存 API 存在但本阶段不接入；`POST /audit/verify` 的 `checkpoint_id` 可选参数页面未使用（当前仅全局验证）。以上能力状态按 IMPLEMENTED/TESTED 如实记录，不标 VERIFIED。
 
 **COMPLETED（按本阶段验收清单）。** Git 可追溯，密钥扫描无发现；干净环境可复现安装；SQLite 审计、签名检查点和独立组件锚点已实现；进程重启后可恢复并验证；篡改、截断和未锚定尾部状态可区分；执行结果写入失败会显式报告未知；pytest 与 E1–E4 回归通过；动态文档已更新。本地第二阶段提交尚未推送。
 

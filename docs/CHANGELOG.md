@@ -1,5 +1,23 @@
 # 变更记录
 
+## 2026-12-01 · PHASE6-008 · Audit Center 审计中心
+
+1. **修改原因**：Phase6 前四阶段已完成登录、连接验证、Dashboard、Authorization；已有 Ed25519 授权、SQLite 持久审计、Hash Chain、Merkle Tree、签名检查点、AnchorStore 与审计查询/验证 API，但缺少可操作、可追溯、可验证的审计工作台。本阶段把这些真实能力组织为“审计事件 → request_id 生命周期 → Hash Chain 验证 → 签名检查点 → Merkle Proof”的只读链路；不开发 Experiment Analysis，不修改 Dashboard/Authorization 已验收功能，不修改后端密码学与审计数据。
+2. **涉及文件**：新增 `frontend/src/views/AuditCenterView.vue`；`frontend/src/components/audit/{AuditEventExplorer,AuditEventDetail,AuditLifecycle,HashChainPanel,CheckpointPanel,MerkleProofViewer}.vue`；`frontend/src/utils/audit-center.ts`；`frontend/tests/{audit-center,audit-api}.test.ts`；修改 `frontend/src/api/audit.ts`、`frontend/src/api/types.ts`、`frontend/src/router/index.ts`、`frontend/src/layouts/AppLayout.vue`、`frontend/tests/router.test.ts`；更新 `PROJECT_STATUS.md`、`CHANGELOG.md`、`DEVELOPMENT_ROADMAP.md`、`TECHNICAL_DECISIONS.md`、`docs/frontend/{API_CONTRACT,FRONTEND_DESIGN}.md`；新增 `docs/baseline/phase6/audit-center/PHASE6_AUDIT_CENTER_REVIEW.md` 与 47 张运行截图。后端、Dashboard、Authorization 核心逻辑、SQLite、密钥与 `results/` 未修改。
+3. **具体修改**：
+   - `/audit` 采用四段工作流：01 审计事件 Explorer、02 调用生命周期、03A Hash Chain、03B 签名检查点、04 Merkle Proof。顶部显示真实查询窗口（第 1/2 页、本页 200 / 匹配 387）、全局记录数、最近验证状态与 API 连接状态。
+   - 事件查询复用 `GET /api/audit/events` 的 `request_id`/`tool`/`decision`/`limit`/`offset`；服务端筛选与“本页本地”阶段/seq 筛选分开标注。表格按真实字段展示 Seq/Time/Request ID/Tool/Validation/Decision/Execution/Integrity；≤1200px 隐藏 Time/Tool/Validation，保留关键列，解决 1024/768 重叠。
+   - 事件详情抽屉展示真实 `seq/request_id/requested_at/tool/action/scope/validation_result/decision/execution_status/reason/args_digest/token_fingerprint/prev_hash/current_hash`；`event_type` 明确显示“未提供（后端事件模型无 event_type）”。原始 JSON 默认折叠并递归脱敏，长字段独立复制，不展示完整 Token/私钥/HMAC 密钥。
+   - 生命周期严格使用 `data.request_id`，按 `seq` 正序；不假定节点数、不补造事件。真实正常调用 370 PENDING → 371 ALLOWED → 372 EXECUTED；拒绝 379 PENDING → 380 DENIED（2 节点）；执行失败 359 PENDING → 360 ALLOWED → 361 FAILED，保留“授权通过但执行失败”的区别。
+   - `HashChainPanel` 调用真实 `POST /api/audit/verify`，展示 `status/index/covered_end/total/reason`。本次真实状态为 `UNANCHORED`（covered_end=382,total=387），页面显示 `HASH CHAIN COVERAGE INCOMPLETE` 并说明“未被签名检查点覆盖”不等于链被篡改；不把单条 `prev_hash/current_hash` 当成链通过。
+   - `CheckpointPanel` 展示 50 个真实检查点的范围、Tree Size、Root、Head、Sig Alg、Key ID、签名摘要与原始 JSON；列表无 `signature_status` 时显示“未提供（该检查点响应无签名状态）”，只有 Merkle API 返回 `signature_status` 才显示 VERIFIED/INVALID。未接入 `POST /api/audit/checkpoint`，不自动封存。
+   - `MerkleProofViewer` 只让用户选择检查点范围内真实事件，按 `leaf_index = entry_seq - checkpoint.start` 映射；展示真实 `leaf_hash`、`siblings[].position` 左右方向、`root`、`proof_verified` 与 `signature_status`。实测 seq 371 → leaf 5，`proof_verified=true`、`signature_status=VERIFIED`；`PROOF · VERIFIED` 与 `CHECKPOINT SIG · VERIFIED` 分开展示。`409` 是后端聚合校验失败，页面不把它展示为成功；`Reconstructed Root` 未由 API 返回，不做前端复算。
+   - 恢复并扩展既有 `frontend/src/api/audit.ts`，避免覆盖 Dashboard store 依赖；新增 `fetchAuditCheckpoints()`、`fetchMerkleProof()`，保留 `fetchCheckpoints()` 兼容别名。
+4. **测试命令及结果**：`npm test` **88 passed / 11 files**（原 61 项全部保留；Audit Center 新增 22 项 + audit API 4 项 + router `/audit` 1 项）；`npm run typecheck`、`npm run build` 通过。AuditCenterView JS 51.14 KB、CSS 36.51 KB；Authorization 仍 JS 49.22 KB、CSS 28.01 KB；未新增依赖。真实 Uvicorn + Vite + Edge headless：1920/1366/1024/768 四档加载真实 200 条事件和 50 个检查点，`scrollWidth === clientWidth`、`consoleErrors=[]`、`pageErrors=[]`；request_id 搜索返回 3 条、decision=deny 返回 81 条、本页 EXECUTED 22 条；正常/拒绝/失败生命周期、检查点详情、Merkle Proof 均实测。
+5. **实验数据变化**：无。未调用 DeepSeek，未重跑 E5，未修改 `results/`、后端密钥、SQLite 或审计数据库；未创建新检查点。
+6. **遗留问题/GAP**：后端事件无 `event_type`；无 seq/时间范围服务端过滤；检查点列表无 `signature_status`；Merkle 409 无法细分签名/root/proof，410 当前路由不产生；`OUTCOME_UNKNOWN` 生命周期无真实可复现请求，仅有组件/分类测试；Hash Chain `VERIFIED`/`TAMPERED` 成功/篡改文案未在真实库制造，标 TESTED 而非 VERIFIED；`POST /audit/verify` 的指定 checkpoint 参数页面未使用；检查点封存 API 未接入页面。
+7. **下一步计划**：按 Agent Lab → Experiment Analysis 继续；Audit Center 的只读边界、真实来源标签、`data.request_id` 关联、`leaf_index` 映射和密码学结果分开展示作为后续页面基线。
+
 ## 2026-12-01 · PHASE6-007 · Authorization 四节点流程工作台
 
 1. **修改原因**：上一版“三阶段”仍把配置、签发、验签、Gateway 和结果纵向展开，页面更像安全管理后台，不能清楚引导用户完成一次授权实验。本轮只做前端信息架构与交互重构，不新增授权功能、不修改后端密码学与 Gateway 逻辑。

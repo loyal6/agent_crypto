@@ -73,9 +73,9 @@ frontend/
 │  │  ├─ AppLayout.vue         # 侧边导航 + 顶栏 + 内容区
 │  │  └─ AuthLayout.vue        # 登录页布局
 │  ├─ components/
-│  │  ├─ common/               # PageHeader、StatCard、StatusTag、EmptyState、ErrorState、LoadingBlock、RequestIdText、CodeBlock
-│  │  ├─ charts/               # BaseChart（ECharts 容器）、HashChainView、MerkleTreeView、MetricBar
-│  │  └─ domain/               # TokenCard、ConstraintEditor、GatewayResultPanel、TrialTable、ExperimentBadge
+│  │  ├─ common/               # DataSourceTag、StatusTag、BaseChart 等
+│  │  ├─ authorization/        # 四节点工作台、摘要、结果
+│  │  └─ audit/                # AuditEventExplorer/Detail、Lifecycle、HashChain、Checkpoint、MerkleProof
 │  ├─ views/
 │  │  ├─ LoginView.vue
 │  │  ├─ DashboardView.vue
@@ -86,13 +86,18 @@ frontend/
 │  ├─ utils/
 │  │  ├─ format.ts             # 时间、字节、百分比、token 数量
 │  │  ├─ aggregate.ts          # 审计事件/E5 trials 的纯函数聚合（可单测）
+│  │  ├─ workflow.ts           # Authorization 四节点状态机
+│  │  ├─ audit-center.ts       # 窗口统计、request_id 生命周期、leaf_index、proof 校验、脱敏
 │  │  └─ download.ts           # blob 下载
 │  └─ styles/
 │     ├─ tokens.css            # 颜色/间距/字号变量
 │     └─ global.css
 └─ tests/
-   ├─ unit/                    # 聚合、错误映射、格式化
-   └─ component/               # 关键组件与页面浅渲染
+   ├─ audit-center.test.ts     # 审计纯函数与关键组件
+   ├─ audit-api.test.ts        # 审计 API 参数/只读边界
+   ├─ authorization*.test.ts
+   ├─ dashboard.test.ts
+   └─ router.test.ts
 ```
 
 ---
@@ -362,27 +367,45 @@ Ed25519 / HMAC 信息：`scheme` 来自签发响应；HMAC 对照数据来自历
 
 ### 8.5 Audit Center（`/audit`）
 
-| 区块 | 数据源 |
-| --- | --- |
-| 查询栏 | `tool`、`decision`、`request_id`、limit/offset |
-| 事件表 | `GET /api/audit/events`，服务端分页 |
-| 事件详情抽屉 | 同上（单条），展示 prev/current hash、args_digest、token_fingerprint |
-| Hash Chain | 用返回的 `prev_hash → current_hash` 绘制链（只画已获取事件） |
-| 完整性验证 | `POST /api/audit/verify`（全部/指定 checkpoint） |
-| 检查点列表 | `GET /api/audit/checkpoints` |
-| 封存 | `POST /api/audit/checkpoint`（二次确认） |
-| Merkle | `GET /api/audit/checkpoints/{id}/merkle?leaf_index=N` |
+页面以“01 审计事件 → 02 生命周期 → 03A Hash Chain / 03B 签名检查点 → 04 Merkle Proof”组织为可滚动工作流。顶部固定显示 API 连接、查询窗口（第 n/m 页）、全局记录数、最近一次验证状态；`01–04` 导航按钮只滚动到对应区域，不伪造进度。
 
-Merkle 展示规则：
+| 区块 | 真实数据源 | 展示规则 |
+| --- | --- | --- |
+| 01 审计事件 Explorer | `GET /api/audit/events` | 服务端窗口 `limit=200&offset=0`；显示“本页 200 / 匹配 387”和“最近 200 条”；表格列 Seq/Time/Request ID/Tool/Validation/Decision/Execution/Integrity；真实分页 |
+| 服务端筛选 | `request_id`/`tool`/`decision` | 点击查询才发请求、offset 归零；筛选后窗口显示匹配 total；不虚构全局分页 |
+| 本地筛选 | `execution_status`/`seq` | 仅过滤当前已加载页，显示“本页本地筛选 n / 200 条” |
+| 02 生命周期 | 以选中事件的 `data.request_id` 查询 | 按 seq 正序；不假定节点数量、不补造缺失事件；节点可点击回看原事件 |
+| 03A Hash Chain | `POST /api/audit/verify`（空 body） | 展示后端 `status/index/covered_end/total/reason`；`UNANCHORED` 用橙色“覆盖不完整”，不显示 VERIFIED |
+| 03B 检查点 | `GET /api/audit/checkpoints` | 50 个真实检查点，范围/leaf count/root/head/sig alg/key id/signature 摘要；列表无签名状态时明确“未提供”；不自动封存 |
+| 04 Merkle Proof | 同上 + `GET /api/audit/checkpoints/{id}/merkle?leaf_index=N` | 选择检查点范围内真实事件；`leaf_index = entry_seq - start`；展示 leaf/siblings L/R/root/proof_verified/signature_status |
 
-- 使用后端返回的 `tree`（嵌套 `left`/`right`/`leaf`）绘制层级图，节点哈希直接显示，前端**不重建树**。
-- 选中叶子时用 `siblings[]` 逐层高亮，并展示 `proof_verified=true` 与 `signature_status=VERIFIED`。
-- 前端可做"重算校验"演示：用 Web Crypto 的 SHA-256 按 `position` 拼接到 `root`，但只作为**独立复算对照**，结果必须与后端 `proof_verified` 一致；不一致就报错，不能反过来覆盖后端结论。
-- 禁止用 `current_hash` 本地拼一棵"看起来像"的树；没有 `tree` 就不画树。
+事件详情：
 
-篡改演示：只允许对隔离副本（服务端 `_runtime` 下副本或导出 ZIP 后本地）进行，前端不提供任何删除/修改生产审计的入口。
+- 抽屉使用真实字段：`seq/request_id/requested_at/tool/action/scope/validation_result/decision/execution_status/reason/args_digest/token_fingerprint/prev_hash/current_hash`。
+- `event_type` 后端不存在，显示“未提供（后端事件模型无 event_type）”；不把 `decision` 或 `validation_result` 伪装成 `event_type`。
+- `request_id` 明确标“工具调用”，与 HTTP envelope 的 request_id 分开。
+- 原始 JSON 默认折叠；`sanitizeAuditPayload()` 删除完整 Token、私钥、HMAC、secret 等键，保留指纹/摘要。
+- 长哈希、args_digest、token_fingerprint 独立展示并提供复制；不打印 console、不写 URL。
 
-验收：断链/篡改场景能显示 `TAMPERED`；`MISSING`/`UNANCHORED` 有区分文案。
+生命周期：
+
+- 正常：`PENDING → ALLOWED → EXECUTED`；
+- 拒绝：`PENDING → DENIED`，不补 `EXECUTED`；
+- 执行失败：`PENDING → ALLOWED → FAILED`，明确“授权通过但工具失败”；
+- `OUTCOME_UNKNOWN` 单独保留，不归入成功/失败；
+- 事件数、首尾 seq 来自真实响应；只有部分事件时如实展示，缺失 `request_id` 时显示空态。
+
+Hash Chain / 检查点 / Merkle 的语义边界：
+
+- `verify` 同时覆盖哈希链、检查点与锚点，不能把 `VERIFIED` 说成“只有 Hash Chain”；`UNANCHORED` 是覆盖不完整，不是链被篡改。
+- 检查点有 `sig` 字段不等于签名有效；只有同检查点 Merkle API 的 `signature_status` 才展示签名验证结果。
+- Merkle 使用后端 `proof_verified` 与 `signature_status` 两个独立结果；`leaf_index` 不是全局 seq；`end` exclusive；siblings 的 L/R 按后端顺序绘制。
+- 不前端复算 root 覆盖后端结论；不展示虚假 `Reconstructed Root`；不为了视觉对称改变路径。
+- 页面底部折叠技术边界：哈希链只检测链接不一致，Merkle Proof 只证明属于指定检查点，Ed25519 只验证检查点签名，日志与 AnchorStore 仍同主机。
+
+空/错状态：无事件、无检查点、未选择事件、未执行验证、加载中、验证成功/失败/不可用、API 异常、检查点 404、历史不可恢复、proof 409/422、未认证/权限不足分别显示；不使用静态演示数据。`POST /api/audit/checkpoint` 本阶段不接入。
+
+验收：真实 200 条事件窗口与总数不混淆；`request_id` 生命周期正常/拒绝/失败正确；verify 的 `UNANCHORED` 不被显示成成功；检查点 50 个与签名状态如实；seq 371 → leaf 5 的真实 proof 可展示；四档无横向溢出。
 
 ### 8.6 Experiment Analysis（`/analysis`）
 
@@ -418,6 +441,8 @@ Merkle 展示规则：
 
 Authorization 额外规则：四节点导航在 ≥981px 为四列，≤980px 改为两列，≤560px 使用紧凑节点并隐藏圆形状态标记；当前节点用蓝色边框和背景突出，已完成绿色、失败橙/红、锁定灰色。节点摘要单行省略，悬停显示全文。≤1100px 配置表单改两列，≤860px 改单列；Token、JSON 预览均 `word-break`/滚动，不撑破卡片。1920/1366/1024/768 实测 `scrollWidth === clientWidth`。
 
+Audit Center 额外规则：事件表在 ≤1200px 隐藏 Time/Tool/Validation，保留 Seq/Request ID/Decision/Execution/Integrity/详情；≤980px 生命周期由横向改为纵向，Merkle 选择器与 Proof 路径改单列；≤700px 统计卡与筛选改单列，长哈希统一 `overflow-wrap:anywhere`。检查点列表固定高度滚动，不横向溢出；1920/1366/1024/768 实测 `scrollWidth === clientWidth`，详情抽屉 `min(600px,96vw)`。
+
 交互约束：
 
 - 所有写操作按钮有 `loading` + `disabled`，防重复提交（E5 运行、DeepSeek 调用、封存、签发）。
@@ -432,11 +457,11 @@ Authorization 额外规则：四节点导航在 ≥981px 为四列，≤980px �
 
 | 层 | 工具 | 覆盖 |
 | --- | --- | --- |
-| 单元 | Vitest | Dashboard store：并发请求合并、部分失败、空窗口、刷新；Authorization：动态摘要/TTL、签发/验签/Gateway 分类、Token 脱敏与内存清理、二次确认；四节点状态模型：锁定/配置脏/签发失败/验签失败/负向解锁/Gateway 结果/导航 |
-| 组件 | @vue/test-utils + jsdom | `DataSourceTag`、`StatusTag`、`BaseChart` 空态；`AuthorizationResult` 的 EXECUTED/DENIED/FAILED/UNKNOWN/ERROR/IDLE 文案、loading、真实 result、复制与重试；动态摘要 props |
-| 路由 | Vitest | `/dashboard`、`/authorization` 存在，根路径重定向、未认证守卫、已认证登录跳转 |
-| 联调 | 真实 FastAPI + Edge headless | 登录后 Dashboard 四档截图/详情；Authorization 1366/1920 四节点完整流程、取消确认、Loading、成功、stale、重放/Scope/Action/Tool/FAILED/INVALID/负向/配置脏/重新开始，1024/768 抽查，TTL=30 秒过期 Token |
-| 回归 | `npm test` + `npm run typecheck` + `npm run build` + 后端 `pytest -q` | 前端 61 passed（9 files），typecheck 与构建成功；后端 122 passed / 1 skipped 不变 |
+| 单元 | Vitest | Dashboard store：并发请求合并、部分失败、空窗口、刷新；Authorization：动态摘要/TTL、签发/验签/Gateway 分类、Token 脱敏与内存清理、二次确认；四节点状态模型：锁定/配置脏/签发失败/验签失败/负向解锁/Gateway 结果/导航；Audit Center：200 条窗口统计、request_id 生命周期、seq 排序、leaf_index 边界、proof 一致性、proof/签名分离、404/409/410/422/401/403/网络错误映射、UNANCHORED 语义、逐行完整性、敏感键脱敏、OUTCOME_UNKNOWN、空检查点/未验签 |
+| 组件 | @vue/test-utils + jsdom | `DataSourceTag`、`StatusTag`、`BaseChart` 空态；`AuthorizationResult` 的 EXECUTED/DENIED/FAILED/UNKNOWN/ERROR/IDLE 文案、loading、真实 result、复制与重试；动态摘要 props；`AuditLifecycle` 正常/拒绝/OUTCOME_UNKNOWN，`MerkleProofViewer` proof 与签名分离，`CheckpointPanel` 空态/未验签态 |
+| 路由 | Vitest | `/dashboard`、`/authorization`、`/audit` 存在，根路径重定向、未认证守卫、已认证登录跳转 |
+| 联调 | 真实 FastAPI + Edge headless | 登录后 Dashboard 四档截图/详情；Authorization 1366/1920 四节点完整流程、取消确认、Loading、成功、stale、重放/Scope/Action/Tool/FAILED/INVALID/负向/配置脏/重新开始，1024/768 抽查，TTL=30 秒过期 Token；Audit Center 四档真实事件/检查点/Proof 截图，1366 真实 request_id 搜索、deny 过滤、本页 EXECUTED、拒绝/失败生命周期 |
+| 回归 | `npm test` + `npm run typecheck` + `npm run build` | 前端 88 passed（11 files），typecheck 与构建成功；后端本阶段未修改、未重跑（上次基线 122 passed / 1 skipped） |
 
 项目不引入 Playwright 作为依赖；本次截图使用项目外临时 `playwright-core` 驱动本机 Edge，仅作人工联调记录。
 
@@ -450,6 +475,8 @@ Authorization 额外规则：四节点导航在 ≥981px 为四列，≤980px �
 | GAP-02 实验文件 | **已实现** `GET /api/experiments/{id}/file`（文本 ≤512 KB，目录边界 + 类型白名单，`b8d3548`） |
 | GAP-03 统计 | 客户端聚合最近 200 条并标注口径；暂不新增 `/api/audit/stats` |
 | GAP-04 E2 | Authorization 页用真实 Gateway 复现；历史 CSV 由文件接口读取 |
+| Audit 事件字段 | 无 `event_type`，显示“未提供”；阶段用 `validation_result`/`decision`/`execution_status` |
+| Audit 过滤/列表 | 无 seq/时间范围服务端过滤、无检查点签名状态；本页本地过滤并明确范围，签名状态只在 Merkle API 返回后显示 |
 
 ---
 
@@ -462,11 +489,11 @@ Authorization 额外规则：四节点导航在 ≥981px 为四列，≤980px �
 | 3 | Dashboard | **COMPLETED**：真实 API、6 卡 request_id 去重、2 图（事件/授权决策分口径）、事件阶段时间线/详情、来源标签、四档截图；第三阶段修正统计语义与事件阶段命名，测试 28 passed |
 | 4 | Agent Lab | E5 A2/B 拒绝可复现；真实 LLM 历史可读；实时接口标注 NOT LIVE-VERIFIED |
 | 5 | Authorization | **COMPLETED**：真实签发/验签/Gateway，二次确认，Token 内存保护；四节点流程工作台、真实状态推进、负向 Gateway 入口、状态失效、结果面板；INVALID/EXPIRED/FAILED/重放/Scope/Action/Tool 真实复现；61 passed |
-| 6 | Audit Center | 链、检查点、验证状态正确；Merkle 不伪造 |
+| 6 | Audit Center | **COMPLETED**：真实事件窗口/分页/筛选、`data.request_id` 生命周期、Hash Chain/检查点、Merkle Proof；UNANCHORED 不冒充通过，leaf_index 与 entry_seq 分离；47 张真实截图 |
 | 7 | Analysis | E1–E5 与 Phase3/4 数据区分清晰，拦截率不合并 |
-| 8 | 响应式与联调 | **Dashboard + Authorization 已完成** 1920/1366/1024/768 走查；Authorization 1366/1920 四节点完整流程、1024/768 抽查与负向测试实测 |
-| 9 | 测试与构建 | Dashboard + Authorization：`npm test` 61 passed / 9 files、`npm run typecheck`、`npm run build` 成功；后端 pytest 122 passed / 1 skipped |
-| 10 | 文档与报告 | 五份动态文档 + PHASE6_REVIEW + 截图 |
+| 8 | 响应式与联调 | **Dashboard + Authorization + Audit Center 已完成** 1920/1366/1024/768 走查；Authorization 1366/1920 四节点完整流程、1024/768 抽查与负向测试实测；Audit Center 四档正常流程，1366 request_id/deny/本页 EXECUTED 过滤与拒绝/失败生命周期实测 |
+| 9 | 测试与构建 | Dashboard + Authorization + Audit Center：`npm test` 88 passed / 11 files、`npm run typecheck`、`npm run build` 成功；后端 pytest 122 passed / 1 skipped |
+| 10 | 文档与报告 | 五份动态文档 + 各阶段审查 + 截图 |
 
 ---
 
@@ -480,3 +507,5 @@ Authorization 额外规则：四节点导航在 ≥981px 为四列，≤980px �
 6. **Authorization 的 Token 暴露面**：页面必须展示/复制完整 Token 才能演示，截图与旁观可能泄漏；因此默认掩码、密码型输入框、只在点击后展开，禁止写入持久化或 URL。
 7. **`max_uses` 与 nonce 不等价**：同一 Token 同一 tool 只能成功一次，`max_uses>1` 无法重复调用；UI 必须明示，避免把声明上限误解为可用次数。
 8. **结果 stale 的误读风险**：场景切换保留上次结果并显示 stale 提示，用户仍可能把旧结果当成新请求；提示必须紧贴结果 hero，重新调用后立即消失。
+9. **审计窗口误读**：200 条只是单页窗口，`total=387` 是同一日志匹配数；任何“全局/全部”措辞都必须带日志 id 与窗口范围，不能把窗口统计当长期趋势。
+10. **密码学结论越界**：`UNANCHORED` 只代表尾部未被签名检查点覆盖，不等于链损坏；检查点 `sig` 存在不等于验签通过；Merkle Proof 只证明单条记录属于指定检查点，不能外推整库不可篡改。

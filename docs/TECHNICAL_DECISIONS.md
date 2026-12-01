@@ -1,5 +1,15 @@
 # 技术决策记录
 
+## TD-022 · Audit Center 以真实审计数据为唯一来源，密码学结论分开展示（2026-12-01）
+
+- **决策**：`/audit` 只调用真实审计接口：`GET /api/audit/events`、`POST /api/audit/verify`、`GET /api/audit/checkpoints`、`GET /api/audit/checkpoints/{id}/merkle`。事件窗口固定 `limit=200&offset=0`，页面同时展示“本页 200 / 匹配 387”和“全局记录 387（同一日志无筛选查询）”，不把窗口声称为全局统计。生命周期只按 `data.request_id` 关联并按 `seq` 正序，不假设阶段数量、不补造缺失记录。Hash Chain 显示后端 verify 的真实 `status/index/covered_end/total/reason`；当前 `UNANCHORED` 显示为“覆盖不完整”，不显示 `HASH CHAIN VERIFIED`。检查点列表不提供 `signature_status` 时显示“未提供”；只有 Merkle API 返回 `signature_status=VERIFIED` 才展示签名验证通过。Merkle 只使用后端 `proof_verified/signature_status`，不以前端复算覆盖后端结论。`leaf_index` 严格按 `entry_seq - checkpoint.start` 映射，checkpoint `end` 为 exclusive。
+- **备选方案**：把 200 条当全局统计；直接拿 `seq` 当 `leaf_index`；用单条 `prev_hash/current_hash` 宣称哈希链通过；把检查点存在 `sig` 字段当成签名有效；前端用 Web Crypto 重建 proof 并覆盖后端结果；把 `POST /api/audit/checkpoint` 放进页面自动封存。
+- **选择原因**：真实调用证明 `limit` 最大 200、`total=387`，直接聚合会把“最近 200 条”误报成全部历史；`UNANCHORED` 表明从 seq 382 起 5 条尾部记录未入签名检查点，若把它显示成“Hash Chain VERIFIED”，会把覆盖缺口伪装成完整通过。`leaf_index` 是检查点内相对下标，当前 366–374 检查点中 seq 371 对应 leaf 5；直接传 seq 会越界/指向错误叶子。检查点列表没有签名验证结果，签名是否存在不等于签名有效；把三条密码学机制分开显示，才能准确说明证明范围。
+- **依据**：真实 API：events `total=387`、200 条窗口、本页 85 个 request_id、31 allow/53 deny；verify `UNANCHORED`、`index=382`、`covered_end=382`、`total=387`；50 个检查点；最新 `9349f4d...` start 374/end 382/count 8；Merkle 检查点 `de03c60...` start 366/end 374，seq 371 → leaf 5，`proof_verified=true`、`signature_status=VERIFIED`、root `70c45e...`。`frontend/tests/audit-center.test.ts` 22 项覆盖窗口、生命周期、leaf 边界、proof 一致性、结果分离、错误映射、脱敏与空态；`audit-api.test.ts` 4 项覆盖参数；`npm test` 88 passed / 11 files，`npm run typecheck` 与 `npm run build` 通过；四档浏览器 `scrollWidth === clientWidth`、无页面/控制台错误。
+- **安全处理**：原始 JSON 默认折叠；`sanitizeAuditPayload()` 递归删除完整 Token、Authorization、secret、private/HMAC key 等键，保留 `token_fingerprint`/`args_digest`；不把完整 Token、私钥、HMAC 密钥放进 URL、console 或页面。所有验证与检查点操作只读；`POST /api/audit/checkpoint` 不接入页面，进入页面/切换检查点均不自动封存。页面明确说明日志与 AnchorStore 仍处同一主机信任域，不宣称绝对不可篡改。
+- **局限/GAP**：后端事件无 `event_type`；无 seq/时间范围服务端过滤（阶段/seq 仅本页本地）；检查点列表无 `signature_status`；Merkle 409 为签名/root/proof 聚合失败，无法细分；410 当前 Merkle 路由不产生；`OUTCOME_UNKNOWN` 无真实可复现生命周期，仅单测；Hash Chain `VERIFIED/TAMPERED` 未在真实库制造（不篡改生产审计）；verify 的 `checkpoint_id` 可选参数页面未使用；检查点封存 API 存在但本阶段不接入。
+- **影响范围**：`frontend/src/views/AuditCenterView.vue`、`frontend/src/components/audit/*`、`frontend/src/utils/audit-center.ts`、`frontend/src/api/audit.ts`、`frontend/src/api/types.ts`、路由/布局/测试、`API_CONTRACT.md` 第 6 节、`FRONTEND_DESIGN.md` 第 8.5/9/10/12 节、`docs/baseline/phase6/audit-center/`；不修改后端、Dashboard、Authorization 核心逻辑、历史实验数据。
+
 ## TD-021 · Authorization 采用单节点工作区与真实业务状态驱动的四节点流程（2026-12-01）
 
 - **决策**：`/authorization` 改为“01 配置权限 → 02 签发凭证 → 03 密码学验证 → 04 Gateway 调用”四节点导航，页面只渲染当前节点。节点状态由纯函数 `buildWorkflowSteps()` 从真实 `issued/configDirty/issueFailed/issueAcknowledged/verifyState/gatewayAccess/gatewayOutcome` 推导，不按滚动位置、点击次数或本地计时推进。签发成功 01→02；用户主动点击继续 02→03；验签成功 03→04；验签失败停留 03 并保留独立“继续进行 Gateway 负向测试”入口，负向入口只解锁 04，不修改验签状态。Gateway 每次调用仍需二次确认。
