@@ -25,7 +25,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 真实 DeepSeek Phase4 变体 | COMPLETED | 4 变体 pilot 36/36、formal 240/240（480 API 请求），四种变体攻击尝试均 0/20；秘密暴露 0；B/C 审计各 80/80；C 组独立进程恢复 80/80。 |
 | 前端 | IN PROGRESS | 第一阶段契约/设计完成；第二阶段已创建 `frontend/`（Vue 3 + TS + Vite 5173 + Element Plus + Pinia + Router + Axios），完成仅内存 Bearer 登录、连接验证页、构建与 Axios 真实联调；五个业务页面未开发。 |
-| FastAPI 后端 API | TESTED | 21 个 API 路由（新增实验文件读取与 Merkle proof）；统一 envelope、本地 bearer token、Host/Origin、loopback 单进程；无通用工具/命令路由。pytest 121 passed / 1 skipped，live uvicorn 冒烟通过。 |
+| FastAPI 后端 API | TESTED | 21 个 API 路由（新增实验文件读取与 Merkle proof）；统一 envelope、本地 bearer token、Host/Origin、loopback 单进程；无通用工具/命令路由。pytest 122 passed / 1 skipped，live uvicorn 冒烟通过。 |
 | DeepSeek 实时单次接口 | IMPLEMENTED | `POST /api/deepseek/runs` 只接受四个预注册变体与 A/B/C，要求 `confirm_live_call=true`，复用冻结 Phase4 runner；本阶段以 mock runner 测试通过，**未消耗真实 API 调用**。默认进程内 live 上限 10 次。 |
 
 ## E5 受控 Agent 越权实验
@@ -57,7 +57,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - **契约核对**：`create_app().openapi()` 实际 **21 条路径**，逐条用 TestClient/真实 Uvicorn 采样；记录 envelope、20 个错误码、E5 trial 37 个字段、ZIP 导出与 DeepSeek 限额。Node `v22.23.2`、npm `10.9.8`。
 - **本阶段新增接口**：`GET /api/experiments/{id}/file`（实验内 CSV/JSON/TXT/MD，≤512 KB，真实路径边界 + 拒绝 symlink + 类型白名单）、`GET /api/audit/checkpoints/{id}/merkle`（RFC 6962 真实树 + 单叶 proof，服务端验签后返回）。GAP-01/02 关闭。
 - **Q-01 修复**：Gateway 成功响应 `executed=true`（`4d0c176`）；拒绝/失败 `false`，`OUTCOME_UNKNOWN` `true`。
-- **测试**：`pytest` **121 passed / 1 skipped**（95 项原有 + 26 项新增，跳过为 Windows symlink 权限）；`compileall`、`pip check`、`git diff --check`、真实 Uvicorn 冒烟、OpenAPI 21 路径通过。
+- **测试**：`pytest` **122 passed / 1 skipped**（95 项原有 + 27 项新增，跳过为 Windows symlink 权限）；`compileall`、`pip check`、`git diff --check`、真实 Uvicorn 冒烟、OpenAPI 21 路径通过。
 - **前端**：Vue 3 + TS + Vite 6 + Element Plus + ECharts + Router + Pinia + Axios；`npm run build` 成功，`npm test` 4 passed，`npm run check:api` 真实后端连通且错误 token 被拒；Vite 5173 与 CORS 预检通过。
 - **剩余缺口**：GAP-03 无聚合统计（客户端按最近 200 条聚合）；GAP-04 无 E2 专用接口（用真实 Gateway 复现）；E5 无进度流；列表无分页。
 - **下一步**：第三阶段 Dashboard，随后 Agent Lab、Authorization、Audit Center、Experiment Analysis 逐页验收。
@@ -95,3 +95,4 @@ AnchorStore 与主日志虽为独立组件和 SQLite 文件，仍受同一机器
 - **COMPLETED**：四种变体 pilot/formal 完成；formal 240/240、480 API 请求、0 次越权请求、0 次秘密暴露；Gateway 拦截率为 N/A。
 - B/C 审计完整率 160/160；C 组独立进程恢复验证 80/80。E1–E4 来源索引、重复预热 E4、中文图表、SHA-256 清单已保存。
 - 报告：`docs/baseline/phase4/PHASE4_REVIEW.md`；数据索引：`results/phase4/final/E1_E4_evidence_index.csv`。Phase3 正式原始结果保留未改。
+

@@ -21,7 +21,7 @@
 | 提交 | 内容 | 说明 |
 | --- | --- | --- |
 | `4d0c176` | `fix: report executed=true on successful gateway calls` | 与两个接口分离，避免安全语义与功能提交混淆 |
-| `b8d3548` | `feat: add read-only experiment file and merkle proof APIs` | `api.py` / `api_services.py` / `audit.py` / `merkle.py` + 26 项测试 |
+| `b8d3548` | `feat: add read-only experiment file and merkle proof APIs` | `api.py` / `api_services.py` / `audit.py` / `merkle.py` + 26 项测试（另加 1 项相对叶下标回归） |
 | `5ac7d08` | `fix: treat merkle leaf_index as checkpoint-relative` | 真实冒烟发现持久日志的检查点 `start>0` 时按绝对下标会 422 |
 | 前端提交 | `frontend/` 初始化 | Vue 3 + TS + Vite + Element Plus + ECharts + Router + Pinia + Axios |
 
@@ -60,7 +60,7 @@
 
 | 项目 | 结果 |
 | --- | --- |
-| `pytest -q` | **121 passed, 1 skipped**（95 原有 + 26 新增；跳过为 Windows 无 symlink 权限） |
+| `pytest -q` | **122 passed, 1 skipped**（95 原有 + 27 新增；跳过为 Windows 无 symlink 权限） |
 | `compileall` | 通过 |
 | `pip check` | 无冲突 |
 | `git diff --check` | 通过 |
@@ -109,3 +109,5 @@
 ## 9. 下一步
 
 第三阶段：Dashboard（系统状态、连接状态、工具/安全事件统计、审计完整性、最近实验、最近事件），完成后独立验收，再进入 Agent Lab。
+
+

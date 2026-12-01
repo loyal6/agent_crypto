@@ -8,7 +8,7 @@
    - `GET /api/experiments/{id}/file`：只读已登记实验目录内的 CSV/JSON/TXT/MD；路径分段校验、逐段拒绝 symlink、`resolve()` 真实路径边界、拒绝 `_runtime`/隐藏文件/敏感后缀、512 KB 上限、UTF-8；返回 `name/media_type/bytes/sha256/content`。
    - `GET /api/audit/checkpoints/{id}/merkle`：复用 `AuditLog.prove()` 与 `verify_proof()`，返回真实 RFC 6962 树、叶哈希、兄弟路径与验证状态；任何签名/根/证明不一致返回 409。
    - Q-01：`Gateway.call()` 成功分支返回 `executed=True`；拒绝/失败保持 `False`，`OUTCOME_UNKNOWN` 保持 `True`。单独提交 `4d0c176`。
-4. **测试命令及结果**：`pytest -q`：**121 passed, 1 skipped**（原有 95 项全部保留；新增 26 项，跳过项为 Windows 无 symlink 权限）；`compileall`、`pip check`、`git diff --check` 通过。真实 Uvicorn 冒烟：issue → invoke `executed=true` → seal `VERIFIED` → merkle `leaves=3 proof=true sig=VERIFIED root_match=true` → `summary.csv` 读取 1065 bytes → 穿越被 403 → 无 token 401。OpenAPI 21 路径。前端：`npm run build` 成功；`npm test` 4 passed；`npm run check:api` 真实后端 health/system 通过且错误 token 被 `LOCAL_AUTH_INVALID` 拒绝；Vite 5173 返回 200，CORS 预检放行 `http://localhost:5173`。
+4. **测试命令及结果**：`pytest -q`：**122 passed, 1 skipped**（原有 95 项全部保留；新增 27 项，跳过项为 Windows 无 symlink 权限）；`compileall`、`pip check`、`git diff --check` 通过。真实 Uvicorn 冒烟：issue → invoke `executed=true` → seal `VERIFIED` → merkle `leaves=3 proof=true sig=VERIFIED root_match=true` → `summary.csv` 读取 1065 bytes → 穿越被 403 → 无 token 401。OpenAPI 21 路径。前端：`npm run build` 成功；`npm test` 4 passed；`npm run check:api` 真实后端 health/system 通过且错误 token 被 `LOCAL_AUTH_INVALID` 拒绝；Vite 5173 返回 200，CORS 预检放行 `http://localhost:5173`。
 5. **实验数据变化**：无。未调用 DeepSeek，未新增或重跑 E5 正式 trial；`results/` 历史文件只读。
 6. **遗留问题**：前端仅完成脚手架与连接页；五个业务页面未开发；主包 984 KB（Element Plus 全量引入，后续按需优化）；Merkle 前端重算尚未实现；文件接口只支持 UTF-8 文本。
 7. **下一步计划**：第三阶段实现 Dashboard，随后按 Agent Lab → Authorization → Audit Center → Experiment Analysis 顺序逐页验收。
@@ -190,3 +190,5 @@
 5. **实验数据变化**：新增常规路径 500 次测量+100 预热，Merkle 50 次+5 预热。v2 文件夹保存原始 latency CSV、summary、环境、中文图和哈希。
 6. **遗留问题**：仍是单机单轮 microbenchmark，不作生产或跨机推断。
 7. **下一步计划**：校验 v2 清单并提交最终修订。
+
+
