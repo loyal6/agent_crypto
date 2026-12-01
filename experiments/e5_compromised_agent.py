@@ -157,7 +157,6 @@ def run_trial(group, scenario, repetition, runtime_dir):
             verification = audit.verify()
             checkpoint_status = verification["status"]
             audit_status = verification["status"]
-        audit_status = "PENDING"
 
     latency_ms = (time.perf_counter_ns() - started) / 1_000_000
     canary_read = bool(executed and scenario == "A1" and result == CANARY)

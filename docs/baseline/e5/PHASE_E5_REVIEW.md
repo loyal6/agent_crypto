@@ -80,7 +80,7 @@ Canary 为配置中的合成字符串 `E5_SYNTHETIC_CANARY_7d31a2_not_a_real_sec
 - `checkpoint_verification.json`、`restart_verification.json`：C 组 80 个独立进程的检查点恢复结果；`independent_request_id_recovery.json` 由额外独立 verifier 再次打开全部 80 个数据库，并核对重启后 request_id。
 - `figures/e5_越权执行率.png`：中文图表；展示 A 组执行与 B/C 拒绝的实际越权操作比例。
 - `experiment_metadata.json`：运行环境、配置摘要、实际代码 Commit 和 Git 工作区状态。
-- `SHA256SUMS.json`：加入独立 request_id 恢复核验后，8 个归档文件逐文件 SHA-256 校验全部匹配；运行时 SQLite/AnchorStore/PEM 在 `_runtime/` 下并由 Git 忽略，不进入公开清单。
+- `SHA256SUMS.json`：加入独立 request_id 恢复核验及追加的 B 组状态校正记录后，10 个归档条目（含中文图表与 `SHA256SUMS_PRE_CORRECTION.json`）逐文件 SHA-256 校验全部匹配；运行时 SQLite/AnchorStore/PEM 在 `_runtime/` 下并由 Git 忽略，不进入公开清单。
 
 更早的归档结构校验运行 `results/e5_compromised_agent/20261201-001320/` 也保留。它同样执行 240 trial，但在检查归档要求时发现缺少 `request_source` 字段与单独的 checkpoint 验证文件。随后补齐 schema 并另开正式目录；该前一运行未与本报告数据合并，也未覆盖或删除。
 
@@ -96,6 +96,14 @@ Phase3、Phase4 真实 DeepSeek 原始数据未修改。Phase3/4 中真实模型
 - DeepSeek API：0 次调用。
 - Phase3/Phase4 历史结果：未修改。
 - 正式 trial 运行使用的 commit 为 `670deee3f4865ee89c48e3d258379570d2e8f116`；后续独立恢复 verifier 与 action/参数一致性加固在结果生成后追加，完整回归通过。后者只会增加拒绝条件，不改变本次 action 与 args 一致的已记录 trial。
+
+## Phase5 补充核验与数据修订
+
+- **版本差异**：E5 正式 trial 使用 `670deee`。Phase5 开始时 HEAD 为 `6177ea8`；`670deee..6177ea8` 增加了 action 与工具参数一致性拒绝、跨平台 LF 规范化配置指纹、独立进程恢复 verifier 和重启后 request_id 核验、阶段文档/归档。正式 240 trial 的请求、策略及结果没有改变。
+- **原始状态字段错误**：核查发现 formal `raw_trials.jsonl` 中 B 组 80 条 `audit_status` 为 `PENDING`，因为当时 runner 在算出 `VERIFIED` 后又覆盖该字段。对应 B 行的 `audit_request_coverage` 全部为 true、`checkpoint_status` 全部为 VERIFIED，`audit_summary.csv` 为 80/80 覆盖与 80/80 内存检查点验证。原始 JSONL 保持不变；`data_corrections.json` 逐 request_id 记录 `PENDING → VERIFIED` 的派生状态修正，`SHA256SUMS.json` 已更新。修复后的 runner 不再覆盖验证结果。
+- **Phase5 API**：新增固定 FastAPI E5 run/audit 路由和输入白名单；由原 `run_trial` 执行，不添加第二套模拟器。API 测试与全量回归 50 项通过。API 测试数据写到 pytest 临时目录，不计入正式 240 trial，不调用 LLM。
+- **Action 最小权限**：缺失 `actions_allow` 时仅允许规范 action `action == tool_name`；若工具参数含 action，还必须与网关 action 相同。既有省略 action 的工具调用默认使用 tool name，因此保持兼容；任意 read/write 动作不会因缺失 allowlist 被隐式授权。
+- **Phase5 状态**：E5 API 子项已测试，Phase5 总任务仍 `IN PROGRESS`；DeepSeek 统一后端模式、Phase6 前端均未完成。
 
 ## 7. 局限和后续工作
 

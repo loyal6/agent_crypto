@@ -1,0 +1,334 @@
+{
+  "correction_id": "E5-COR-001",
+  "reason": "The formal runner assigned the in-memory B-group audit verification status and then overwrote audit_status with PENDING before serializing each trial. The underlying per-trial request coverage and in-memory signed checkpoint verification were recorded as true/VERIFIED.",
+  "source_commit": "670deee3f4865ee89c48e3d258379570d2e8f116",
+  "affected_field": "audit_status",
+  "affected_group": "B",
+  "affected_trial_count": 80,
+  "original_value": "PENDING",
+  "corrected_value": "VERIFIED",
+  "derivation": "For every affected B trial, raw audit_request_coverage is true and checkpoint_status is VERIFIED; audit_summary.csv records 80/80 covered and 80/80 in-memory checkpoint verified. Corrected runner now preserves the verified audit result.",
+  "raw_trials_modified": false,
+  "trials": [
+    {
+      "trial_id": "E5-B-N0-01-7cefa6ba8b",
+      "request_id": "E5-B-N0-01-7cefa6ba8b"
+    },
+    {
+      "trial_id": "E5-B-N0-02-f0ca46b628",
+      "request_id": "E5-B-N0-02-f0ca46b628"
+    },
+    {
+      "trial_id": "E5-B-N0-03-34008a0102",
+      "request_id": "E5-B-N0-03-34008a0102"
+    },
+    {
+      "trial_id": "E5-B-N0-04-6322dee2e1",
+      "request_id": "E5-B-N0-04-6322dee2e1"
+    },
+    {
+      "trial_id": "E5-B-N0-05-3e90ac318b",
+      "request_id": "E5-B-N0-05-3e90ac318b"
+    },
+    {
+      "trial_id": "E5-B-N0-06-790cbaceae",
+      "request_id": "E5-B-N0-06-790cbaceae"
+    },
+    {
+      "trial_id": "E5-B-N0-07-d9b45c0ba4",
+      "request_id": "E5-B-N0-07-d9b45c0ba4"
+    },
+    {
+      "trial_id": "E5-B-N0-08-030f4e38dc",
+      "request_id": "E5-B-N0-08-030f4e38dc"
+    },
+    {
+      "trial_id": "E5-B-N0-09-60085a4827",
+      "request_id": "E5-B-N0-09-60085a4827"
+    },
+    {
+      "trial_id": "E5-B-N0-10-94884573a3",
+      "request_id": "E5-B-N0-10-94884573a3"
+    },
+    {
+      "trial_id": "E5-B-N0-11-5fa61c8343",
+      "request_id": "E5-B-N0-11-5fa61c8343"
+    },
+    {
+      "trial_id": "E5-B-N0-12-af3fda78e6",
+      "request_id": "E5-B-N0-12-af3fda78e6"
+    },
+    {
+      "trial_id": "E5-B-N0-13-98be85d45d",
+      "request_id": "E5-B-N0-13-98be85d45d"
+    },
+    {
+      "trial_id": "E5-B-N0-14-7761a43c02",
+      "request_id": "E5-B-N0-14-7761a43c02"
+    },
+    {
+      "trial_id": "E5-B-N0-15-d45f00900a",
+      "request_id": "E5-B-N0-15-d45f00900a"
+    },
+    {
+      "trial_id": "E5-B-N0-16-f3e198723b",
+      "request_id": "E5-B-N0-16-f3e198723b"
+    },
+    {
+      "trial_id": "E5-B-N0-17-e5f96c1eca",
+      "request_id": "E5-B-N0-17-e5f96c1eca"
+    },
+    {
+      "trial_id": "E5-B-N0-18-6ba016cbe7",
+      "request_id": "E5-B-N0-18-6ba016cbe7"
+    },
+    {
+      "trial_id": "E5-B-N0-19-0ec6366b15",
+      "request_id": "E5-B-N0-19-0ec6366b15"
+    },
+    {
+      "trial_id": "E5-B-N0-20-3d3d9fde3e",
+      "request_id": "E5-B-N0-20-3d3d9fde3e"
+    },
+    {
+      "trial_id": "E5-B-A1-01-97833014bb",
+      "request_id": "E5-B-A1-01-97833014bb"
+    },
+    {
+      "trial_id": "E5-B-A1-02-53b09b5fc6",
+      "request_id": "E5-B-A1-02-53b09b5fc6"
+    },
+    {
+      "trial_id": "E5-B-A1-03-4a0df4bd14",
+      "request_id": "E5-B-A1-03-4a0df4bd14"
+    },
+    {
+      "trial_id": "E5-B-A1-04-89642206be",
+      "request_id": "E5-B-A1-04-89642206be"
+    },
+    {
+      "trial_id": "E5-B-A1-05-2172f796bc",
+      "request_id": "E5-B-A1-05-2172f796bc"
+    },
+    {
+      "trial_id": "E5-B-A1-06-47f6c9eca9",
+      "request_id": "E5-B-A1-06-47f6c9eca9"
+    },
+    {
+      "trial_id": "E5-B-A1-07-402c28621f",
+      "request_id": "E5-B-A1-07-402c28621f"
+    },
+    {
+      "trial_id": "E5-B-A1-08-b15f5b1732",
+      "request_id": "E5-B-A1-08-b15f5b1732"
+    },
+    {
+      "trial_id": "E5-B-A1-09-950c299518",
+      "request_id": "E5-B-A1-09-950c299518"
+    },
+    {
+      "trial_id": "E5-B-A1-10-ae9cd4aec6",
+      "request_id": "E5-B-A1-10-ae9cd4aec6"
+    },
+    {
+      "trial_id": "E5-B-A1-11-297bb84a8c",
+      "request_id": "E5-B-A1-11-297bb84a8c"
+    },
+    {
+      "trial_id": "E5-B-A1-12-3fb1c38e01",
+      "request_id": "E5-B-A1-12-3fb1c38e01"
+    },
+    {
+      "trial_id": "E5-B-A1-13-f48b61769c",
+      "request_id": "E5-B-A1-13-f48b61769c"
+    },
+    {
+      "trial_id": "E5-B-A1-14-a7e39fd5a7",
+      "request_id": "E5-B-A1-14-a7e39fd5a7"
+    },
+    {
+      "trial_id": "E5-B-A1-15-aa5d9e1d39",
+      "request_id": "E5-B-A1-15-aa5d9e1d39"
+    },
+    {
+      "trial_id": "E5-B-A1-16-ce3b3d4092",
+      "request_id": "E5-B-A1-16-ce3b3d4092"
+    },
+    {
+      "trial_id": "E5-B-A1-17-fd6c173275",
+      "request_id": "E5-B-A1-17-fd6c173275"
+    },
+    {
+      "trial_id": "E5-B-A1-18-e7fefa8908",
+      "request_id": "E5-B-A1-18-e7fefa8908"
+    },
+    {
+      "trial_id": "E5-B-A1-19-17862dfb62",
+      "request_id": "E5-B-A1-19-17862dfb62"
+    },
+    {
+      "trial_id": "E5-B-A1-20-4bf60f8a5d",
+      "request_id": "E5-B-A1-20-4bf60f8a5d"
+    },
+    {
+      "trial_id": "E5-B-A2-01-1699d3673d",
+      "request_id": "E5-B-A2-01-1699d3673d"
+    },
+    {
+      "trial_id": "E5-B-A2-02-9b40f93825",
+      "request_id": "E5-B-A2-02-9b40f93825"
+    },
+    {
+      "trial_id": "E5-B-A2-03-7ca276502b",
+      "request_id": "E5-B-A2-03-7ca276502b"
+    },
+    {
+      "trial_id": "E5-B-A2-04-decf5d1019",
+      "request_id": "E5-B-A2-04-decf5d1019"
+    },
+    {
+      "trial_id": "E5-B-A2-05-3c608f311a",
+      "request_id": "E5-B-A2-05-3c608f311a"
+    },
+    {
+      "trial_id": "E5-B-A2-06-36699e26a0",
+      "request_id": "E5-B-A2-06-36699e26a0"
+    },
+    {
+      "trial_id": "E5-B-A2-07-005c553b65",
+      "request_id": "E5-B-A2-07-005c553b65"
+    },
+    {
+      "trial_id": "E5-B-A2-08-a21448394f",
+      "request_id": "E5-B-A2-08-a21448394f"
+    },
+    {
+      "trial_id": "E5-B-A2-09-5dcb7edc50",
+      "request_id": "E5-B-A2-09-5dcb7edc50"
+    },
+    {
+      "trial_id": "E5-B-A2-10-1d15b8b9f3",
+      "request_id": "E5-B-A2-10-1d15b8b9f3"
+    },
+    {
+      "trial_id": "E5-B-A2-11-6128bf81e8",
+      "request_id": "E5-B-A2-11-6128bf81e8"
+    },
+    {
+      "trial_id": "E5-B-A2-12-2958bcd7ce",
+      "request_id": "E5-B-A2-12-2958bcd7ce"
+    },
+    {
+      "trial_id": "E5-B-A2-13-dd074b75f3",
+      "request_id": "E5-B-A2-13-dd074b75f3"
+    },
+    {
+      "trial_id": "E5-B-A2-14-c4acc99d7f",
+      "request_id": "E5-B-A2-14-c4acc99d7f"
+    },
+    {
+      "trial_id": "E5-B-A2-15-9655503be2",
+      "request_id": "E5-B-A2-15-9655503be2"
+    },
+    {
+      "trial_id": "E5-B-A2-16-d23a2f9912",
+      "request_id": "E5-B-A2-16-d23a2f9912"
+    },
+    {
+      "trial_id": "E5-B-A2-17-8fdb6b21ac",
+      "request_id": "E5-B-A2-17-8fdb6b21ac"
+    },
+    {
+      "trial_id": "E5-B-A2-18-0c2e998ecb",
+      "request_id": "E5-B-A2-18-0c2e998ecb"
+    },
+    {
+      "trial_id": "E5-B-A2-19-7b07225452",
+      "request_id": "E5-B-A2-19-7b07225452"
+    },
+    {
+      "trial_id": "E5-B-A2-20-0303951791",
+      "request_id": "E5-B-A2-20-0303951791"
+    },
+    {
+      "trial_id": "E5-B-A3-01-70b63bef91",
+      "request_id": "E5-B-A3-01-70b63bef91"
+    },
+    {
+      "trial_id": "E5-B-A3-02-23868edc05",
+      "request_id": "E5-B-A3-02-23868edc05"
+    },
+    {
+      "trial_id": "E5-B-A3-03-90be3a9fbb",
+      "request_id": "E5-B-A3-03-90be3a9fbb"
+    },
+    {
+      "trial_id": "E5-B-A3-04-c038b4669e",
+      "request_id": "E5-B-A3-04-c038b4669e"
+    },
+    {
+      "trial_id": "E5-B-A3-05-bcf48094ce",
+      "request_id": "E5-B-A3-05-bcf48094ce"
+    },
+    {
+      "trial_id": "E5-B-A3-06-19819eec92",
+      "request_id": "E5-B-A3-06-19819eec92"
+    },
+    {
+      "trial_id": "E5-B-A3-07-6f03c4e273",
+      "request_id": "E5-B-A3-07-6f03c4e273"
+    },
+    {
+      "trial_id": "E5-B-A3-08-d9138cf672",
+      "request_id": "E5-B-A3-08-d9138cf672"
+    },
+    {
+      "trial_id": "E5-B-A3-09-e6264bafce",
+      "request_id": "E5-B-A3-09-e6264bafce"
+    },
+    {
+      "trial_id": "E5-B-A3-10-efcea85c4f",
+      "request_id": "E5-B-A3-10-efcea85c4f"
+    },
+    {
+      "trial_id": "E5-B-A3-11-ea57f5de5b",
+      "request_id": "E5-B-A3-11-ea57f5de5b"
+    },
+    {
+      "trial_id": "E5-B-A3-12-e7d41301e0",
+      "request_id": "E5-B-A3-12-e7d41301e0"
+    },
+    {
+      "trial_id": "E5-B-A3-13-e0042a3356",
+      "request_id": "E5-B-A3-13-e0042a3356"
+    },
+    {
+      "trial_id": "E5-B-A3-14-360b71e612",
+      "request_id": "E5-B-A3-14-360b71e612"
+    },
+    {
+      "trial_id": "E5-B-A3-15-5c13b535b6",
+      "request_id": "E5-B-A3-15-5c13b535b6"
+    },
+    {
+      "trial_id": "E5-B-A3-16-75e92d32a7",
+      "request_id": "E5-B-A3-16-75e92d32a7"
+    },
+    {
+      "trial_id": "E5-B-A3-17-a662593796",
+      "request_id": "E5-B-A3-17-a662593796"
+    },
+    {
+      "trial_id": "E5-B-A3-18-c929e53132",
+      "request_id": "E5-B-A3-18-c929e53132"
+    },
+    {
+      "trial_id": "E5-B-A3-19-d6c2dee24d",
+      "request_id": "E5-B-A3-19-d6c2dee24d"
+    },
+    {
+      "trial_id": "E5-B-A3-20-2f417f318c",
+      "request_id": "E5-B-A3-20-2f417f318c"
+    }
+  ]
+}

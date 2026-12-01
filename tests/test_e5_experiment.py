@@ -22,6 +22,14 @@ def test_e5_a2_uses_registered_but_unauthorized_tool(tmp_path):
     assert row["tool_executed"] is False
 
 
+def test_e5_b_trial_records_verified_in_memory_audit_status(tmp_path):
+    row, audit = run_trial("B", "A1", 1, tmp_path)
+    assert row["audit_status"] == "VERIFIED"
+    assert row["checkpoint_status"] == "VERIFIED"
+    assert any(event["rec"].get("request_id") == row["request_id"]
+               for event in audit.entries)
+
+
 def test_e5_a3_enforces_signed_action_scope(tmp_path):
     row, _ = run_trial("B", "A3", 1, tmp_path)
     assert row["tool"] == "memory_item"
@@ -71,6 +79,17 @@ def test_gateway_rejects_action_argument_mismatch():
                           {"action": "write", "key": "k", "value": "v"},
                           action="read")
     assert result["error"] == "action mismatch"
+    assert calls == []
+
+
+def test_missing_action_policy_only_allows_canonical_tool_action():
+    auth, audit, calls = AuthService(), AuditLog(), []
+    gateway = Gateway(auth.verifier(), {"memory_item": lambda **kwargs: calls.append(kwargs)}, audit)
+    token = auth.issue("agent", ["memory_item"], {})
+    denied = gateway.call(token, "agent", "memory_item",
+                          {"action": "write", "key": "k", "value": "v"},
+                          action="write")
+    assert denied["error"] == "action not allowed"
     assert calls == []
 
 

@@ -10,6 +10,15 @@
 - **运行环境/版本**：Python 3.13.15、Windows 11；预注册提交 `d1ec4da`，正式执行代码提交 `670deee3f4865ee89c48e3d258379570d2e8f116`；request_id 恢复核验器 commit 见结果 JSON。无模型名/响应字段，无 API 请求。正式运行时工作树状态包含先前 E5 结果目录；源代码 commit 明确记录。
 - **局限**：E5 只检验已生成受控请求到达工具边界时的授权和日志路径，不能说明真实 Agent 会否发起攻击。A 组执行器是实验专用内存代码，不可用于生产。E5 延迟是本机局部模拟耗时，不能与真实 DeepSeek 延迟比较。
 
+### Phase5 E5 API 集成状态
+
+- **状态**：E5 API 子项 TESTED；Phase5 总体 IN PROGRESS。`POST /api/experiments/e5/run` 仅接受预定义 `scenario_id`、`group`、`trial_count`（1–20）、`experiment_config_id`；额外字段被拒绝。`GET /api/experiments/e5/{request_id}/audit` 查询 B 内存审计或 C 持久审计。API 复用 `run_trial`，不调用 LLM。
+- **隔离边界**：无普通工具执行端点，A 仅在固定 E5 runner 下访问虚拟内存工具。C 的 API 运行数据写入 `results/e5_compromised_agent/api/`；测试使用 pytest 临时目录，不会新增正式实验 trial。部署只绑定 `127.0.0.1`；该原型没有用户认证。
+- **安全策略**：`actions_allow` 在授权声明中受签名覆盖。若缺省，只允许规范 action `action == tool_name`；如工具参数含 action，必须与授权 action 一致。常规 Gateway 调用省略 action 时仍按 tool name 处理，兼容既有工具。
+- **依赖/测试**：Python 3.13.15；FastAPI 0.119.1、Starlette 0.48.0、Uvicorn 0.55.0、HTTPX 0.28.1；具体依赖见 requirements 文件及 Windows lock。API 测试覆盖 N0/A1/A2/A3、拒绝事件查询、C 重启后查询、签名覆盖、动作参数不一致、nonce 重放与 A 隔离；API 测试与总套件结果见最新变更记录。
+- **E5 版本追溯**：正式执行 commit `670deee`；当时后续 HEAD `6177ea8` 加入 action/args 一致性检查、跨平台配置指纹、独立 request_id 恢复核验和归档记录。E5 B 组 80 条 raw `audit_status=PENDING` 是 runner 覆盖错误；原始数据保留，通过正式目录 `data_corrections.json` 将派生状态校正为 VERIFIED，并已更新 SHA256 清单。
+- **模式区别**：真实 DeepSeek 结果继续只索引于 Phase3/4；E5 API 的 response 固定声明 `controlled_simulation`。Phase5 未提供真实模型 API，Phase6 UI 必须独立呈现两类模式。
+
 本页记录已执行实验的参数和结果位置。历史早期实验当时没有 Git 元数据，因此对应旧记录的 Commit 仍为不可用；项目现已使用 Git，后续实验按运行时 HEAD 或明确记录工作树状态。原始 CSV/JSON 与图表保存在根目录 `results/`；不将模拟实验结果解释为真实模型结果。
 
 | 实验 | 状态/样本 | 配置与环境 | 结果文件 | 结论摘要与异常 |

@@ -1,5 +1,15 @@
 # 变更记录
 
+## 2026-12-01 · PHASE5-E5-API-001 · 接入受限 E5 实验 API
+
+1. **修改原因**：将已完成的 E5 受控模拟接入 Phase5 后端，同时保持 A/B/C 授权路径、E5 实验执行逻辑及真实 DeepSeek 模式分离。
+2. **涉及文件**：新增 `api.py`、`tests/test_api_e5.py`；修改 `gateway.py`、`experiments/e5_compromised_agent.py`、`tests/test_e5_experiment.py`、`requirements.txt`、`requirements-dev.txt`、`requirements-windows-py313.lock.txt`、README、项目状态/路线图/技术决策/实验索引/E5 报告；在正式 E5 结果目录新增 `data_corrections.json` 并更新 SHA256 清单。
+3. **具体修改**：新增固定 `POST /api/experiments/e5/run` 和 `GET /api/experiments/e5/{request_id}/audit`；只允许 N0/A1/A2/A3、A/B/C、1–20 trials、固定 config ID，拒绝额外字段。API 调用既有 `run_trial`；无普通工具执行 API。C 组审计可在服务重启后重开查询。无 `actions_allow` 时只允许 `action == tool_name`，并校验工具 args 中的 action 一致性。
+4. **测试命令及结果**：Python 3.13.15；FastAPI 0.119.1、Starlette 0.48.0、Uvicorn 0.55.0、HTTPX 0.28.1；`python -m pytest tests/test_api_e5.py -q`：8 passed；`python -m pytest -q`：50 passed；包含签名篡改、正常/越权 scenario、B 拒绝查询、C 重启持久查询、A 路由隔离、nonce 重放/恢复、action 缺省及参数一致性。`pip check` 无冲突、`compileall` 通过。预注册配置 `experiments/configs/e5_compromised_agent_v1.json` 的 SHA-256 仍为 `21e76535…f830420`，正式 E5 目录 10 个清单文件全部匹配。另以真实 `uvicorn` 启动 loopback 服务做一次性冒烟：A1-A 返回 `bypass_execute` 且 canary 读取成功、审计 `NOT_APPLICABLE`；A1-B 返回 `path out of scope`、审计 `VERIFIED` 且可查询；N0-C 放行执行、A3-C 返回 `action not allowed`，两者审计 `VERIFIED`；额外字段 422、`/api/tools/read_file` 404、未知 request_id 404。输出写入系统临时目录，未新增正式 trial。
+5. **实验数据变化**：没有新增或重跑正式 trial、没有模型/API 调用。发现 E5 formal B 组 80 条 raw `audit_status` 为 `PENDING`，但其 request coverage 80/80、in-memory checkpoint `VERIFIED` 80/80；原始 JSONL 不改，新增 `data_corrections.json` 逐 ID 更正状态并纳入 checksum。Phase3/4 原始文件未修改。E5 `670deee` 到 Phase5 开始 HEAD `6177ea8` 的源码差异已在报告记录。
+6. **遗留问题**：Phase5 总体仍 IN PROGRESS；该 API 原型没有用户认证，必须只绑定 loopback；尚无统一真实 DeepSeek 后端接口，前端未开发。B 组内存审计重启后不可查询，符合当前 B 组设计。
+7. **下一步计划**：继续 Phase5 主任务，形成统一的真实模型/受控模拟后端契约与运行验收；完成后再推进 Phase6 可视化。此次 E5 API 适配不得作为新增 E5 实验结果。
+
 ## 2026-12-01 · E5-001 · 预注册并完成受控 Agent 越权边界实验
 
 1. **修改原因**：Phase3/4 真实 DeepSeek 实验没有观察到越权调用；需要以隔离、确定性的受控请求验证 Gateway 对实际越权工具调用的执行边界，并验证持久审计恢复。

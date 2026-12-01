@@ -1,10 +1,21 @@
 # 技术决策记录
 
+## TD-014 · Phase5 固定 E5 API 与 Action 最小权限（2026-12-01）
+
+- **决策**：FastAPI 只开放 `POST /api/experiments/e5/run` 与 request_id audit 查询。run 请求仅接收 `scenario_id`、`group`、`trial_count`、`experiment_config_id` 四个字段；scenario/group/config 均为固定枚举，trial_count 限制 1–20，Pydantic 拒绝额外字段。API 直接复用 `experiments.e5_compromised_agent.run_trial`；不提供任意工具、Python 文件、路径或命令调用。
+- **A 组边界**：A 只能通过固定 E5 route 调用隔离内存执行器；应用没有 `/api/tools/*` 或普通 Agent 工具路由。部署文档仅建议 loopback。
+- **Action 缺省策略**：当签名约束缺少 `actions_allow` 时，只允许规范 action `action == tool_name`，工具 args 如含 `action` 必须和已授权 action 一致。旧调用省略 action 参数时 Gateway 默认 action 为 tool_name，保持既有正常工具调用兼容；缺省不再隐式授权任意 read/write 等动作。
+- **模式隔离**：E5 response 带 `mode=controlled_simulation` 与 `real_llm_api_calls=0`；真实 DeepSeek 实验不复用此 run route。B 组 audit 在进程内查询，C 组经固定 run index 从持久数据库重开验证；A 无 audit。
+- **与 E5 正式运行版本的差异**：formal trial 使用 `670deee`；当时 Gateway 没有 action/args 字段一致性检查，E5 的 240 个 trial 中顶层 action 与 args 一致。`670deee..6177ea8` 加入该检查、LF 规范化 config hash、独立恢复/重启 request_id 核验与归档文档/数据；后续 Phase5 又加 API 路由、依赖及 action 缺省最小权限。原 240 trial 不重跑、不混为 API 测试数据。
+- **数据修订**：发现旧 runner 把 B 组已验证的 `audit_status` 覆盖回 `PENDING`；原始 JSONL 不改，添加 `data_corrections.json` 逐请求记录更正及证据，并更新 SHA256 清单。
+- **局限**：该 API 是课程原型，无用户认证/授权中间件；应仅绑定本机 loopback，不得作为公开服务。C 的 AnchorStore 仍为本机信任域。Phase5 总体验收保持 IN PROGRESS。
+- **影响范围**：`api.py`、`gateway.py`、E5 runner、依赖/锁文件、测试与动态文档。
+
 ## TD-013 · E5 受控攻击边界及 nonce/action 授权扩展（2026-12-01）
 
 - **决策**：E5 使用独立内存执行器模拟 A 组；B/C 请求统一经过 Gateway。AuthService 新签发的签名令牌带随机 nonce；Gateway 在现有单进程锁内拒绝已消费 nonce，并在持久授权事件中记录已验证 nonce，以支持重启恢复。动作权限通过可选的 `constraints[tool].actions_allow` 限制；当工具 args 中也有 action 时，要求它与被授权 action 一致。
 - **备选方案**：仅在实验 runner 中硬编码拒绝逻辑；将 A 组也路由到 Gateway；将一次性 nonce 放在 Gateway 外部而不持久化。
-- **选择原因**：硬编码无法验证真实 Gateway 边界；A 必须保持独立无防护基线；锁内消费和持久审计事件沿用现有原子执行及恢复路径。action allowlist 不设置时保留旧调用行为。
+- **选择原因**：硬编码无法验证真实 Gateway 边界；A 必须保持独立无防护基线；锁内消费和持久审计事件沿用现有原子执行及恢复路径。后续 TD-014 明确无 actions_allow 时只保留规范 tool-name action。
 - **依据**：实现前源代码检查显示令牌没有 nonce，Gateway 未消费 nonce，也没有动作级授权。新增 nonce 重放、重启恢复、动作拒绝和 action 参数不一致测试；最终全套 40 项 pytest 通过。E5 240 trial 中 B/C 拒绝全部 60 个模拟越权请求。
 - **局限**：nonce 消费目前仅对单 Gateway 进程锁提供原子性；不同进程之间没有共享事务。E5 是确定性模拟，不代表真实模型攻击倾向。
 - **影响范围**：`auth_service.py`、`gateway.py`、审计事件记录、E5 实验配置/runner 和相关测试。

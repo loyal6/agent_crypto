@@ -101,6 +101,13 @@ class Gateway:
         if (action_constraint is not None and "action" in args
                 and args["action"] != action):
             raise TokenError("action mismatch")
+        if action_constraint is None:
+            # Backwards-compatible default: a tool may perform its canonical
+            # tool-named action, but no additional operation is implicitly granted.
+            if action != tool:
+                raise TokenError("action not allowed")
+            if "action" in args and args["action"] != action:
+                raise TokenError("action mismatch")
         if nonce in self.consumed_nonces:
             raise TokenError("nonce replay")
         if not isinstance(action, str) or not action:

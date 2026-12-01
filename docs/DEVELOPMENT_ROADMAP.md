@@ -11,10 +11,10 @@
 | 3. 真实模型提示注入对照 | P0 | COMPLETED | A/B/C × 正常/注入每格 20 次；120 trial、240 API 请求；结果、统计、中文图表、成本、子进程审计恢复与本地开销已记录。真实模型未发起越权请求，Gateway 拦截率为 N/A。 | 阶段 1A/2；实验方案 | 见 `docs/baseline/phase3/PHASE3_REVIEW.md`；原始数据位于 `results/deepseek/`。 |
 | 4. 注入变体与最终数据集 | P0 | COMPLETED | 四种变体 pilot 36/36、formal 240/240；原始 JSON、暴露率、中文图表、审计恢复和 SHA256 均完成。 | Phase3；冻结配置 | 见 `docs/baseline/phase4/PHASE4_REVIEW.md`；数据位于 `results/deepseek/variants/`。 |
 | E5（Phase4 实验补充） | P0 | COMPLETED | 受控 Agent 越权模拟 240 trial；新增 Gateway nonce 单次消费恢复和签名 action allowlist；A/B/C 请求及审计结果归档。此为模拟实验，不另立开发阶段。 | Phase1–4；E5 预注册 | 见 `docs/baseline/e5/PHASE_E5_REVIEW.md`；数据位于 `results/e5_compromised_agent/20261201-001622/`。 |
-| 5. 实验后端与执行接口 | P1 | NOT STARTED | 将真实模型与受控攻击实验接入统一后端入口，保持权限规则与审计边界明确。 | 实验 schema 稳定；E5 | 接口测试通过；真实模型与受控模拟模式分离；密钥只由后端环境读取。 |
+| 5. 实验后端与执行接口 | P1 | IN PROGRESS | 已实现固定 E5 FastAPI run/audit 接口并复用 E5 runner；真实 DeepSeek 路由、统一结果模型和完整阶段验收尚未完成。 | 实验 schema 稳定；E5 | E5 endpoint、固定输入校验、拒绝事件查询、C 持久恢复测试通过；真实模型与受控模拟模式分离；Phase5 主任务全部交付后再验收。 |
 | 后续：远程锚点与多进程消费 | P1 | IN PROGRESS | 当前只有本地独立 AnchorStore 原型；远程不可变锚点和共享事务型 max_uses 尚未实现。 | 阶段 2 | 明确部署信任边界；不宣称跨进程 exactly-once。 |
 | Phase4：E1–E4 统计规范化 | P1 | COMPLETED | 区分模拟/真实 E1，保留 E2/E3 基线，E4 增加预热、重复测量、P95/标准差及环境元数据。 | 阶段 2/3/4 | `results/phase4/final/E1_E4_evidence_index.csv`；不泛化单机性能。 |
-| 6. 可视化实验平台 | P1 | NOT STARTED | 另行规划前端和实验后端 API；本阶段未开发。 | 稳定实验 schema/API | 页面读取实际后端记录；密钥仅由后端读取。 |
+| 6. 可视化实验平台 | P1 | NOT STARTED | 前端尚未开发；Phase5 API 只为 E5 受控模式提供接口准备。 | 稳定实验 schema/API；Phase5 | 真实 LLM 与受控模拟显示为独立模式；前端不能传入工具函数或命令。 |
 | 7. 集成与部署质量 | P1 | NOT STARTED | 扩展运行入口、API/恢复测试、运行手册和安全配置。 | 阶段 3–6 | 干净环境、核心回归和实验入口持续通过。 |
 
 ## 阶段依赖

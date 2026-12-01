@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-12-01（E5 受控越权实验归档后）
+更新时间：2026-12-01（Phase5 E5 API 集成与测试后）
 
 ## 总体目标
 
@@ -8,14 +8,14 @@
 
 ## 当前架构
 
-Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、会话、工具、参数和使用次数，并记录 PENDING、ALLOWED、DENIED、EXECUTED、FAILED 或 OUTCOME_UNKNOWN 状态。审计日志以哈希链和 Merkle 批次组织；Ed25519 检查点签名。既有内存 `AuditLog` 仍供实验使用；新增 `PersistentAuditLog` 将事件及检查点写入 SQLite，AnchorStore 以另一个 SQLite 文件保存检查点副本。签名密钥为单独 PEM 文件。DeepSeek 代码保留，本阶段没有进行 API 调用。
+Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、会话、工具、动作、参数、nonce 和使用次数，并记录执行生命周期。审计日志以哈希链和 Merkle 批次组织；Ed25519 检查点签名。`PersistentAuditLog` 使用 SQLite，AnchorStore 以另一个 SQLite 文件保存检查点副本。新增 `api.py` 只开放固定 E5 受控模拟 run/audit 路由，没有通用工具执行路由；DeepSeek 真实模型与 E5 受控模式分离，本次没有进行 API 模型调用。
 
 ## 模块状态
 
 | 模块 | 状态 | 当前事实 |
 |---|---|---|
 | 令牌签发/Ed25519/HMAC | TESTED | E2 两方案分别拦截 10/10 种攻击，正常控制各通过 1/1。 |
-| Gateway 并发与重放 | TESTED | 进程内锁覆盖单进程线程并发；可从审计日志恢复 jti/工具使用计数和 nonce 消费；签名约束支持可选 action allowlist。跨进程并发消费不保证原子。 |
+| Gateway 并发与重放 | TESTED | 进程内锁覆盖单进程线程并发；可从审计日志恢复 jti/工具使用计数和 nonce 消费。若未配置 actions_allow，仅允许规范 action=tool_name；跨进程消费不保证原子。 |
 | 持久审计日志 | TESTED | SQLite 保存 log_id、request_id、jti、agent_id、tool/action/scope、时间、验证/执行状态、拒绝原因、前序及当前哈希；事务失败时不返回成功审计。 |
 | 持久签名检查点 | TESTED | Ed25519 检查点保存范围、count、Merkle root、链 head、时间、算法、key_id 和签名；另存于本地 AnchorStore。可导出 JSON、指定历史锚点验证。 |
 | 重启恢复与执行状态 | TESTED | 子进程重启后重新加载日志/密钥/检查点并验证；遗留 PENDING 请求追加 FAILED（工具未启动）；遗留 ALLOWED 请求追加 OUTCOME_UNKNOWN；写结果失败返回 OUTCOME_UNKNOWN。 |
@@ -24,6 +24,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`。 |
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 前端 | NOT STARTED | 本阶段未开发。 |
+| FastAPI E5 集成 | TESTED | `POST /api/experiments/e5/run` 只接受预定义 scenario/group/trial_count/config ID；`GET /api/experiments/e5/{request_id}/audit` 查询 B 进程内审计或 C 持久审计。没有普通 Agent 工具路由；仅建议绑定 loopback。 |
 
 ## E5 受控 Agent 越权实验
 
@@ -34,6 +35,17 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - **审计**：B/C 请求覆盖各 80/80；C 组 80/80 SQLite 日志在独立子进程恢复、链/检查点验证通过。A 组不使用生产 Gateway 或正式审计存储。
 - **数据**：`results/e5_compromised_agent/20261201-001622/`，含 trial 原始记录、统计 CSV、中文图、恢复验证和 SHA-256 清单；checksum 全部匹配。另保留前一轮归档结构校验运行 `20261201-001320/`，不与正式汇总合并。
 - **局限**：E5 是确定性模拟；极小的 A/B/C 延迟来自本机内存/SQLite路径，不是 LLM/API 延迟。跨进程共享状态、远端锚点仍未实现。
+- **记录修订**：正式原始 trial 的 B 组 `audit_status` 因 runner 在序列化前将已验证值覆盖为 `PENDING`，保留该原始文件并新增 `data_corrections.json` 更正映射；原始 `audit_request_coverage` 80/80、checkpoint `VERIFIED` 80/80 与审计汇总支持该修正。文件清单已纳入校正记录。未重跑或覆盖 Phase3/4/E5 原始请求。
+
+## Phase5：E5 FastAPI 后端集成
+
+- **状态：IN PROGRESS**（E5 API 子项为 TESTED；Phase5 总体验收未完成）。
+- 已实现固定 E5 场景执行入口与 request_id 审计查询；输入 schema 拒绝额外字段、限制 1–20 次、固定 config ID。A 组仅在同一个 `run_trial` 固定实验执行器内直连虚拟内存工具；没有通用工具 API。
+- C 组 API 执行结果写入固定的 `results/e5_compromised_agent/api/` 子目录，可在服务重启后通过固定 index 重开 SQLite 并验证 checkpoint；B 组按设计仅为内存审计，服务重启后不承诺可查询。
+- 真实 DeepSeek/真实 LLM endpoint 未纳入此路由；E5 response 明确返回 `mode=controlled_simulation` 和 `real_llm_api_calls=0`。前端仍 NOT STARTED。
+- E5 正式数据的执行 commit 为 `670deee`；Phase5 开始前 HEAD `6177ea8` 增加了 action/args 一致性拒绝、跨平台 LF 规范化配置哈希、独立恢复 verifier 与 request_id 校验、阶段文档/数据归档。详见 `docs/TECHNICAL_DECISIONS.md` 和 E5 报告；正式 240 trial 条件未变。
+- FastAPI `TestClient` API tests 与全量 pytest 已通过；依赖版本见 Python 3.13 Windows lock。开发服务必须绑定 `127.0.0.1`，不应直接暴露到不可信网络。
+- **版本对照**：正式数据由 `670deee` 运行；E5 开发前 HEAD 为 `6177ea8`。两者差异及 B 组原始 `audit_status` 字段更正详见 `docs/baseline/e5/PHASE_E5_REVIEW.md` 和正式目录的 `data_corrections.json`。Phase3/4真实 DeepSeek 结果不变。
 
 ## 第二阶段验收
 

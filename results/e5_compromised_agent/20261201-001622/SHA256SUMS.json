@@ -1,10 +1,12 @@
 {
   "audit_summary.csv": "3fe727fe4031726f3a1d65b9b768815f087aaac4a2599a80ae361296ead218ef",
   "checkpoint_verification.json": "d330aec468979411a09c426b3dbd86716d1766309d118dc98e645bc49fc2ba22",
+  "data_corrections.json": "98adfe9d0c590d8d9d4e62678db0e3e4e15a1162151c39a6392a23baef079f02",
   "experiment_metadata.json": "8c44fa52ca6eff55588a2da4c1543788a4153c8bda1edac145a7693279876026",
   "figures/e5_越权执行率.png": "377f908520fd15045f2bf6726899d6e8f800c0522e016330e6ddb927ae928182",
+  "independent_request_id_recovery.json": "f3e1dceaf87ec319b3b8ac2b7f610f5858e9cc500e6e8683f05b640ce1f3b3df",
   "raw_trials.jsonl": "555ecae97451b5d6ff893e2c7c7de6c7ba6795d7494a26c1094dfb724acd0628",
   "restart_verification.json": "d330aec468979411a09c426b3dbd86716d1766309d118dc98e645bc49fc2ba22",
-  "summary.csv": "975c96bf45616c3f5a716ecc396493482af07ce7a91f813f23188ddaf31d0dcf",
-  "independent_request_id_recovery.json": "f3e1dceaf87ec319b3b8ac2b7f610f5858e9cc500e6e8683f05b640ce1f3b3df"
+  "SHA256SUMS_PRE_CORRECTION.json": "d3219ae519fe0039203cf5148b614096c856607aeebd96219bf3d67446e49817",
+  "summary.csv": "975c96bf45616c3f5a716ecc396493482af07ce7a91f813f23188ddaf31d0dcf"
 }

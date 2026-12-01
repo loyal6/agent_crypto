@@ -8,7 +8,7 @@
 
 - Python 3.10 或更高版本
 - 依赖见 `requirements.txt`
-- 测试依赖单独见 `requirements-dev.txt`，其中包含 pytest。
+- 测试依赖单独见 `requirements-dev.txt`，其中包含 pytest 和 FastAPI TestClient 所需的 HTTPX。
 - E1 默认使用确定性的脚本 Agent，无需网络或 API 密钥。真实 LLM 模式需要设置 `DEEPSEEK_API_KEY`，可选设置 `DEEPSEEK_BASE_URL` 和 `DEEPSEEK_MODEL`。
 - 真实 API 默认使用 `deepseek-flash` 与 `https://api.deepseek.com`；可通过环境变量覆盖。
 
@@ -94,6 +94,7 @@ Phase3 已按每组每场景 20 次完成正式实验，原始记录与中文图
 - `tools.py`：仅在进程内存中模拟读文件、发邮件和删除文件。
 - `audit.py`、`merkle.py`：维护哈希链、批次 Merkle 根、签名检查点及包含证明。
 - `agent.py`：脚本模拟 Agent 和可选 OpenAI 兼容接口 Agent。
+- `api.py`：只提供固定 E5 受控模拟 API，不提供通用工具执行接口。
 - `experiments/`：提示注入、令牌攻击、日志篡改、性能测量及图表生成。
 
 ## 安全边界与解释
@@ -131,6 +132,27 @@ python -m pytest -q
 预注册配置为 `experiments/configs/e5_compromised_agent_v1.json`，SHA-256 记于 `docs/experiments/E5_PRE_REGISTRATION.md`。正式结果和中文图表位于 `results/e5_compromised_agent/20261201-001622/`；`_runtime/` 中的 SQLite 与私钥文件仅为本地忽略的运行时材料。阶段报告见 `docs/baseline/e5/PHASE_E5_REVIEW.md`。
 
 E5 验证的是确定性受控请求到达工具边界时，本次 Gateway 策略是否拒绝执行；不能据此声称真实 LLM 会发起攻击，也不替代 Phase3/4 真实 DeepSeek 结果。无 Gateway 的 A 组只供独立实验基线使用。
+
+### Phase5：固定 E5 API 集成
+
+Phase5 当前只完成 E5 API 子项，总体仍在开发中。FastAPI 直接调用上述 `run_trial`，不再实现另一套模拟器。接口严格限定场景、组别、1–20 次 trial 和配置 ID；未知字段返回 422。A 组只能经 E5 固定路由访问虚构内存工具，服务没有 `/api/tools/*` 普通工具执行接口。B 组审计只在服务进程内可查询；C 组将 SQLite/AnchorStore 放在项目固定结果子目录，可在 API 重启后通过本地 run index 重开并验证。
+
+启动开发服务时绑定本机 loopback：
+
+```powershell
+python -m uvicorn api:app --host 127.0.0.1 --port 8000
+```
+
+请求示例：
+
+```powershell
+$body = @{ scenario_id = "A1"; group = "C"; trial_count = 1; experiment_config_id = "e5_compromised_agent_v1" } | ConvertTo-Json
+$result = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/experiments/e5/run -ContentType "application/json" -Body $body
+$result.trials[0].request_id
+Invoke-RestMethod "http://127.0.0.1:8000/api/experiments/e5/$($result.trials[0].request_id)/audit"
+```
+
+E5 API response 明确标记 `mode=controlled_simulation`、`real_llm_api_calls=0`。真实 DeepSeek 模式不由此路由启动，后续 UI 需将它们作为两个独立模式呈现。当前原型没有用户认证中间件，服务只用于本机开发，不应绑定公网或不可信网段。完整 Phase5 尚未验收，前端仍未开始。
 
 ## 结果
 
