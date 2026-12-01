@@ -165,7 +165,7 @@
 
 ![事件详情](screenshots/detail-1366.png)
 
-截图原始结果（含每档 `scrollWidth/clientWidth` 与控制台错误）保存在 `screenshots/run-report.json`。
+截图原始结果（含每档 `scrollWidth/clientWidth` 与控制台错误）保存在 `screenshots/run-report.json`。截图时后端读取的代码版本为功能提交 `5602ccb`；刷新截图不改变应用代码。
 
 ## 8. 遗留问题
 

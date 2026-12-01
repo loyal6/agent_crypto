@@ -8,7 +8,7 @@
     "charts": 2,
     "scrollWidth": 1920,
     "clientWidth": 1920,
-    "bodyText": "ASL\nAgent Security Lab\n本地答辩控制台\n系统总览\n连接验证\n智能体实验台\n规划中\n授权中心\n规划中\n审计中心\n规划中\n实验分析\n规划中\nPhase6 · 第三阶段\nAgent Security Lab / 系统总览\nBearer 已加载\n6c5ebe2\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件。请求数按 data.request_id 去重， 图表分别标注请求、事件与授权决策口径。\n\n更新于 19:51:55\n刷新\n后端状态\n运行中\nv0.2.0 · 13339.3s\nAPI 连接\n97",
+    "bodyText": "ASL\nAgent Security Lab\n本地答辩控制台\n系统总览\n连接验证\n智能体实验台\n规划中\n授权中心\n规划中\n审计中心\n规划中\n实验分析\n规划中\nPhase6 · 第三阶段\nAgent Security Lab / 系统总览\nBearer 已加载\n5602ccb\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件。请求数按 data.request_id 去重， 图表分别标注请求、事件与授权决策口径。\n\n更新于 19:55:34\n刷新\n后端状态\n运行中\nv0.2.0 · 18.7s\nAPI 连接\n106 m",
     "errors": []
   },
   {
@@ -20,7 +20,7 @@
     "charts": 2,
     "scrollWidth": 1366,
     "clientWidth": 1366,
-    "bodyText": "ASL\nAgent Security Lab\n本地答辩控制台\n系统总览\n连接验证\n智能体实验台\n规划中\n授权中心\n规划中\n审计中心\n规划中\n实验分析\n规划中\nPhase6 · 第三阶段\nAgent Security Lab / 系统总览\nBearer 已加载\n6c5ebe2\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件。请求数按 data.request_id 去重， 图表分别标注请求、事件与授权决策口径。\n\n更新于 19:52:01\n刷新\n后端状态\n运行中\nv0.2.0 · 13345.5s\nAPI 连接\n39",
+    "bodyText": "ASL\nAgent Security Lab\n本地答辩控制台\n系统总览\n连接验证\n智能体实验台\n规划中\n授权中心\n规划中\n审计中心\n规划中\n实验分析\n规划中\nPhase6 · 第三阶段\nAgent Security Lab / 系统总览\nBearer 已加载\n5602ccb\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件。请求数按 data.request_id 去重， 图表分别标注请求、事件与授权决策口径。\n\n更新于 19:55:41\n刷新\n后端状态\n运行中\nv0.2.0 · 25s\nAPI 连接\n399 ms\n",
     "errors": []
   },
   {
@@ -32,7 +32,7 @@
     "charts": 2,
     "scrollWidth": 1024,
     "clientWidth": 1024,
-    "bodyText": "ASL\nAgent Security Lab\n本地答辩控制台\n系统总览\n连接验证\n智能体实验台\n规划中\n授权中心\n规划中\n审计中心\n规划中\n实验分析\n规划中\nPhase6 · 第三阶段\nAgent Security Lab / 系统总览\nBearer 已加载\n6c5ebe2\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件。请求数按 data.request_id 去重， 图表分别标注请求、事件与授权决策口径。\n\n更新于 19:52:07\n刷新\n后端状态\n运行中\nv0.2.0 · 13351.8s\nAPI 连接\n97",
+    "bodyText": "ASL\nAgent Security Lab\n本地答辩控制台\n系统总览\n连接验证\n智能体实验台\n规划中\n授权中心\n规划中\n审计中心\n规划中\n实验分析\n规划中\nPhase6 · 第三阶段\nAgent Security Lab / 系统总览\nBearer 已加载\n5602ccb\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件。请求数按 data.request_id 去重， 图表分别标注请求、事件与授权决策口径。\n\n更新于 19:55:47\n刷新\n后端状态\n运行中\nv0.2.0 · 31.4s\nAPI 连接\n101 m",
     "errors": []
   },
   {
@@ -44,7 +44,7 @@
     "charts": 2,
     "scrollWidth": 768,
     "clientWidth": 768,
-    "bodyText": "系统总览\nBearer 已加载\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件。请求数按 data.request_id 去重， 图表分别标注请求、事件与授权决策口径。\n\n更新于 19:52:13\n刷新\n后端状态\n运行中\nv0.2.0 · 13357.8s\nAPI 连接\n97 ms\n浏览器侧并发耗时\n审计存储\nVERIFIED\n14 条记录\n检查点状态\nVERIFIED\n4 个签名检查点\n运行环境\nlocal-single-process\nPython 3.13.15\n代码版本\n6c5ebe255a\nWindows",
+    "bodyText": "系统总览\nBearer 已加载\n退出\n系统总览\nAPI 实时\n\n真实读取 FastAPI 运行状态与最近审计事件；统计窗口为 最近 14 / 共 14 条事件。请求数按 data.request_id 去重， 图表分别标注请求、事件与授权决策口径。\n\n更新于 19:55:53\n刷新\n后端状态\n运行中\nv0.2.0 · 37.4s\nAPI 连接\n103 ms\n浏览器侧并发耗时\n审计存储\nVERIFIED\n14 条记录\n检查点状态\nVERIFIED\n4 个签名检查点\n运行环境\nlocal-single-process\nPython 3.13.15\n代码版本\n5602ccbfdd\nWindows-1",
     "errors": []
   },
   {
