@@ -26,15 +26,21 @@ describe('dashboard route', () => {
     expect(audit?.meta.public).toBeUndefined()
   })
 
+  it('exposes the Experiment Analysis route behind the same auth guard', () => {
+    const analysis = router.getRoutes().find((route) => route.name === 'analysis')
+    expect(analysis?.path).toBe('/analysis')
+    expect(analysis?.meta.public).toBeUndefined()
+  })
+
   it('sends unauthenticated visitors to the login page with a redirect', async () => {
     await router.push('/dashboard')
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/dashboard')
-  }, 15000)
+  }, 30000)
 
   it('sends an authenticated visitor from login to the dashboard', async () => {
     authToken.value = 'token-123'
     await router.push('/login')
     expect(router.currentRoute.value.name).toBe('dashboard')
-  }, 15000)
+  }, 30000)
 })

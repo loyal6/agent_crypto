@@ -157,3 +157,32 @@ export interface ExperimentSummary {
   git_commit: string | null
   created_utc: string | null
 }
+
+export interface ExperimentFileEntry {
+  name: string
+  bytes: number
+}
+
+export interface ExperimentDetail extends ExperimentSummary {
+  metadata: Record<string, unknown>
+  path: string
+  files: ExperimentFileEntry[]
+  analysis: unknown
+  raw_trials: number
+}
+
+export interface ExperimentFileContent {
+  experiment_id: string
+  name: string
+  media_type: string
+  bytes: number
+  sha256: string
+  content: string
+}
+
+export interface ResultGroup {
+  id: string
+  files: number
+  bytes: number
+  has_checksums: boolean
+}
