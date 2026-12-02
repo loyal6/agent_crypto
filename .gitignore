@@ -20,5 +20,8 @@ __pycache__/
 # Local API runtime state (audit DB, exports, local bearer token)
 data/
 
+# Single-file public demo build
+frontend/dist-single/
+
 # Runtime output of API-triggered E5 trials (not archived experiment data)
 results/e5_compromised_agent/api/

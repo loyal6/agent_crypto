@@ -228,6 +228,13 @@ export interface AuditVerifyResult {
   checkpoint_id: string | null
 }
 
+export interface AuditSealResult {
+  checkpoint: AuditCheckpoint | null
+  status: string
+  covered_end: number
+  total: number
+}
+
 export interface AuditCheckpointList {
   count: number
   checkpoints: AuditCheckpoint[]

@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { AuditCheckpoint, AuditEvent, AuditVerifyResult, MerkleProof } from '@/api/types'
-import { fetchAuditCheckpoints, fetchAuditEvents, fetchMerkleProof, verifyAudit } from '@/api/audit'
+import { fetchAuditCheckpoints, fetchAuditEvents, fetchMerkleProof, sealAuditCheckpoint, verifyAudit } from '@/api/audit'
 import type { AuditEventQuery } from '@/api/audit'
 import { useAuthStore } from '@/stores/auth'
 import DataSourceTag from '@/components/common/DataSourceTag.vue'
@@ -61,6 +61,7 @@ const proofError = ref<ProofErrorView | null>(null)
 
 const verification = ref<AuditVerifyResult | null>(null)
 const verificationLoading = ref(false)
+const sealing = ref(false)
 const verificationError = ref('')
 const verifiedAt = ref('')
 
@@ -105,7 +106,7 @@ const selectedProofLeaf = computed(() =>
 )
 
 const isLoading = computed(
-  () => eventsLoading.value || checkpointsLoading.value || verificationLoading.value
+  () => eventsLoading.value || checkpointsLoading.value || verificationLoading.value || sealing.value
 )
 
 async function loadEvents(offset = eventOffset.value): Promise<void> {
@@ -261,6 +262,27 @@ async function runVerification(): Promise<void> {
     verificationError.value = describeApiError(error)
   } finally {
     verificationLoading.value = false
+  }
+}
+
+async function sealAndVerify(): Promise<void> {
+  sealing.value = true
+  verificationError.value = ''
+  try {
+    const sealed = await sealAuditCheckpoint()
+    if (sealed.checkpoint) {
+      ElMessage.success(
+        `已封存 seq ${sealed.checkpoint.start}–${sealed.checkpoint.end}，共 ${sealed.checkpoint.count} 条`
+      )
+    } else {
+      ElMessage.info('没有新增审计记录，当前日志已是最新封存状态')
+    }
+    await loadCheckpoints(false, true)
+    await runVerification()
+  } catch (error) {
+    verificationError.value = describeApiError(error)
+  } finally {
+    sealing.value = false
   }
 }
 
@@ -427,9 +449,11 @@ onMounted(async () => {
         <HashChainPanel
           :verification="verification"
           :loading="verificationLoading"
+          :sealing="sealing"
           :error="verificationError"
           :verified-at="verifiedAt"
           @verify="runVerification"
+          @seal="sealAndVerify"
         />
         <CheckpointPanel
           :checkpoints="checkpoints"

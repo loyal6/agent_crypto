@@ -7,11 +7,12 @@ import StatusTag from '@/components/common/StatusTag.vue'
 const props = defineProps<{
   verification: AuditVerifyResult | null
   loading: boolean
+  sealing: boolean
   error: string
   verifiedAt: string
 }>()
 
-const emit = defineEmits<{ (event: 'verify'): void }>()
+const emit = defineEmits<{ (event: 'verify'): void; (event: 'seal'): void }>()
 
 const view = computed(() => verificationView(props.verification))
 const tone = computed<AuditTone>(() => view.value.tone)
@@ -27,9 +28,14 @@ const tone = computed<AuditTone>(() => view.value.tone)
           由后端检查审计日志、检查点与锚点覆盖。
         </p>
       </div>
-      <el-button type="primary" size="small" :loading="loading" @click="emit('verify')">
-        运行完整性验证
-      </el-button>
+      <div class="head-actions">
+        <el-button size="small" :loading="sealing" :disabled="loading" @click="emit('seal')">
+          封存当前批次
+        </el-button>
+        <el-button type="primary" size="small" :loading="loading" :disabled="sealing" @click="emit('verify')">
+          运行完整性验证
+        </el-button>
+      </div>
     </header>
 
     <el-alert v-if="error" type="error" :closable="false" show-icon :title="error" class="chain-alert" />
@@ -86,6 +92,15 @@ const tone = computed<AuditTone>(() => view.value.tone)
       <div v-if="verification.status === 'UNANCHORED'" class="boundary-callout">
         <b>覆盖边界：</b>
         seq {{ verification.covered_end }} 及其后的记录尚未进入已签名检查点；覆盖不完整不代表链被篡改。
+        <el-button
+          size="small"
+          type="warning"
+          plain
+          :loading="sealing"
+          @click="emit('seal')"
+        >
+          封存剩余 {{ Math.max(0, verification.total - verification.covered_end) }} 条
+        </el-button>
       </div>
       <div class="reason-line">
         <span>后端原因</span>
@@ -108,6 +123,11 @@ const tone = computed<AuditTone>(() => view.value.tone)
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+  flex-wrap: wrap;
+}
+.head-actions {
+  display: flex;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .eyebrow {
@@ -264,6 +284,10 @@ h2 {
 }
 .boundary-callout code {
   font-size: 9.5px;
+}
+.boundary-callout :deep(.el-button) {
+  margin-left: 8px;
+  vertical-align: middle;
 }
 .reason-line {
   display: grid;

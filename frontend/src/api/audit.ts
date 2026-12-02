@@ -2,6 +2,7 @@ import { get, post } from './http'
 import type {
   AuditCheckpointList,
   AuditEventsPage,
+  AuditSealResult,
   AuditVerifyResult,
   MerkleProof
 } from './types'
@@ -26,6 +27,11 @@ export function fetchAuditEvents(query: AuditEventQuery = {}): Promise<AuditEven
 /** POST /api/audit/verify — read-only verification, never mutates the audit log. */
 export function verifyAudit(checkpointId?: string): Promise<AuditVerifyResult> {
   return post<AuditVerifyResult>('/api/audit/verify', checkpointId ? { checkpoint_id: checkpointId } : {})
+}
+
+/** POST /api/audit/checkpoint — seal the current tail into a signed checkpoint. */
+export function sealAuditCheckpoint(): Promise<AuditSealResult> {
+  return post<AuditSealResult>('/api/audit/checkpoint', {}, 60000)
 }
 
 /** GET /api/audit/checkpoints */
