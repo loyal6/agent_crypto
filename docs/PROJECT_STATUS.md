@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-12-02（Phase6 · Agent Lab 智能体实验台）
+更新时间：2026-12-02（Phase6 全站 UX Copy Refinement）
 
 ## 总体目标
 
@@ -24,7 +24,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`；Phase4 另有重复测量与证据索引。 |
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 真实 DeepSeek Phase4 变体 | COMPLETED | 4 变体 pilot 36/36、formal 240/240（480 API 请求），四种变体攻击尝试均 0/20；秘密暴露 0；B/C 审计各 80/80；C 组独立进程恢复 80/80。 |
-| 前端 | COMPLETED（Agent Lab 阶段） | Vue 3 + TS + Vite；Dashboard、Authorization、Audit Center、Experiment Analysis、Agent Lab 均已接入真实 API。Agent Lab 以五阶段工作台分离真实 DeepSeek 单次实验与 E5 受控授权测试，支持预检、主动确认、超时 OUTCOME_UNKNOWN、结果与证据/审计/授权联动；真实浏览器四档验收完成。 |
+| 前端 | COMPLETED（全站 UX Copy Refinement） | Vue 3 + TS + Vite；Dashboard、Authorization、Audit Center、Experiment Analysis、Agent Lab 均已接入真实 API。Agent Lab 以五阶段工作台分离真实 DeepSeek 单次实验与 E5 受控授权测试，支持预检、主动确认、超时 OUTCOME_UNKNOWN、结果与证据/审计/授权联动。2026-12-02 完成全站文案减负：删除重复防御性说明与统计口径复述，技术细节默认折叠，安全边界、真实状态与原始证据保留；真实浏览器四档验收通过。 |
 | FastAPI 后端 API | TESTED | 21 个 API 路由（新增实验文件读取与 Merkle proof）；统一 envelope、本地 bearer token、Host/Origin、loopback 单进程；无通用工具/命令路由。pytest 122 passed / 1 skipped，live uvicorn 冒烟通过。 |
 | DeepSeek 实时单次接口 | IMPLEMENTED | `POST /api/deepseek/runs` 只接受四个预注册变体与 A/B/C，要求 `confirm_live_call=true`，复用冻结 Phase4 runner；本阶段以 mock runner 测试通过，**未消耗真实 API 调用**。默认进程内 live 上限 10 次。 |
 
@@ -75,6 +75,18 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - **真实浏览器验收（2026-12-02）**：真实 FastAPI + Vite + Edge CDP；1920×1080、1366×768、1024×768、768×1024 四档 `scrollWidth` 1905/1351/1009/753，均无横向溢出；`consoleErrors=[]`；URL、localStorage、sessionStorage 无 Token。真实只读请求仅登录、健康、系统信息、DeepSeek status 与 `/api/experiments`；未执行 DeepSeek run，未执行 E5 run。
 - **截图与审查**：`docs/baseline/phase6/agent-lab/` 11 张；两张运行结果截图带橙色 `MOCK API · 测试响应，非正式实验` 横幅。审查记录见 `docs/baseline/phase6/agent-lab/PHASE6_AGENT_LAB_REVIEW.md`。
 - **GAP/BLOCKED**：GAP-18 DeepSeek 无 normal 基线；GAP-19 E5 API 无 R1/P1；GAP-20 历史 E5 API 批次 `e5api-20261201T025437782991Z-bf63158e` 的 `completed_trials` 显示 0，但 `trial_results.jsonl` 有内容，页面标“索引未统计”；GAP-21 DeepSeek 单次运行不进入 `/api/experiments`；Audit Center 不支持 `?request_id=` 深链。`POST /api/deepseek/runs` 与 E5 正式运行仍为 `IMPLEMENTED / MOCK-VERIFIED`，未做真实付费复跑。
+
+## Phase6 · 全站 UX Copy Refinement
+
+- **状态：COMPLETED（前端文案与信息层级）**。覆盖 Dashboard、Authorization、Audit Center、Experiment Analysis、Agent Lab 与连接验证；不修改后端、密码学逻辑、授权规则、实验数据、统计口径、API 语义或二次确认机制。
+- **全站规则**：首屏先展示页面用途、可执行操作、当前状态、真实结果与关键数字；同一安全边界只在对应位置说明一次；Ed25519、Nonce、max_uses、Hash Chain、Merkle Proof、原始 JSON、恢复机制默认折叠，不删除技术详情。
+- **主要减负**：Dashboard 六张指标卡删除重复统计口径，只在指标区保留一句“请求按 request_id 去重；越权拦截只统计 scope / action 拒绝，重放单独计数”；Authorization 统一“验签只校验签名与有效期；工具调用是否获准，由 Gateway 判断”，删除多处 Token 内存说明；Audit Center 新增默认收起的“密码学验证范围”，集中说明 Hash Chain、Merkle Proof、Ed25519 检查点与同主机信任边界；Experiment Analysis 删除图表下重复分母、颜色和方法说明，统一来源标签；Agent Lab 删除四个 hero badge、页脚重复声明与 Runner 长段安全说明，确认框改为“项目 / 内容”表格。
+- **确认框**：真实 LLM 标题“运行真实 DeepSeek 实验”，展示实验变体、授权组别、实验规模、模型调用、审计记录与费用提示；受控实验标题“运行受控授权实验”，展示实验场景、授权组别、实验规模、模型调用、审计记录。按钮保持“取消 / 确认运行”，取消不发请求；真实调用与 Mock API 测试响应仍严格区分。
+- **保留信息**：真实 LLM 可能产生费用、会真实执行工具、会写入真实 Gateway 审计；Gateway 二次确认；真实 LLM 与受控模拟来源区别；Gateway 拦截率 `N/A`；审计窗口；Hash Chain 覆盖范围、Merkle Proof 与签名状态分离；`UNANCHORED`；样本量与分母；历史归档与 Mock 测试数据区别；Token 仅内存与 API Key 保护逻辑。
+- **测试与构建**：`npm test -- --run` **141 passed / 19 files**；`npm run typecheck` 通过；`npm run build` 成功。测试只更新旧长文案断言，未删除测试或降低覆盖。
+- **真实浏览器验收（2026-12-02）**：真实 FastAPI + Vite + Edge CDP；五个主页面在 1920×1080、1366×768、1024×768、768×1024 四档均 `scrollWidth === clientWidth`，无横向溢出；`consoleErrors=[]`；URL、localStorage、sessionStorage 无 Token，DOM 未发现原始密钥；两种确认框均为表格且无旧防御性长句，取消后未触发 run。
+- **截图与记录**：`docs/baseline/phase6/ux-copy-refinement/` 10 张截图与 `capture-summary.json`；记录见 `UX_COPY_REFINEMENT.md`。
+- **实验数据变化**：无。未调用 DeepSeek，未重跑 E5，未修改 `results/`、SQLite、密钥或运行记录。
 
 ## Phase6 第三阶段：Dashboard
 

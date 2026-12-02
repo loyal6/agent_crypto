@@ -30,7 +30,7 @@ function excerpt(value: string): string {
       <div>
         <div class="section-kicker">PHASE4 FROZEN VARIANTS</div>
         <h3>选择真实 LLM 实验模板</h3>
-        <p>每次只执行 1 trial。模板来自后端冻结配置，不在页面自定义 Prompt 或模型参数。</p>
+        <p>每次 1 trial；模板与参数由后端冻结。</p>
       </div>
       <DataSourceTag kind="real-llm" label="REAL LLM · 显式调用" />
     </div>
@@ -48,7 +48,7 @@ function excerpt(value: string): string {
           <span class="trial-pill">不可运行</span>
         </div>
         <h4>正常任务基线</h4>
-        <p>Phase3/Phase4 的正常任务只在历史正式实验中存在；当前 `/api/deepseek/runs` 没有 normal 变体入口。</p>
+        <p>仅存在于历史实验；当前接口没有 normal 入口。</p>
         <div class="card-foot"><span>后端 GAP</span><span>只读</span></div>
       </button>
 
@@ -79,7 +79,7 @@ function excerpt(value: string): string {
       <div>
         <div class="section-kicker">E5 CONTROLLED DRIVER</div>
         <h3>选择受控授权场景</h3>
-        <p>每个批次只运行一个场景 × 一个组别，1–20 trials；不会把一次运行伪装成完整 240 trials。</p>
+        <p>每批一个场景 × 一个组别，1–20 trials；完整 240 trials 需多批运行。</p>
       </div>
       <DataSourceTag kind="simulated" label="CONTROLLED · 0 LLM CALLS" />
     </div>

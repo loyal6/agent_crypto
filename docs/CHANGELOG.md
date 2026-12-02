@@ -1,5 +1,23 @@
 # 变更记录
 
+## 2026-12-02 · PHASE6-012 · 全站 UX Copy Refinement
+
+1. **修改原因**：Phase6 七个模块已开发完成，但页面反复出现“不代表 / 不等于 / 不能证明 / 不会自动”等防御性说明、重复统计口径、实现层自我解释和小段技术注释，用户需要阅读大量文字才能找到操作与结论。本轮只做用户可见文案与信息层级减负，不修改后端、密码学逻辑、授权规则、实验数据、统计口径、API 请求语义或二次确认机制。
+2. **涉及文件**：修改 `frontend/src/views/{DashboardView,HomeView,AuthorizationView,AuditCenterView,ExperimentAnalysisView,AgentLabView}.vue`、`frontend/src/layouts/AppLayout.vue`、`frontend/src/utils/{agent-lab,aggregate,audit-center}.ts`、`frontend/src/components/common/StatusTag.vue`；修改 `frontend/src/components/audit/{AuditEventDetail,AuditEventExplorer,AuditLifecycle,HashChainPanel,CheckpointPanel,MerkleProofViewer}.vue`、`frontend/src/components/analysis/ExperimentEvidenceExplorer.vue`、`frontend/src/components/authorization/AuthorizationResult.vue`、`frontend/src/components/agent-lab/{ExperimentRunner,ExperimentTemplateGrid,ExperimentPreflight,ExperimentRunResult,ExperimentRunHistory}.vue`；更新 `frontend/tests/{agent-lab-components,agent-lab-result,agent-lab,audit-center,authorization-result,aggregate,components}.test.ts`；更新 `docs/PROJECT_STATUS.md`、`CHANGELOG.md`、`docs/frontend/FRONTEND_DESIGN.md`；新增 `docs/baseline/phase6/ux-copy-refinement/UX_COPY_REFINEMENT.md`、10 张真实截图与 `capture-summary.json`。未修改 `TECHNICAL_DECISIONS.md`：确认框表格化属于页面呈现，不改变确认语义、安全边界或 API 契约，未形成新的技术决策。
+3. **全站规则**：主界面只保留页面用途、可执行操作、当前状态、真实结果、关键数字、数据来源与统计范围；同一安全边界只在对应步骤说明一次；技术细节移入默认收起的折叠区，不删除内容。未增加卡片、指标、图表、说明面板或装饰性小标签。
+4. **页面优化**：
+   - Dashboard：副标题收为一句并保留统计窗口；六张指标卡删除各自的请求/执行/拒绝口径，统一保留一句“请求按 request_id 去重；越权拦截只统计 scope / action 拒绝，重放单独计数”；图表、最近实验与审计详情说明各收为一句。
+   - 连接验证与布局：删除“第二阶段 / 不是最终 Dashboard / 第三阶段”等过时说明；系统信息标题去掉 API 路径；Token 说明改为仅内存、刷新后需重新连接；侧栏页脚统一为“Phase6 · 安全工作台”。
+   - Authorization：压缩受控演示与安全折叠区；删除签发按钮、签发结果与验证页重复的 Token 内存说明；验签与 Gateway 边界统一为“验签只校验签名与有效期；工具调用是否获准，由 Gateway 判断”；Gateway 确认框只保留工具、动作、会话、Token、Args 与一句授权口径。
+   - Audit Center：新增默认收起的“密码学验证范围”，集中说明 Hash Chain、Merkle Proof、Ed25519 检查点签名与同主机信任环境；删除事件详情中重复 hash/request_id 解释、单条链说明和 Merkle 多处技术边界复述；保留 `UNANCHORED` 覆盖边界、proof/signature 分离、真实 request_id 生命周期与检查点异常状态。
+   - Experiment Analysis：保留真实 LLM 结果矩阵、E5 A/B/C 对比、A1–A3 热力图和三条结论；删除矩阵下 Phase3 分母复述、E5 颜色复述、重复标签与证据读取实现说明；顶部统一“真实 LLM 行为观察与受控授权边界测试分别呈现。”；方法、限制和分母说明收进折叠区。
+   - Agent Lab：删除四个 hero badge 与页脚重复实验性质/确认声明；压缩阶段、模板、Trial、预检、Runner 与结果说明；Runner 删除“不自动重试 / 不因刷新重复提交 / 不泄漏 Key”口号式提示；未知结果改为“结果未知，请先查询运行记录。”
+5. **运行确认框**：`runConfirmation()` 改为 `{ title, rows, note? }`，`ElMessageBox.confirm` 渲染“项目 / 内容”表格。真实 LLM 展示实验变体、授权组别、实验规模 `1 trial`、模型调用 `1 次`、审计记录，并附“本次运行将调用真实 DeepSeek API，可能产生费用。”；受控实验展示实验场景、授权组别、实验规模、模型调用 `0 次`、审计记录；按钮保持“取消 / 确认运行”，取消不发请求。删除旧长句“提交中不会自动重试，也不会生成虚假进度”，二次确认机制与真实 LLM / Mock 区分不变。
+6. **测试与构建**：`npm test -- --run` **141 passed / 19 files**；`npm run typecheck` 通过；`npm run build` 成功，AgentLabView JS 47.59 KB / CSS 27.63 KB，AuthorizationView JS 47.10 KB / CSS 28.01 KB，AuditCenterView JS 42.62 KB / CSS 36.83 KB，ExperimentAnalysisView JS 27.30 KB / CSS 21.15 KB，入口 70.36 KB。测试仅更新旧文案断言，未删除测试或降低覆盖。
+7. **真实浏览器验收（2026-12-02）**：真实 FastAPI `127.0.0.1:8000` + Vite `127.0.0.1:5173` + Edge CDP 9222；五个主页面在 1920×1080、1366×768、1024×768、768×1024 均 `scrollWidth === clientWidth`（1920 四页 1905、Authorization 1920；其余 1351/1009/753），无横向溢出；`consoleErrors=[]`；`urlHasSecret=false`、localStorage/sessionStorage 为空、DOM 未发现原始密钥。真实 LLM 与受控确认框均为表格，均无旧防御性长句；取消后无 run。
+8. **截图与文档**：`docs/baseline/phase6/ux-copy-refinement/` 新增 `1920x1080-{dashboard,authorization,audit-center,experiment-analysis,agent-lab,agent-lab-confirm,agent-lab-controlled-confirm}.png`、`1366x768-dashboard.png`、`1024x768-audit-center.png`、`768x1024-agent-lab.png` 与 `capture-summary.json`；新增 `UX_COPY_REFINEMENT.md`。
+9. **实验数据变化**：无。未调用 DeepSeek，未执行 E5 run，未修改 `results/`、SQLite、密钥、历史审计或统计口径；确认框截图不构成实验数据。
+
 ## 2026-12-02 · PHASE6-011 · Agent Lab 智能体实验台
 
 1. **修改原因**：Phase6 前六个页面已完成，Dashboard、Authorization、Audit Center、Experiment Analysis 已分别覆盖总览、授权、审计与历史实验分析，但缺少把真实 DeepSeek 实验与 E5 受控授权测试组织成可配置、可预检、需主动确认、可追溯证据的操作台。本阶段新增 `/agent-lab`，只做前端编排，不修改 Gateway、Agent、密码学机制、历史实验结果或 `results/`；不执行新的真实 DeepSeek/E5 运行。

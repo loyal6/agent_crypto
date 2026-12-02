@@ -31,7 +31,7 @@ const filterOptions = [
   { value: 'all', label: '全部阶段' },
   { value: 'PENDING', label: '授权处理中 (PENDING)' },
   { value: 'ALLOWED', label: '授权通过 (ALLOWED)' },
-  { value: 'DENIED', label: '已拒绝 (DENIED)' },
+  { value: 'DENIED', label: '授权拒绝 (DENIED)' },
   { value: 'EXECUTED', label: '执行完成 (EXECUTED)' },
   { value: 'FAILED', label: '执行失败 (FAILED)' },
   { value: 'OUTCOME_UNKNOWN', label: '结果未知 (OUTCOME_UNKNOWN)' }
@@ -119,7 +119,7 @@ const timelineOption = computed<EChartsCoreOption>(() => ({
   },
   series: [
     { name: '授权通过', type: 'bar', stack: 'total', barMaxWidth: 22, itemStyle: { color: '#4c8dff' }, data: timeline.value.map((i) => i.allow) },
-    { name: '已拒绝', type: 'bar', stack: 'total', barMaxWidth: 22, itemStyle: { color: '#ef6363' }, data: timeline.value.map((i) => i.deny) }
+    { name: '授权拒绝', type: 'bar', stack: 'total', barMaxWidth: 22, itemStyle: { color: '#ef6363' }, data: timeline.value.map((i) => i.deny) }
   ]
 }))
 
@@ -163,9 +163,8 @@ onUnmounted(() => {
           <DataSourceTag kind="api" />
         </div>
         <p>
-          真实读取 FastAPI 运行状态与最近审计事件；统计窗口为
-          <strong>{{ windowLabel }}</strong>。请求数按 <code>data.request_id</code> 去重，
-          图表分别标注请求、事件与授权决策口径。
+          实时查看系统状态、授权决策与最近审计事件。统计窗口：
+          <strong>{{ windowLabel }}</strong>。
         </p>
       </div>
       <div class="head-actions">
@@ -181,7 +180,7 @@ onUnmounted(() => {
       show-icon
       :closable="false"
       title="后端连接已断开"
-      description="无法访问 FastAPI。请确认已运行 python run_api.py，并检查地址是否为 http://127.0.0.1:8000。"
+      description="请确认 FastAPI 已运行，且地址为 http://127.0.0.1:8000。"
     />
     <el-alert
       v-else-if="failures.length"
@@ -235,37 +234,34 @@ onUnmounted(() => {
 
       <section class="cards">
         <article class="metric">
-          <header><span>工具调用请求</span><DataSourceTag kind="api" label="API 实时 · 去重" /></header>
+          <header><span>工具调用请求</span><DataSourceTag kind="api" /></header>
           <strong>{{ metrics.requestCount }}</strong>
-          <p>请求口径：按 data.request_id 去重</p>
         </article>
         <article class="metric">
           <header><span>执行完成请求</span><DataSourceTag kind="api" /></header>
           <strong>{{ metrics.executedCount }}</strong>
-          <p>请求口径：同组存在 EXECUTED 事件</p>
         </article>
         <article class="metric">
           <header><span>越权拦截</span><DataSourceTag kind="api" /></header>
           <strong>{{ metrics.unauthorizedBlocked }}</strong>
-          <p>scope / action 拒绝；其他拒绝 {{ metrics.otherDenied }} 次另计</p>
         </article>
         <article class="metric">
           <header><span>重放拦截</span><DataSourceTag kind="api" /></header>
           <strong>{{ metrics.replayBlocked }}</strong>
-          <p>重放拒绝单独统计，不计入越权</p>
         </article>
         <article class="metric">
           <header><span>审计完整性</span><DataSourceTag kind="api" /></header>
           <strong class="status-text">{{ auditStatus || '不可用' }}</strong>
           <p v-if="verification">覆盖 {{ verification.covered_end }} / {{ verification.total }} 条</p>
-          <p v-else>verify 结果不可用</p>
         </article>
         <article class="metric">
           <header><span>签名检查点</span><DataSourceTag kind="api" /></header>
           <strong>{{ checkpoints.length }}</strong>
-          <p>Ed25519 签名，来源 /audit/checkpoints</p>
         </article>
       </section>
+      <p class="section-note">
+        请求按 request_id 去重；“越权拦截”只统计 scope / action 拒绝，重放单独计数。
+      </p>
 
       <section class="charts">
         <el-card shadow="never">
@@ -276,9 +272,7 @@ onUnmounted(() => {
             </div>
           </template>
           <BaseChart :option="distributionOption" :empty="!distribution.length" empty-text="暂无审计事件" height="250px" />
-          <p class="card-note">
-            事件口径：每条审计记录计 1，包含 PENDING、ALLOWED、EXECUTED、DENIED 生命周期事件，不是请求数；窗口 {{ windowLabel }}。
-          </p>
+          <p class="card-note">每条审计记录计 1；同一请求可能包含多个阶段。</p>
         </el-card>
         <el-card shadow="never">
           <template #header>
@@ -288,10 +282,7 @@ onUnmounted(() => {
             </div>
           </template>
           <BaseChart :option="timelineOption" :empty="!timeline.length" empty-text="暂无授权决策" height="250px" />
-          <p class="card-note">
-            授权决策口径：只统计真实 allow / deny 决策；PENDING、EXECUTED、result 不计入。
-            窗口内 {{ decisionCount }} 条决策（通过 {{ decisionStats.allowed }} / 拒绝 {{ decisionStats.denied }}）。
-          </p>
+          <p class="card-note">仅统计真实 allow / deny 决策；窗口内 {{ decisionCount }} 条。</p>
         </el-card>
       </section>
 
@@ -337,9 +328,7 @@ onUnmounted(() => {
             </el-table-column>
             <el-table-column prop="reason" label="原因" min-width="170" show-overflow-tooltip />
           </el-table>
-          <p class="card-note">
-            事件口径：一行是一条审计记录，同一 request_id 的 PENDING / ALLOWED / EXECUTED 属同一工具调用的不同阶段；点击查看详情。
-          </p>
+          <p class="card-note">点击任一行查看同一 request_id 的完整生命周期。</p>
         </el-card>
 
         <el-card shadow="never" class="experiments-card">
@@ -366,9 +355,7 @@ onUnmounted(() => {
               <div class="exp-time">{{ formatIso(item.created_utc) }}</div>
             </li>
           </ul>
-          <p class="card-note">
-            来源：<code>GET /api/experiments</code> 历史索引；该接口不提供场景字段，场景需进入实验详情查看。
-          </p>
+          <p class="card-note">来自 /api/experiments 历史索引。</p>
         </el-card>
       </section>
     </template>
@@ -445,7 +432,7 @@ onUnmounted(() => {
             <template #default="{ row }">{{ formatEpoch(row.requested_at) }}</template>
           </el-table-column>
         </el-table>
-        <p class="dialog-note">这是审计事件视图，不提供删除或修改入口。</p>
+        <p class="dialog-note">审计事件为只读视图。</p>
       </template>
     </el-dialog>
   </div>
@@ -560,7 +547,13 @@ h1 {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 8px;
+}
+.section-note {
+  margin: 0 2px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
 }
 .metric {
   background: var(--bg-card);

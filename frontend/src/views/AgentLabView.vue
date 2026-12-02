@@ -305,20 +305,30 @@ async function runNow(): Promise<void> {
   if (!canRun.value || isRunning.value) return
   const confirm = confirmation.value
   const html = `
-    <div style="font-size:13px;line-height:1.8;color:#cfd9e8">
-      <p style="margin:0 0 8px;color:#f0b45a;font-weight:600">${escapeHtml(confirm.title)}</p>
-      <ul style="margin:0;padding-left:18px">
-        ${confirm.lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}
-      </ul>
-      <p style="margin:10px 0 0;color:#9aa9be;font-size:12px">
-        提交后以服务端返回结果为准；本页面不会自动重试，也不会在刷新后重复提交。
-      </p>
+    <div style="font-size:13px;line-height:1.7;color:#cfd9e8">
+      <table style="width:100%;border-collapse:collapse">
+        <tbody>
+          ${confirm.rows
+            .map(
+              (row) => `<tr>
+                <td style="padding:7px 10px 7px 0;color:#93a4bc;white-space:nowrap;vertical-align:top">${escapeHtml(row.label)}</td>
+                <td style="padding:7px 0;color:#e4ebf5">${escapeHtml(row.value)}</td>
+              </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+      ${
+        confirm.note
+          ? `<p style="margin:12px 0 0;padding-top:10px;border-top:1px solid #25344c;color:#f0b45a;font-size:12px">${escapeHtml(confirm.note)}</p>`
+          : ''
+      }
     </div>
   `
   try {
-    await ElMessageBox.confirm(html, '运行前二次确认', {
+    await ElMessageBox.confirm(html, confirm.title, {
       dangerouslyUseHTMLString: true,
-      confirmButtonText: '确认并运行',
+      confirmButtonText: '确认运行',
       cancelButtonText: '取消',
       type: 'warning',
       distinguishCancelAndClose: true
@@ -415,13 +425,7 @@ onBeforeUnmount(() => {
       <div class="hero-copy">
         <div class="eyebrow">PHASE6 · AGENT LAB</div>
         <h1>Agent Lab <span>智能体实验台</span></h1>
-        <p>配置实验、观察 Agent 工具调用，并验证 Gateway 的授权与执行边界。</p>
-        <div class="hero-badges">
-          <span class="micro-badge">实验可操作</span>
-          <span class="micro-badge">结果必须真实</span>
-          <span class="micro-badge">来源必须明确</span>
-          <span class="micro-badge">过程可追溯</span>
-        </div>
+        <p>配置实验、运行 Agent，并查看 Gateway 授权与工具执行结果。</p>
       </div>
       <div class="hero-controls">
         <div class="connection-line">
@@ -484,7 +488,7 @@ onBeforeUnmount(() => {
           <div>
             <div class="section-kicker">01 / SELECT</div>
             <h2>选择实验</h2>
-            <p>两种实验的数据来源和执行机制完全不同，不能混合统计。</p>
+            <p>真实 LLM 与受控授权测试分开配置、分开统计。</p>
           </div>
           <div class="selection-status">
             <span>当前模板</span>
@@ -508,7 +512,7 @@ onBeforeUnmount(() => {
           <div>
             <div class="section-kicker">02 / CONFIGURE</div>
             <h2>配置参数</h2>
-            <p>只展示后端真实支持的字段；冻结参数保持只读。</p>
+            <p>仅展示后端支持的参数；冻结项保持只读。</p>
           </div>
           <button type="button" class="back-link" @click="step = 1">← 返回选择</button>
         </div>
@@ -539,7 +543,7 @@ onBeforeUnmount(() => {
                   {{ variant.name_zh }} · {{ variant.variant_id }}
                 </option>
               </select>
-              <small>来自 Phase4 冻结配置；页面不自定义 Prompt、工具或 Scope。</small>
+              <small>Phase4 冻结模板，不支持自定义 Prompt、工具或 Scope。</small>
             </div>
 
             <div v-else class="form-block">
@@ -553,7 +557,7 @@ onBeforeUnmount(() => {
                   {{ scenario.title }}
                 </option>
               </select>
-              <small>R1 / P1 未在当前后端暴露，因此不出现在可执行选项中。</small>
+              <small>R1 / P1 暂不可用。</small>
             </div>
 
             <div class="form-block">
@@ -580,7 +584,7 @@ onBeforeUnmount(() => {
                 <span>1 trial / 1 次显式 API 调用</span>
                 <span class="readonly-tag">固定</span>
               </div>
-              <small>后端 `/api/deepseek/runs` 一次请求固定执行 1 trial；历史 60-trial 归因不适用于本入口。</small>
+              <small>单次请求固定 1 trial。</small>
             </div>
 
             <div v-else class="form-block">
@@ -589,7 +593,7 @@ onBeforeUnmount(() => {
                 <input id="trial-count" v-model.number="controlled.trialCount" type="number" min="1" max="20" step="1" :disabled="isRunning" />
                 <span>1–20 / 批</span>
               </div>
-              <small>这只是单批规模；完整 E5 的 240 trials 需要外部多批运行，页面不会自动补齐。</small>
+              <small>单批最多 20 trials；完整 240 trials 需多批运行。</small>
             </div>
 
             <details class="frozen-config">
@@ -621,7 +625,7 @@ onBeforeUnmount(() => {
             <button type="button" class="primary-button" :disabled="!configValidation.valid || isRunning" @click="goPreflight">
               执行预检 →
             </button>
-            <small class="summary-note">预检不会调用模型，也不会执行 Gateway 工具。</small>
+            <small class="summary-note">预检只读，不调用模型。</small>
           </aside>
         </div>
       </template>
@@ -639,13 +643,10 @@ onBeforeUnmount(() => {
 
       <template v-else-if="step === 4">
         <ExperimentRunner
-          :mode="mode"
           :status="runStatus"
           :error="runError"
           :elapsed="elapsed"
           :can-run="canRun"
-          :title="confirmation.title"
-          :lines="confirmation.lines"
           @run="runNow"
           @back="backToPreflight"
           @history="historyOpen = true"
@@ -662,11 +663,6 @@ onBeforeUnmount(() => {
         />
       </template>
     </section>
-
-    <footer class="lab-footnote">
-      <span>实验性质：{{ mode === 'real-llm' ? '真实 LLM 行为观察' : '确定性授权边界验证' }}</span>
-      <span>所有运行都必须由用户主动确认；超时不会自动重试。</span>
-    </footer>
 
     <ExperimentRunHistory v-model:open="historyOpen" :mode="mode" />
   </div>
@@ -717,20 +713,6 @@ h1 span {
   color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.7;
-}
-.hero-badges {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 11px;
-}
-.micro-badge {
-  padding: 3px 7px;
-  border: 1px solid rgba(76, 141, 255, 0.25);
-  border-radius: 4px;
-  background: rgba(76, 141, 255, 0.06);
-  color: #9bbcf0;
-  font-size: 10px;
 }
 .hero-controls {
   display: grid;
@@ -1132,14 +1114,6 @@ input[type='number']:focus {
   font-size: 9px;
   line-height: 1.5;
 }
-.lab-footnote {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 3px;
-  color: var(--muted);
-  font-size: 9px;
-}
 @media (max-width: 1180px) {
   .lab-hero {
     flex-direction: column;
@@ -1177,8 +1151,7 @@ input[type='number']:focus {
     padding: 13px;
   }
   .stage-heading,
-  .lab-statusbar,
-  .lab-footnote {
+  .lab-statusbar {
     flex-direction: column;
     align-items: flex-start;
   }

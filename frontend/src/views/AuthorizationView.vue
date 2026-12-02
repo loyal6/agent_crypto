@@ -215,7 +215,7 @@ const verifyTitle = computed(() => {
   return '等待密码学验证'
 })
 const verifySub = computed(() => {
-  if (verifyState.value === 'VERIFIED') return '签名与接口实际检查的条件验证通过；这不代表具体工具调用一定获准。'
+  if (verifyState.value === 'VERIFIED') return '签名与有效期验证通过；工具调用由 Gateway 判定。'
   if (verifyState.value === 'IDLE') return '使用当前签发 Token 或粘贴其他 Token 进行验签。'
   return verifyMessage.value || '没有取得有效验证结果。'
 })
@@ -663,10 +663,10 @@ onUnmounted(() => {
       <div class="page-heading">
         <div class="eyebrow">PHASE 6 · AUTHORIZATION WORKBENCH</div>
         <h1>授权中心 <DataSourceTag kind="api" /></h1>
-        <p class="subtitle">按四个节点完成一次受控工具调用：配置权限、签发凭证、验证签名，再由 Gateway 判定并执行。</p>
+        <p class="subtitle">配置权限、签发凭证、验证签名，再由 Gateway 判定并执行一次受控工具调用。</p>
         <div class="scope-note">
           <span class="scope-badge">受控演示</span>
-          <span>手动构造工具调用请求，验证 Gateway 授权与执行控制；非真实 LLM 自主调用。</span>
+          <span>手动构造工具请求，不调用真实 LLM。</span>
         </div>
       </div>
       <div class="head-meta">
@@ -741,7 +741,7 @@ onUnmounted(() => {
                     <template #label>
                       最大使用次数
                       <el-tooltip
-                        content="同一 Token 同一工具只允许一次 nonce 授权；max_uses 不能当作同工具重复调用开关。"
+                        content="每个工具只允许一次 nonce 授权。"
                         placement="top"
                       >
                         <span class="help-dot">?</span>
@@ -754,14 +754,12 @@ onUnmounted(() => {
             </div>
 
             <el-collapse v-model="safetyOpen" class="fold-block">
-              <el-collapse-item title="安全说明：nonce、max_uses 与资源范围" name="safety">
+              <el-collapse-item title="安全说明与参数约束" name="safety">
                 <p>
-                  每个 Token 的每项工具在 Gateway 侧只允许一次 nonce 授权；同一 Token 重复调用同一工具会触发
-                  AUTH_REPLAY_DETECTED，因此 max_uses 不能理解为同工具可重复调用。
+                  每个 Token 的每项工具只允许一次 nonce 授权；同一 Token 重复调用同一工具会触发重放拒绝。
                 </p>
                 <p>
-                  path_prefix 只约束 read_file / delete_file 的路径；to_allow 只约束 send_email 的收件人；
-                  actions_allow 约束动作。签发与验证响应均不包含 nonce 或 iat。
+                  path_prefix 约束文件路径；to_allow 约束收件人；actions_allow 约束动作。
                 </p>
               </el-collapse-item>
             </el-collapse>
@@ -781,17 +779,14 @@ onUnmounted(() => {
               show-icon
             />
             <div v-if="issued && (configDirty || issueFailed)" class="credential-warning">
-              <strong>当前流程已阻断</strong>
-              <p>
-                页面内存中可能仍有上一次签发的 Token，但它不对应当前配置或最近一次签发已失败；已禁止继续验签与 Gateway 调用。请重新签发。
-              </p>
+              <strong>当前 Token 已失效</strong>
+              <p>{{ configDirty ? '配置已修改，请重新签发。' : '上次签发失败，请重试。' }}</p>
             </div>
 
             <div class="step-actions">
               <el-button type="primary" native-type="button" :loading="issuing" @click="onIssue">
                 签发 Token
               </el-button>
-              <span class="inline-note">Token 仅保存在当前页面内存，默认掩码显示。</span>
             </div>
           </el-form>
 
@@ -828,17 +823,13 @@ onUnmounted(() => {
             <div class="issue-hero-copy">
               <span class="issue-state">TOKEN ISSUED</span>
               <h3>数字令牌已由本地 Ed25519 私钥签发</h3>
-              <p>Token 仅存在于当前页面内存；完整值默认隐藏，需要时手动展开。</p>
             </div>
             <span class="scheme-badge">{{ issueSchemeLabel }}</span>
           </div>
 
           <div v-if="configDirty || issueFailed" class="credential-warning">
-            <strong>该凭证不再对应当前流程</strong>
-            <p>
-              {{ configDirty ? '配置已修改。' : '最近一次签发请求失败。' }}
-              当前 Token 只记录上一次真实签发结果，不能作为新配置的结果继续使用。
-            </p>
+            <strong>该凭证已不适用于当前配置</strong>
+            <p>{{ configDirty ? '配置已修改。' : '签发请求失败。' }}请重新签发。</p>
             <el-button size="small" type="primary" plain @click="enterStep('configure')">
               返回配置并重新签发
             </el-button>
@@ -930,7 +921,6 @@ onUnmounted(() => {
             >
               继续进行密码学验证
             </el-button>
-            <span class="inline-note">下一步只进入验签节点，不会自动发送验证或 Gateway 请求。</span>
           </div>
         </div>
       </section>
@@ -1000,13 +990,12 @@ onUnmounted(() => {
           </div>
 
           <div class="boundary-note">
-            验签只证明 Token 由本地私钥签发且未过期，不检查本次 tool、action、args 是否在授权内。具体调用是否获准，由 Gateway 判断。
+            验签只校验签名与有效期；本次工具调用是否获准，由 Gateway 判断。
           </div>
 
           <div v-if="verifyState === 'VERIFIED'" class="verify-success">
             <div>
-              <strong>签名与接口实际检查的条件验证通过</strong>
-              <p>验签通过 ≠ 具体工具调用一定获准；下一步仍需手动构造请求并二次确认。</p>
+              <strong>签名验证通过</strong>
             </div>
             <el-button type="primary" plain size="small" @click="onContinueVerified">
               继续到 Gateway 调用
@@ -1019,7 +1008,7 @@ onUnmounted(() => {
           >
             <div>
               <strong>负向测试入口</strong>
-              <p>可继续用当前测试 Token 请求 Gateway，观察真实拒绝；该入口不会把验签标记为通过。</p>
+              <p>用当前 Token 请求 Gateway，观察真实拒绝。</p>
             </div>
             <el-button size="small" @click="onNegativeGateway">继续进行 Gateway 负向测试</el-button>
           </div>
@@ -1028,10 +1017,7 @@ onUnmounted(() => {
             <el-collapse-item title="验证详情与 Token 声明" name="verify-details">
               <p v-if="verifyMessage">{{ verifyMessage }}</p>
               <p v-else>尚未取得验证结果。</p>
-              <p>
-                Claim 来源：{{ claimsSource || '无' }}；nonce 不在 issue / verify 响应中。
-                验签请求成功只代表签名与声明检查通过，不消费 nonce。
-              </p>
+              <p>Claim 来源：{{ claimsSource || '无' }}。</p>
               <div v-if="activeClaims" class="claims-grid">
                 <div><span>agent_id</span><strong>{{ activeClaims.agent_id }}</strong></div>
                 <div><span>jti</span><strong class="mono">{{ shortHash(activeClaims.jti) }}</strong></div>
@@ -1074,11 +1060,11 @@ onUnmounted(() => {
         <div class="step-body">
           <div v-if="negativeGatewayUnlocked" class="negative-banner">
             <span class="banner-tag">负向测试</span>
-            <p>当前 Token 未通过密码学验证。Gateway 将按真实声明与签名重新判断；预期不会把它当作已验签凭证。</p>
+            <p>当前 Token 未通过验签；Gateway 仍会按真实声明与签名判断。</p>
           </div>
           <div v-else class="verified-banner">
             <span class="banner-tag">VERIFIED</span>
-            <p>签名验证通过。Gateway 仍会对本次 tool、action、args、scope、nonce 与 max_uses 单独授权。</p>
+            <p>Gateway 将对本次 tool、action、args、scope、nonce 与 max_uses 重新授权。</p>
           </div>
 
           <div class="gateway-token-row">
@@ -1108,7 +1094,6 @@ onUnmounted(() => {
                   <el-input v-model="gatewayForm.argsText" type="textarea" :rows="4" class="mono-input" />
                   <div class="args-row">
                     <span v-if="!argsParse.ok" class="field-error">{{ argsParse.error }}</span>
-                    <span v-else class="field-note">真实 Mock Tool 参数，将原样交给 Gateway。</span>
                     <el-button size="small" text @click="formatArgs">格式化</el-button>
                   </div>
                 </el-form-item>
@@ -1151,7 +1136,6 @@ onUnmounted(() => {
             <el-button type="primary" native-type="button" :disabled="!gatewayToken" @click="openConfirm">
               确认并调用 Gateway
             </el-button>
-            <span class="inline-note">每次调用都需要你主动确认，不会自动连续执行。</span>
           </div>
 
           <section ref="resultPanel" class="result-panel" aria-label="Gateway 执行结果">
@@ -1209,7 +1193,6 @@ onUnmounted(() => {
         <span class="dialog-title">确认 Gateway 调用</span>
       </template>
       <div class="confirm-body">
-        <p class="confirm-lead">即将发起一次真实 Gateway 调用；只有你确认后才会发出请求。</p>
         <div class="confirm-grid">
           <div><span>Tool</span><strong>{{ pendingInvoke?.tool || '-' }}</strong></div>
           <div><span>Action</span><strong>{{ pendingInvoke?.action || '默认' }}</strong></div>
@@ -1219,7 +1202,7 @@ onUnmounted(() => {
         <p class="confirm-args-label">Args</p>
         <pre class="json-block">{{ pendingArgsText }}</pre>
         <p class="confirm-warning">
-          验签通过不代表本次调用一定获准；Gateway 将按 Token 的 tool、scope、actions、max_uses 与 nonce 判断。
+          Gateway 将按 Token 的 tool、scope、actions、max_uses 与 nonce 授权。
         </p>
       </div>
       <template #footer>

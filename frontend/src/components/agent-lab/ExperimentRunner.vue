@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import type { LabMode, RunStatus } from '@/utils/agent-lab'
+import type { RunStatus } from '@/utils/agent-lab'
 import { runStatusLabel } from '@/utils/agent-lab'
 
 defineProps<{
-  mode: LabMode
   status: RunStatus
   error: string
   elapsed: number
   canRun: boolean
-  title: string
-  lines: string[]
 }>()
 
 const emit = defineEmits<{ run: []; back: []; history: [] }>()
@@ -26,16 +23,9 @@ function elapsedLabel(seconds: number): string {
       <div>
         <div class="section-kicker">04 / RUN</div>
         <h3>运行实验</h3>
-        <p>提交前必须二次确认；提交中不会自动重试，也不会生成虚假进度。</p>
+        <p>确认对象与规模后提交，等待服务端同步返回。</p>
       </div>
       <span class="status-chip" :class="status.toLowerCase()">{{ runStatusLabel(status) }}</span>
-    </div>
-
-    <div class="confirm-card" :class="mode === 'real-llm' ? 'real' : 'controlled'">
-      <div class="confirm-title">{{ title }}</div>
-      <ul>
-        <li v-for="line in lines" :key="line">{{ line }}</li>
-      </ul>
     </div>
 
     <div v-if="status === 'SUBMITTING' || status === 'RUNNING'" class="running-box">
@@ -45,15 +35,14 @@ function elapsedLabel(seconds: number): string {
         <span class="elapsed">{{ elapsedLabel(elapsed) }}</span>
       </div>
       <p>
-        当前接口为同步执行，后端没有进度查询接口，因此不显示百分比。超时后不要重复提交，
-        先检查服务端结果目录或历史运行。
+        当前接口为同步执行，不显示进度百分比。超时请先检查历史运行。
       </p>
       <button type="button" class="ghost-button" disabled>运行中，按钮已锁定</button>
     </div>
 
     <div v-else-if="status === 'OUTCOME_UNKNOWN'" class="unknown-box">
-      <b>结果未知，未自动重试。</b>
-      <p>{{ error || '请求超时或连接中断。服务端可能已经执行，请先检查结果目录与历史记录。' }}</p>
+      <b>结果未知，请先查询运行记录。</b>
+      <p>{{ error || '请求超时或连接中断，服务端可能已经执行。' }}</p>
       <div class="actions">
         <button type="button" class="ghost-button" @click="emit('history')">检查历史运行</button>
         <button type="button" class="ghost-button" @click="emit('back')">返回预检</button>
@@ -62,20 +51,17 @@ function elapsedLabel(seconds: number): string {
 
     <div v-else-if="status === 'FAILED'" class="failed-box">
       <b>运行失败。</b>
-      <p>{{ error || '服务端返回失败，未自动重试。' }}</p>
+      <p>{{ error || '服务端返回失败。' }}</p>
       <div class="actions">
         <button type="button" class="ghost-button" @click="emit('back')">返回预检</button>
       </div>
     </div>
 
     <div v-else class="idle-box">
-      <p class="idle-note">
-        点击后会再次弹出确认框。取消确认不会发送任何运行请求。
-      </p>
+      <p class="idle-note">点击后再次确认；取消不会发送请求。</p>
       <button type="button" class="run-button" :disabled="!canRun" @click="emit('run')">
-        确认并运行实验
+        运行实验
       </button>
-      <span class="safe-note">不自动重试 · 不因刷新重复提交 · 不泄漏 API Key / Token</span>
     </div>
   </div>
 </template>
@@ -122,28 +108,6 @@ p {
 .status-chip.completed { color: var(--allow); border-color: rgba(53, 192, 125, 0.4); }
 .status-chip.failed { color: var(--deny); border-color: rgba(239, 99, 99, 0.4); }
 .status-chip.outcome_unknown { color: var(--warn); border-color: rgba(224, 163, 58, 0.4); }
-.confirm-card {
-  padding: 13px 15px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--brand);
-  border-radius: 8px;
-  background: #0e1928;
-}
-.confirm-card.controlled {
-  border-left-color: var(--warn);
-}
-.confirm-title {
-  margin-bottom: 7px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.confirm-card ul {
-  margin: 0;
-  padding-left: 16px;
-  color: var(--text-secondary);
-  font-size: 11px;
-  line-height: 1.8;
-}
 .running-box,
 .unknown-box,
 .failed-box,
@@ -223,8 +187,7 @@ p {
   font-size: 12px;
   cursor: pointer;
 }
-.idle-note,
-.safe-note {
+.idle-note {
   color: var(--muted);
   font-size: 11px;
 }

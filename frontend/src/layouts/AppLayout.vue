@@ -54,7 +54,7 @@ function logout(): void {
         <el-menu-item index="agent-lab" :route="{ name: 'agent-lab' }">智能体实验台</el-menu-item>
         <el-menu-item index="connection" :route="{ name: 'connection' }">连接验证</el-menu-item>
       </el-menu>
-      <div class="aside-foot">Phase6 · 第七阶段</div>
+      <div class="aside-foot">Phase6 · 安全工作台</div>
     </el-aside>
 
     <el-container>

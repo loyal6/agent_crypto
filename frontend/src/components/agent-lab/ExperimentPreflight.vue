@@ -23,7 +23,7 @@ const statusLabel: Record<PreflightStatus, string> = {
       <div>
         <div class="section-kicker">03 / PREFLIGHT</div>
         <h3>执行预检</h3>
-        <p>预检只读取后端状态并校验本地参数，不调用 DeepSeek，也不执行 Gateway 工具。</p>
+        <p>只读取后端状态，不调用模型。</p>
       </div>
       <button type="button" class="ghost-button" :disabled="loading" @click="emit('refresh')">
         {{ loading ? '检查中…' : '重新预检' }}
@@ -43,7 +43,7 @@ const statusLabel: Record<PreflightStatus, string> = {
           <strong>{{ statusLabel[report.overall] }}</strong>
         </div>
         <span class="overall-note">
-          {{ report.overall === 'BLOCKED' ? '存在阻塞项，禁止提交实验。' : '未发现阻塞项；运行仍需用户主动确认。' }}
+          {{ report.overall === 'BLOCKED' ? '存在阻塞项。' : '可以进入运行确认。' }}
         </span>
       </div>
 
@@ -70,7 +70,6 @@ const statusLabel: Record<PreflightStatus, string> = {
       >
         进入运行确认 →
       </button>
-      <span class="action-note">真正的模型调用或 Gateway 执行只发生在下一步确认之后。</span>
     </div>
   </div>
 </template>
@@ -244,10 +243,6 @@ p {
   background: #2f6fed;
   color: #fff;
   font-weight: 600;
-}
-.action-note {
-  color: var(--muted);
-  font-size: 11px;
 }
 @media (max-width: 740px) {
   .preflight-head {

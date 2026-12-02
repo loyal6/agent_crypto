@@ -203,7 +203,7 @@ describe('verification and per-event integrity', () => {
 
   it('derives row integrity from the real verification boundary', () => {
     expect(eventIntegrity(event({ seq: 381 }), unanchored)).toEqual({ label: '链已检查', tone: 'ok' })
-    expect(eventIntegrity(event({ seq: 382 }), unanchored)).toEqual({ label: '未锚定', tone: 'warn' })
+    expect(eventIntegrity(event({ seq: 382 }), unanchored)).toEqual({ label: '未覆盖', tone: 'warn' })
     expect(eventIntegrity(event({ seq: 381 }), null)).toEqual({ label: '未验证', tone: 'neutral' })
     expect(eventIntegrity(event({ seq: 381, current_hash: '' }), unanchored)).toEqual({
       label: '字段缺失',
@@ -254,7 +254,7 @@ describe('checkpoint metadata panel', () => {
       global: { stubs }
     })
     expect(wrapper.text()).toContain('尚无签名检查点')
-    expect(wrapper.text()).toContain('不会自动封存或创建检查点')
+    expect(wrapper.text()).toContain('后端尚未返回签名检查点')
   })
 
   it('does not present a signature as verified before the proof API returns a status', () => {
@@ -268,8 +268,8 @@ describe('checkpoint metadata panel', () => {
       },
       global: { stubs }
     })
-    expect(wrapper.text()).toContain('未提供（该检查点响应无签名状态）')
-    expect(wrapper.text()).toContain('不等于签名已经通过验证')
+    expect(wrapper.text()).toContain('未提供')
+    expect(wrapper.text()).toContain('签名是否有效以 Merkle Proof API 为准')
   })
 })
 

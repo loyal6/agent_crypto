@@ -176,7 +176,7 @@ async function loadCheckpointEvents(checkpoint: AuditCheckpoint): Promise<void> 
     const range = checkpointRangeEvents(page.events, checkpoint)
     checkpointEvents.value = range
     if (range.length !== checkpoint.count) {
-      checkpointEventsError.value = `真实事件范围不完整：检查点期望 ${checkpoint.count} 条，API 返回范围内 ${range.length} 条。不会用其他记录替代。`
+      checkpointEventsError.value = `真实事件范围不完整：检查点期望 ${checkpoint.count} 条，API 返回 ${range.length} 条。`
     }
   } catch (error) {
     checkpointEvents.value = []
@@ -328,7 +328,7 @@ onMounted(async () => {
   <div class="audit-center">
     <header class="hero">
       <div class="hero-main">
-        <p class="hero-kicker">PHASE 6 · FIFTH STAGE</p>
+        <p class="hero-kicker">PHASE6 · AUDIT CENTER</p>
         <h1>Audit Center <span>审计中心</span></h1>
         <p class="hero-sub">追踪 Agent 工具调用，验证审计记录的完整性与密码学证明。</p>
         <div class="hero-tags">
@@ -341,7 +341,7 @@ onMounted(async () => {
         <span class="connection" :class="auth.connected ? 'online' : 'offline'">
           <b></b>{{ auth.connected ? 'API 已连接' : 'API 未连接' }}
         </span>
-        <el-button type="primary" :loading="isLoading" @click="refreshAll">刷新真实数据</el-button>
+        <el-button type="primary" :loading="isLoading" @click="refreshAll">刷新</el-button>
       </div>
     </header>
 
@@ -367,9 +367,15 @@ onMounted(async () => {
           <StatusTag v-if="verification" :status="verification.status" />
           <span v-else>未执行</span>
         </strong>
-        <small>{{ verifiedAt || '进入页面不会自动验证' }}</small>
+        <small>{{ verifiedAt || '尚未验证' }}</small>
       </div>
     </div>
+
+    <details class="tech-note">
+      <summary>密码学验证范围</summary>
+      <p>Hash Chain 检查审计记录之间的链接；Merkle Proof 验证记录是否属于指定检查点；Ed25519 验证检查点签名。</p>
+      <p>当前日志与锚点仍处于同一主机信任环境，验证结果不宣称绝对不可篡改。</p>
+    </details>
 
     <nav class="workflow-nav" aria-label="审计工作流">
       <button type="button" @click="scrollTo('audit-events')"><b>01</b> 审计事件</button>
@@ -452,7 +458,7 @@ onMounted(async () => {
       </section>
 
       <div v-if="!selectedEvent" class="footer-hint">
-        <span>当前未选择审计事件。点击表格行或生命周期节点后，可在此区域继续追踪。</span>
+        <span>选择一条审计事件后，可继续查看生命周期与原始字段。</span>
         <el-button size="small" link type="primary" @click="resetFilters">清除筛选</el-button>
       </div>
     </main>
@@ -590,6 +596,24 @@ h1 span {
 }
 .verification-state {
   font-size: 11px !important;
+}
+.tech-note {
+  margin: 12px 0 0;
+  border: 1px solid rgba(34, 48, 74, 0.72);
+  border-radius: 7px;
+  background: rgba(13, 22, 36, 0.56);
+  padding: 8px 11px;
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  line-height: 1.65;
+}
+.tech-note summary {
+  cursor: pointer;
+  color: #9db4d6;
+  font-weight: 600;
+}
+.tech-note p {
+  margin: 7px 0 0;
 }
 .workflow-nav {
   display: flex;

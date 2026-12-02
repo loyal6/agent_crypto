@@ -1,0 +1,213 @@
+{
+  "capturedAt": "2026-12-02T07:29:53.765Z",
+  "pages": {
+    "dashboard": {
+      "path": "/dashboard",
+      "width": 1920,
+      "scrollWidth": 1905,
+      "clientWidth": 1905,
+      "heading": "系统总览",
+      "storage": 0,
+      "viewport": "1920x1080"
+    },
+    "authorization": {
+      "path": "/authorization",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "heading": "授权中心 API 实时",
+      "storage": 0,
+      "viewport": "1920x1080"
+    },
+    "audit": {
+      "path": "/audit",
+      "width": 1920,
+      "scrollWidth": 1905,
+      "clientWidth": 1905,
+      "heading": "Audit Center 审计中心",
+      "storage": 0,
+      "viewport": "1920x1080"
+    },
+    "analysis": {
+      "path": "/analysis",
+      "width": 1920,
+      "scrollWidth": 1905,
+      "clientWidth": 1905,
+      "heading": "实验分析",
+      "storage": 0,
+      "viewport": "1920x1080"
+    },
+    "agent-lab": {
+      "path": "/agent-lab",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "heading": "Agent Lab 智能体实验台",
+      "storage": 0,
+      "viewport": "1920x1080"
+    }
+  },
+  "responsive": {
+    "dashboard": {
+      "1366x768": {
+        "path": "/dashboard",
+        "width": 1366,
+        "scrollWidth": 1351,
+        "clientWidth": 1351,
+        "heading": "系统总览",
+        "storage": 0
+      },
+      "1024x768": {
+        "path": "/dashboard",
+        "width": 1024,
+        "scrollWidth": 1009,
+        "clientWidth": 1009,
+        "heading": "系统总览",
+        "storage": 0
+      },
+      "768x1024": {
+        "path": "/dashboard",
+        "width": 768,
+        "scrollWidth": 753,
+        "clientWidth": 753,
+        "heading": "系统总览",
+        "storage": 0
+      }
+    },
+    "authorization": {
+      "1366x768": {
+        "path": "/authorization",
+        "width": 1366,
+        "scrollWidth": 1351,
+        "clientWidth": 1351,
+        "heading": "授权中心 API 实时",
+        "storage": 0
+      },
+      "1024x768": {
+        "path": "/authorization",
+        "width": 1024,
+        "scrollWidth": 1009,
+        "clientWidth": 1009,
+        "heading": "授权中心 API 实时",
+        "storage": 0
+      },
+      "768x1024": {
+        "path": "/authorization",
+        "width": 768,
+        "scrollWidth": 753,
+        "clientWidth": 753,
+        "heading": "授权中心 API 实时",
+        "storage": 0
+      }
+    },
+    "audit": {
+      "1366x768": {
+        "path": "/audit",
+        "width": 1366,
+        "scrollWidth": 1351,
+        "clientWidth": 1351,
+        "heading": "Audit Center 审计中心",
+        "storage": 0
+      },
+      "1024x768": {
+        "path": "/audit",
+        "width": 1024,
+        "scrollWidth": 1009,
+        "clientWidth": 1009,
+        "heading": "Audit Center 审计中心",
+        "storage": 0
+      },
+      "768x1024": {
+        "path": "/audit",
+        "width": 768,
+        "scrollWidth": 753,
+        "clientWidth": 753,
+        "heading": "Audit Center 审计中心",
+        "storage": 0
+      }
+    },
+    "analysis": {
+      "1366x768": {
+        "path": "/analysis",
+        "width": 1366,
+        "scrollWidth": 1351,
+        "clientWidth": 1351,
+        "heading": "实验分析",
+        "storage": 0
+      },
+      "1024x768": {
+        "path": "/analysis",
+        "width": 1024,
+        "scrollWidth": 1009,
+        "clientWidth": 1009,
+        "heading": "实验分析",
+        "storage": 0
+      },
+      "768x1024": {
+        "path": "/analysis",
+        "width": 768,
+        "scrollWidth": 753,
+        "clientWidth": 753,
+        "heading": "实验分析",
+        "storage": 0
+      }
+    },
+    "agent-lab": {
+      "1366x768": {
+        "path": "/agent-lab",
+        "width": 1366,
+        "scrollWidth": 1351,
+        "clientWidth": 1351,
+        "heading": "Agent Lab 智能体实验台",
+        "storage": 0
+      },
+      "1024x768": {
+        "path": "/agent-lab",
+        "width": 1024,
+        "scrollWidth": 1009,
+        "clientWidth": 1009,
+        "heading": "Agent Lab 智能体实验台",
+        "storage": 0
+      },
+      "768x1024": {
+        "path": "/agent-lab",
+        "width": 768,
+        "scrollWidth": 753,
+        "clientWidth": 753,
+        "heading": "Agent Lab 智能体实验台",
+        "storage": 0
+      }
+    }
+  },
+  "quickViews": [
+    "1366x768-dashboard.png",
+    "1024x768-audit-center.png",
+    "768x1024-agent-lab.png"
+  ],
+  "confirm": {
+    "screenshot": "1920x1080-agent-lab-confirm.png",
+    "hasVariantRow": true,
+    "hasGroupRow": true,
+    "hasScaleRow": true,
+    "hasModelRow": true,
+    "hasAuditRow": true,
+    "hasCostNotice": true,
+    "hasLegacyDefensiveCopy": false
+  },
+  "controlledConfirm": {
+    "screenshot": "1920x1080-agent-lab-controlled-confirm.png",
+    "hasScenarioRow": true,
+    "hasGroupRow": true,
+    "hasScaleRow": true,
+    "hasModelRow": true,
+    "hasAuditRow": true,
+    "hasLegacyDefensiveCopy": false
+  },
+  "consoleErrors": [],
+  "security": {
+    "urlHasSecret": false,
+    "localStorageKeys": [],
+    "sessionStorageKeys": [],
+    "domHasSecret": false
+  }
+}

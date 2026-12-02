@@ -352,7 +352,7 @@ export function eventIntegrity(
   if (result.status === 'VERIFIED') return { label: '已覆盖', tone: 'ok' }
   if (result.status === 'UNANCHORED') {
     return event.seq >= result.covered_end
-      ? { label: '未锚定', tone: 'warn' }
+      ? { label: '未覆盖', tone: 'warn' }
       : { label: '链已检查', tone: 'ok' }
   }
   if (result.status === 'TAMPERED') return { label: '链异常', tone: 'danger' }

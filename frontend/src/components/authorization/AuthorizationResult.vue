@@ -41,11 +41,11 @@ const title = computed(() => {
 })
 
 const subtitle = computed(() => {
-  if (props.outcome === 'EXECUTED') return 'Gateway 已放行本次请求，Mock Tool 返回了以下真实结果。'
-  if (props.outcome === 'FAILED') return 'Gateway 已放行，但工具执行阶段报错；这不是授权拒绝。'
-  if (props.outcome === 'DENIED') return 'Gateway 拒绝了本次请求，Mock Tool 没有执行。'
-  if (props.outcome === 'UNKNOWN') return '授权已通过，但无法确认工具是否完成执行。'
-  if (props.outcome === 'ERROR') return '没有取得有效响应，不能推断授权或执行结果。'
+  if (props.outcome === 'EXECUTED') return 'Gateway 已放行，Mock Tool 返回以下结果。'
+  if (props.outcome === 'FAILED') return 'Gateway 已放行，工具执行阶段报错。'
+  if (props.outcome === 'DENIED') return 'Gateway 拒绝本次请求，工具未执行。'
+  if (props.outcome === 'UNKNOWN') return '授权通过，工具是否完成未知。'
+  if (props.outcome === 'ERROR') return '未取得有效响应。'
   return '配置权限并验签后，手动发起一次调用。'
 })
 
@@ -102,7 +102,7 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
       <div class="idle-mark">◎</div>
       <div>
         <h3>先完成签发或验证</h3>
-        <p>完成凭证配置并取得 Token 后，这里会展示 Gateway 的授权判定与 Mock Tool 的真实执行结果。</p>
+        <p>取得 Token 后，这里展示 Gateway 授权判定与工具执行结果。</p>
       </div>
     </div>
 
@@ -111,13 +111,13 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
       <div>
         <div class="hero-eyebrow">GATEWAY REQUEST IN PROGRESS</div>
         <h3>正在提交工具调用请求……</h3>
-        <p>等待 Gateway 返回真实授权判定；页面不会预判授权或执行结果。</p>
+        <p>等待 Gateway 返回判定与执行结果。</p>
       </div>
     </div>
 
     <template v-else>
       <div v-if="stale" class="stale-note">
-        当前调用参数或 Token 已变更，以下仍是上一次调用的结果；重新确认调用后才会更新。
+        参数或 Token 已变更；以下是上一次调用的结果。
       </div>
 
       <div class="result-hero">
@@ -155,7 +155,7 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
       </div>
 
       <div v-if="outcome === 'IDLE'" class="result-placeholder">
-        还没有调用结果。每次调用都需要你在下方确认后才会真正发出请求。
+        还没有调用结果；确认下方操作后发起请求。
       </div>
 
       <div v-else-if="hasRealResult" class="tool-output-card">
@@ -188,7 +188,6 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
           复制结果
         </button>
         <button type="button" class="result-action" @click="emit('retry')">再次发起测试</button>
-        <span class="action-note">不会自动重新签发 Token，也不会自动发送请求。</span>
       </div>
 
       <el-collapse class="tech-collapse">

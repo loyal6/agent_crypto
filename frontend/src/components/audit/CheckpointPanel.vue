@@ -45,8 +45,7 @@ async function copyJson(): Promise<void> {
         <p class="eyebrow">03B · SIGNED CHECKPOINTS</p>
         <h2>签名检查点</h2>
         <p class="panel-sub">
-          {{ checkpoints.length }} 个真实检查点。列表 API 不返回签名状态；只有 Merkle API 返回
-          <code>signature_status</code> 时才展示可确认结果。
+          {{ checkpoints.length }} 个检查点；签名状态由 Merkle API 返回。
         </p>
       </div>
       <el-button size="small" :loading="loading" @click="emit('refresh')">刷新</el-button>
@@ -62,7 +61,7 @@ async function copyJson(): Promise<void> {
       <span class="empty-code">SIG</span>
       <div>
         <strong>尚无签名检查点</strong>
-        <p>后端尚未返回检查点。本页面不会自动封存或创建检查点。</p>
+        <p>后端尚未返回签名检查点。</p>
       </div>
     </div>
 
@@ -111,7 +110,7 @@ async function copyJson(): Promise<void> {
               <dt>Signature Status</dt>
               <dd>
                 <StatusTag v-if="signatureStatus" :status="signatureStatus" />
-                <span v-else class="not-provided">未提供（该检查点响应无签名状态）</span>
+                <span v-else class="not-provided">未提供</span>
                 <small v-if="signatureStatus" class="sig-source">来自 Merkle Proof API</small>
               </dd>
             </div>
@@ -124,10 +123,7 @@ async function copyJson(): Promise<void> {
               <dd class="mono break sig-value">{{ shortHash(selected.sig, 24, 15) }}</dd>
             </div>
           </dl>
-          <p class="cp-note">
-            检查点元数据存在签名与公钥标识，不等于签名已经通过验证；签名是否有效以真实 Merkle Proof API 的
-            <code>signature_status</code> 为准。
-          </p>
+          <p class="cp-note">签名是否有效以 Merkle Proof API 为准。</p>
           <details class="raw-json">
             <summary>原始检查点 JSON</summary>
             <button class="copy" type="button" @click="copyJson">复制 JSON</button>
@@ -139,7 +135,6 @@ async function copyJson(): Promise<void> {
           <p>从左侧列表选择一个检查点，查看范围、Merkle Root、签名元数据。</p>
         </div>
       </div>
-      <p class="read-only-note">本阶段默认只读：页面不会自动调用 <code>POST /api/audit/checkpoint</code> 创建新检查点。</p>
     </template>
   </section>
 </template>

@@ -126,7 +126,7 @@ describe('ExperimentRunner', () => {
         lines: ['规模：1 trial', '费用：可能产生 DeepSeek 账户费用']
       }
     })
-    expect(wrapper.text()).toContain('取消确认不会发送任何运行请求')
+    expect(wrapper.text()).toContain('取消不会发送请求')
     await wrapper.find('.run-button').trigger('click')
     expect(wrapper.emitted('run')).toHaveLength(1)
   })
@@ -139,7 +139,7 @@ describe('ExperimentRunner', () => {
         error: '',
         elapsed: 4,
         canRun: true,
-        title: '确认运行受控授权实验',
+        title: '运行受控授权实验',
         lines: ['规模：5 trials']
       }
     })
@@ -153,11 +153,11 @@ describe('ExperimentRunner', () => {
         error: 'TIMEOUT',
         elapsed: 120,
         canRun: true,
-        title: '确认运行受控授权实验',
+        title: '运行受控授权实验',
         lines: ['规模：5 trials']
       }
     })
-    expect(unknown.text()).toContain('结果未知，未自动重试')
+    expect(unknown.text()).toContain('结果未知，请先查询运行记录')
     expect(unknown.find('.run-button').exists()).toBe(false)
   })
 })

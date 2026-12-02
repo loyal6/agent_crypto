@@ -43,7 +43,7 @@ onMounted(load)
     <header class="page-head">
       <div>
         <h1>连接验证</h1>
-        <p>Phase6 第二阶段：确认 Vite + Axios + Bearer Token 能真实访问 FastAPI。</p>
+        <p>确认本地会话、后端服务与实验环境是否可用。</p>
       </div>
       <div class="actions">
         <el-button :loading="loading" @click="load">刷新</el-button>
@@ -90,7 +90,7 @@ onMounted(load)
     </el-row>
 
     <el-card shadow="never" class="block">
-      <template #header>系统信息（GET /api/system/info）</template>
+      <template #header>系统信息</template>
       <el-descriptions :column="2" border size="small">
         <el-descriptions-item label="Python">{{ system?.python ?? '-' }}</el-descriptions-item>
         <el-descriptions-item label="Platform">{{ system?.platform ?? '-' }}</el-descriptions-item>
@@ -100,7 +100,7 @@ onMounted(load)
         <el-descriptions-item label="log_id">{{ system?.audit.log_id ?? '-' }}</el-descriptions-item>
       </el-descriptions>
       <p class="note">
-        这是连接验证页，不是最终 Dashboard。第三阶段会基于同一 API 层实现指标卡、图表与最近事件。
+        Token 仅保存在当前页面内存；页面刷新或退出会话后需重新连接。
       </p>
     </el-card>
   </div>

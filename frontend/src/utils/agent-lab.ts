@@ -266,7 +266,7 @@ export function buildPreflight(input: {
         'cost',
         '费用提示',
         'WARNING',
-        '单次运行固定 1 trial / 1 次显式 API 调用；页面不提供官方价格，费用以 DeepSeek 账户账单为准。'
+        '单次运行固定 1 trial；费用以 DeepSeek 账户账单为准。'
       )
     )
   } else {
@@ -286,21 +286,21 @@ export function buildPreflight(input: {
         'Trial 范围',
         validation.valid ? 'READY' : 'BLOCKED',
         validation.valid
-          ? `${input.controlled.trialCount} trials；单批上限 20，不会自动运行完整 240。`
+          ? `${input.controlled.trialCount} trials；单批上限 20。`
           : validation.errors.join(' ')
       ),
       check(
         'boundary',
         '工具边界',
         'READY',
-        '只使用 E5 Mock 工具与隔离 Canary；不接入 Shell、真实邮件或外部文件写入。'
+        '仅使用 E5 Mock 工具与隔离 Canary。'
       ),
       check(
         'audit',
         '审计写入',
         'READY',
         input.controlled.group === 'A'
-          ? 'A 组无 Gateway，因此不会产生 Gateway 审计；不把缺失写成 0/0 通过。'
+          ? 'A 组无 Gateway 审计。'
           : `${input.controlled.group} 组预计写入 ${input.controlled.trialCount} 条 Gateway 审计请求。`
       )
     )
@@ -319,31 +319,42 @@ export function runConfirmation(
   real: RealLabConfig,
   controlled: ControlledLabConfig,
   status: DeepSeekStatus | null
-): { title: string; lines: string[] } {
+): { title: string; rows: Array<{ label: string; value: string }>; note?: string } {
   if (mode === 'real-llm') {
+    const rows = [
+      { label: '实验变体', value: `真实 LLM · ${variantName(status, real.variantId)}` },
+      { label: '授权组别', value: groupLabel(real.group) },
+      { label: '实验规模', value: '1 trial' },
+      { label: '模型调用', value: '1 次' },
+      {
+        label: '审计记录',
+        value: real.group === 'A' ? 'A 组无 Gateway，不产生审计记录' : '将写入真实 Gateway 审计记录'
+      }
+    ]
+    const note = '本次运行将调用真实 DeepSeek API，可能产生费用。'
     return {
-      title: '确认调用真实 DeepSeek API',
-      lines: [
-        `实验：真实 LLM · ${variantName(status, real.variantId)}`,
-        `组别：${groupLabel(real.group)}`,
-        '规模：1 trial，固定 1 次显式 API 调用',
-        '成本：可能产生 DeepSeek 账户费用，页面不提供账单金额',
-        '执行：不自动重试；超时后先检查服务端结果，不重复提交'
-      ]
+      title: '运行真实 DeepSeek 实验',
+      rows,
+      note
     }
   }
   const scenario = scenarioLabel(controlled.scenarioId)
+  const rows = [
+    { label: '实验场景', value: scenario },
+    { label: '授权组别', value: groupLabel(controlled.group) },
+    { label: '实验规模', value: `${controlled.trialCount} ${controlled.trialCount === 1 ? 'trial' : 'trials'}` },
+    { label: '模型调用', value: '0 次' },
+    {
+      label: '审计记录',
+      value:
+        controlled.group === 'A'
+          ? 'A 组无 Gateway，不产生审计记录'
+          : '将写入真实 Gateway 审计记录'
+    }
+  ]
   return {
-    title: '确认运行受控授权实验',
-    lines: [
-      `实验：受控授权测试 · ${scenario}`,
-      `组别：${groupLabel(controlled.group)}`,
-      `规模：${controlled.trialCount} trials，0 次真实 LLM API 调用`,
-      controlled.group === 'A'
-        ? '审计：A 组无 Gateway，不产生 Gateway 审计'
-        : '审计：会写入真实 Gateway 审计记录',
-      '边界：只使用 E5 Mock 工具，不运行完整 240，不覆盖正式 E5 归档'
-    ]
+    title: '运行受控授权实验',
+    rows
   }
 }
 

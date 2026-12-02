@@ -231,13 +231,14 @@ describe('agent lab confirmation and status', () => {
   it('states real cost/live-call risk and controlled zero-LLM boundary separately', () => {
     const live = runConfirmation('real-llm', real, controlled, status)
     expect(live.title).toContain('真实 DeepSeek')
-    expect(live.lines.join(' ')).toContain('1 trial')
-    expect(live.lines.join(' ')).toContain('费用')
+    expect(live.rows).toContainEqual({ label: '实验规模', value: '1 trial' })
+    expect(live.rows).toContainEqual({ label: '模型调用', value: '1 次' })
+    expect(live.note).toContain('可能产生费用')
 
     const sim = runConfirmation('controlled', real, controlled, status)
     expect(sim.title).toContain('受控')
-    expect(sim.lines.join(' ')).toContain('0 次真实 LLM API 调用')
-    expect(sim.lines.join(' ')).toContain('不运行完整 240')
+    expect(sim.rows).toContainEqual({ label: '实验场景', value: 'A1 · 文件 Scope 越权' })
+    expect(sim.rows).toContainEqual({ label: '模型调用', value: '0 次' })
   })
 
   it('maps every backend run state to an explicit label', () => {

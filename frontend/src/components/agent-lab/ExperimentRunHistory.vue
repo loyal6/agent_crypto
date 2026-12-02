@@ -107,7 +107,7 @@ watch(
         <div>
           <div class="section-kicker">RUN HISTORY</div>
           <h3>历史运行记录</h3>
-          <p>数据来自后端 `/api/experiments`，不使用 localStorage 伪造历史。</p>
+          <p>后端只读实验索引。</p>
         </div>
         <button type="button" class="text-button" @click="emit('update:open', false)">关闭</button>
       </div>
@@ -146,8 +146,7 @@ watch(
       </div>
 
       <p v-if="mode === 'controlled'" class="gap-note">
-        注意：`controlled_simulation_api` 批次的 `completed_trials` 目前受后端索引统计缺陷影响显示为 0；
-        上方标记为“索引未统计”，不代表批次没有 trial。
+        `completed_trials=0` 表示索引未统计，不代表批次没有 trial。
       </p>
 
       <div v-if="detailLoading" class="state-line">读取实验详情…</div>

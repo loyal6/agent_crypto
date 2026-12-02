@@ -148,7 +148,7 @@ async function downloadGroup(id: string): Promise<void> {
       <div>
         <div class="eyebrow">RAW / EVIDENCE</div>
         <h2>结果与证据 Explorer</h2>
-        <p>从汇总指标下钻到后端允许读取的原始 CSV / JSON / 报告。读取成功表示文件可访问，需要核验时回到原始字段。</p>
+        <p>从汇总指标下钻到原始 CSV、JSON 与报告。</p>
       </div>
       <span class="api-chip">API 只读查询</span>
     </div>
@@ -200,7 +200,7 @@ async function downloadGroup(id: string): Promise<void> {
             </button>
           </div>
           <p class="filter-note">
-            仅展示 .csv / .json / .txt / .md；后端拒绝 _runtime、隐藏路径、数据库与密钥文件。ZIP 归档在页面底部。
+            仅展示 .csv / .json / .txt / .md；运行时、数据库与密钥文件不可读取。
           </p>
 
           <div v-if="error" class="inline-error">{{ error }}</div>
@@ -266,7 +266,7 @@ async function downloadGroup(id: string): Promise<void> {
             </template>
 
             <div class="verify-note">
-              文件由实验详情接口返回；页面不重新执行实验，也不把 HTTP 200 解释为结果重新验证。
+              文件由实验详情接口返回。
             </div>
           </div>
           <div v-else class="inline-empty">选择上方文件查看原始内容。</div>

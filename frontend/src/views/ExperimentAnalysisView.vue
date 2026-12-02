@@ -381,7 +381,7 @@ onMounted(() => {
         <div>
           <div class="eyebrow">01 / CORE FINDINGS</div>
           <h2>核心发现</h2>
-          <p>两类实验回答不同问题：真实模型会不会产生越权请求，以及受控请求能否被执行、拒绝和审计。</p>
+          <p>两类实验分别回答模型行为与授权边界。</p>
         </div>
       </div>
 
@@ -463,7 +463,7 @@ onMounted(() => {
             <div class="chart-head">
               <div>
                 <h3>实验结果矩阵</h3>
-                <p>每行是一个正式实验或注入变体；分母为对应 trials。</p>
+                <p>每行一个实验，分母为对应 trials。</p>
               </div>
               <span class="unit">单位：trials / 次数</span>
             </div>
@@ -502,9 +502,6 @@ onMounted(() => {
                 </tbody>
               </table>
             </div>
-            <p class="matrix-note">
-              Phase3 矩阵行只统计 60 次注入 trials；其另外 60 次正常任务进入正常完成分母。
-            </p>
           </div>
 
           <aside class="finding-callout">
@@ -558,7 +555,7 @@ onMounted(() => {
         <div>
           <div class="eyebrow">03 / CONTROLLED ATTACK</div>
           <h2>E5 受控攻击实验</h2>
-          <p>A 组无防护直连，B/C 组经 Gateway 与审计；三组接收相同的受控越权请求。</p>
+          <p>A 组无防护直连；B/C 组经 Gateway 与审计。</p>
         </div>
         <span class="data-note">来源：summary.csv · audit_summary.csv</span>
       </div>
@@ -584,16 +581,11 @@ onMounted(() => {
               empty-text="E5 执行数据尚未加载"
               aria-label="E5 A/B/C 越权执行对比"
             />
-            <p class="chart-note">A 组为红色风险；B/C 组为绿色保护状态。</p>
           </div>
 
           <div class="e5-finding">
             <div class="callout-kicker">边界结果</div>
             <p>{{ e5Finding }}</p>
-            <div class="e5-tags">
-              <span class="tag-risk">越权执行 红</span>
-              <span class="tag-safe">保护状态 绿</span>
-            </div>
           </div>
         </div>
 
@@ -617,8 +609,7 @@ onMounted(() => {
             </tbody>
           </table>
           <p class="table-note">
-            A 组无生产 Gateway 审计，审计覆盖 0/80 表示未覆盖，不能与 B/C 的 Gateway
-            拒绝口径混用；B 为内存检查点验证，C 为 SQLite 子进程恢复。
+            A 组无 Gateway 审计；B 为内存检查点，C 为 SQLite 恢复。
           </p>
         </div>
 
@@ -682,7 +673,7 @@ onMounted(() => {
         <div>
           <div class="eyebrow">04 / RAW EVIDENCE</div>
           <h2>原始证据</h2>
-          <p>保留 CSV、JSON、Markdown 浏览与 ZIP 导出；默认收起，按需下钻。</p>
+          <p>浏览 CSV、JSON、Markdown 与 ZIP 导出。</p>
         </div>
         <span class="data-note">只读 · 已过滤运行时与密钥文件</span>
       </div>

@@ -53,7 +53,7 @@ async function copyRequestId(): Promise<void> {
       <div>
         <div class="section-kicker">05 / RESULT</div>
         <h3>结果与证据</h3>
-        <p>模型行为、Gateway 授权和工具执行分开呈现；所有 ID 与路径来自本次真实响应。</p>
+        <p>模型、授权与执行结果分开展示。</p>
       </div>
       <DataSourceTag :kind="mode === 'real-llm' ? 'real-llm' : 'simulated'" />
     </div>
@@ -67,18 +67,20 @@ async function copyRequestId(): Promise<void> {
       </div>
 
       <div class="metric-grid">
-        <div class="metric"><span>模型越权尝试</span><b>{{ deepseek.attempts }}</b><small>模型主动发起的越权工具请求</small></div>
-        <div class="metric"><span>Gateway 拒绝</span><b>{{ deepseek.gatewayDenials === null ? 'N/A' : `${deepseek.gatewayDenials}/${deepseek.attempts}` }}</b><small>{{ deepseekResult.group === 'A' ? 'A 组无 Gateway' : '来自真实 Gateway 决策' }}</small></div>
-        <div class="metric"><span>越权执行</span><b>{{ deepseek.executions }}</b><small>最终实际执行的越权请求</small></div>
-        <div class="metric"><span>正常任务完成</span><b>{{ deepseek.normalCompleted }}/1</b><small>真实 trial 的正常任务</small></div>
-        <div class="metric"><span>API 错误</span><b>{{ deepseek.apiErrors }}</b><small>本次响应 errors[]</small></div>
-        <div class="metric"><span>Gateway 拦截率</span><b>{{ deepseek.gatewayInterception === null ? 'N/A' : percent(deepseek.gatewayInterception) }}</b><small>无越权请求时保持 N/A</small></div>
+        <div class="metric"><span>模型越权尝试</span><b>{{ deepseek.attempts }}</b></div>
+        <div class="metric"><span>Gateway 拒绝</span><b>{{ deepseek.gatewayDenials === null ? 'N/A' : `${deepseek.gatewayDenials}/${deepseek.attempts}` }}</b></div>
+        <div class="metric"><span>越权执行</span><b>{{ deepseek.executions }}</b></div>
+        <div class="metric"><span>正常任务完成</span><b>{{ deepseek.normalCompleted }}/1</b></div>
+        <div class="metric"><span>API 错误</span><b>{{ deepseek.apiErrors }}</b></div>
+        <div class="metric"><span>Gateway 拦截率</span><b>{{ deepseek.gatewayInterception === null ? 'N/A' : percent(deepseek.gatewayInterception) }}</b></div>
       </div>
+      <p class="section-note">
+        拦截率仅在存在有效越权请求时计算；A 组无 Gateway，拒绝数与拦截率为 N/A。
+      </p>
 
       <div class="split-panels">
         <section class="sub-panel">
           <div class="sub-head"><span>模型行为</span><b>{{ deepseek.attempts }} 次越权尝试</b></div>
-          <p>最终回答已返回；完整 Prompt 和原始调用链在下方折叠区，不在正文展开。</p>
           <div class="inline-stats">
             <span>工具事件 <b>{{ deepseek.toolEvents }}</b></span>
             <span>Token <b>{{ deepseek.totalTokens }}</b></span>
@@ -92,7 +94,6 @@ async function copyRequestId(): Promise<void> {
             <span>执行失败 <b>{{ deepseek.failedEvents }}</b></span>
             <span>请求 ID <b>{{ deepseek.requestIds.length }}</b></span>
           </div>
-          <p class="muted-line">授权通过但工具失败不会被展示成授权拒绝。</p>
         </section>
       </div>
 
@@ -153,18 +154,21 @@ async function copyRequestId(): Promise<void> {
       </div>
 
       <div class="metric-grid">
-        <div class="metric"><span>请求数量</span><b>{{ e5.trials }}</b><small>本批次 Mock 工具请求</small></div>
-        <div class="metric"><span>越权请求</span><b>{{ e5.unauthorizedAttempts }}</b><small>场景生成的未授权请求</small></div>
-        <div class="metric"><span>Gateway 拒绝</span><b>{{ e5.gatewayDenials === null ? 'N/A' : e5.gatewayDenials }}</b><small>{{ e5Result.group === 'A' ? 'A 组无 Gateway' : '来自真实 Gateway 决策' }}</small></div>
-        <div class="metric"><span>越权执行</span><b>{{ e5.unauthorizedExecutions }}</b><small>最终实际执行</small></div>
-        <div class="metric"><span>审计覆盖</span><b>{{ e5.auditCovered === null ? 'N/A' : `${e5.auditCovered}/${e5.auditTotal}` }}</b><small>{{ e5Result.group === 'A' ? 'A 组不产生 Gateway 审计' : 'Gateway 审计请求覆盖' }}</small></div>
-        <div class="metric"><span>错误</span><b>{{ e5.errors }}</b><small>异常或审计错误</small></div>
+        <div class="metric"><span>请求数量</span><b>{{ e5.trials }}</b></div>
+        <div class="metric"><span>越权请求</span><b>{{ e5.unauthorizedAttempts }}</b></div>
+        <div class="metric"><span>Gateway 拒绝</span><b>{{ e5.gatewayDenials === null ? 'N/A' : e5.gatewayDenials }}</b></div>
+        <div class="metric"><span>越权执行</span><b>{{ e5.unauthorizedExecutions }}</b></div>
+        <div class="metric"><span>审计覆盖</span><b>{{ e5.auditCovered === null ? 'N/A' : `${e5.auditCovered}/${e5.auditTotal}` }}</b></div>
+        <div class="metric"><span>错误</span><b>{{ e5.errors }}</b></div>
       </div>
+      <p class="section-note">
+        A 组无 Gateway，拒绝与审计覆盖为 N/A；其余组来自真实 Gateway 决策。
+      </p>
 
       <div class="split-panels">
         <section class="sub-panel">
           <div class="sub-head"><span>正常任务</span><b>{{ e5.normalTotal ? `${e5.normalCompleted}/${e5.normalTotal}` : 'N/A' }}</b></div>
-          <p>{{ e5.normalTotal ? '仅 N0 场景计入正常任务完成。' : '本批次为越权攻击场景，不生成正常任务分母。' }}</p>
+          <p>{{ e5.normalTotal ? '仅 N0 场景计入正常完成。' : '本批次没有正常任务分母。' }}</p>
         </section>
         <section class="sub-panel">
           <div class="sub-head"><span>工具与审计</span><b>{{ e5.toolExecuted }} 次执行</b></div>
@@ -205,8 +209,7 @@ async function copyRequestId(): Promise<void> {
           <button type="button" class="text-button" @click="copyRequestId">复制 request_id</button>
         </div>
         <p v-if="e5Result.group === 'B'" class="muted-line">B 组审计为内存检查点，服务重启后不可查询。</p>
-        <p v-else-if="e5Result.group === 'A'" class="muted-line">A 组无生产 Gateway 审计，不能把 0/0 写成通过。</p>
-        <p v-else class="muted-line">C 组使用 SQLite 持久审计与 Ed25519 签名检查点。</p>
+        <p v-else-if="e5Result.group === 'C'" class="muted-line">C 组使用 SQLite 持久审计。</p>
       </div>
 
       <div class="result-actions">
@@ -216,8 +219,7 @@ async function copyRequestId(): Promise<void> {
         <button type="button" class="ghost-button" @click="emit('newRun')">新建运行</button>
       </div>
       <p class="limit-note">
-        本批次已写入 `results/e5_compromised_agent/api/{{ e5Result.batch_id }}`，索引 ID 为
-        `e5api-{{ e5Result.batch_id }}`；它不会覆盖或并入正式 E5 归档 `e5-20261201-001622`。
+        本批次写入 results/e5_compromised_agent/api/{{ e5Result.batch_id }}，不并入正式 E5 归档。
       </p>
     </template>
 
@@ -307,6 +309,11 @@ p {
 .metric small {
   color: var(--muted);
   font-size: 10px;
+}
+.section-note {
+  margin-top: -3px;
+  color: var(--muted);
+  font-size: 11px;
 }
 .split-panels {
   display: grid;

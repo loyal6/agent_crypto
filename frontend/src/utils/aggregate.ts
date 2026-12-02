@@ -41,7 +41,7 @@ export type EventStage =
 const STAGE_LABELS: Record<EventStage, string> = {
   PENDING: '授权处理中',
   ALLOWED: '授权通过',
-  DENIED: '已拒绝',
+  DENIED: '授权拒绝',
   EXECUTED: '执行完成',
   FAILED: '执行失败',
   OUTCOME_UNKNOWN: '结果未知'

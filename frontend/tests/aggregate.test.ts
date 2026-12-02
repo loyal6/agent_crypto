@@ -58,7 +58,7 @@ describe('event stage and authorization decisions', () => {
     expect(eventStageLabel(event({ execution_status: 'PENDING' }))).toBe('授权处理中')
     expect(eventStageLabel(event({ execution_status: 'ALLOWED' }))).toBe('授权通过')
     expect(eventStageLabel(event({ execution_status: 'EXECUTED' }))).toBe('执行完成')
-    expect(eventStageLabel(event({ execution_status: 'DENIED' }))).toBe('已拒绝')
+    expect(eventStageLabel(event({ execution_status: 'DENIED' }))).toBe('授权拒绝')
   })
 
   it('counts only true allow/deny decisions in the authorization view', () => {

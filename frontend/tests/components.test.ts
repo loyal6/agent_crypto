@@ -39,7 +39,7 @@ describe('StatusTag', () => {
       PENDING: '授权处理中',
       ALLOWED: '授权通过',
       EXECUTED: '执行完成',
-      DENIED: '已拒绝'
+      DENIED: '授权拒绝'
     }
     for (const [status, label] of Object.entries(labels)) {
       const wrapper = mount(StatusTag, { props: { status }, global: { stubs: { ElTag: tagStub } } })

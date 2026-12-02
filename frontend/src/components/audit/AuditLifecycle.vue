@@ -29,7 +29,7 @@ function nodeTone(event: AuditEvent): AuditTone {
         <p class="eyebrow">02 · LIFECYCLE</p>
         <h2>调用生命周期</h2>
         <p class="panel-sub">
-          使用真实 <code>data.request_id</code> 关联同一次工具调用，按 seq 正序展示。缺失的中间事件不会被补造。
+          按 <code>data.request_id</code> 关联同一次工具调用，按 seq 正序展示。
         </p>
       </div>
       <span v-if="requestId" class="request-chip mono" :title="requestId">{{ shortHash(requestId, 12, 8) }}</span>
@@ -39,7 +39,7 @@ function nodeTone(event: AuditEvent): AuditTone {
       <span class="state-icon">02</span>
       <div>
         <strong>尚未选择工具调用</strong>
-        <p>从上方审计事件中选择一条带 request_id 的记录，生命周期将在此展开。</p>
+        <p>从上方审计事件中选择一条带 request_id 的记录。</p>
       </div>
     </div>
 
@@ -53,7 +53,7 @@ function nodeTone(event: AuditEvent): AuditTone {
       <span class="state-icon">?</span>
       <div>
         <strong>没有找到关联事件</strong>
-        <p>API 未返回该 request_id 的审计记录；页面不会推测或补造生命周期。</p>
+        <p>该 request_id 没有关联审计记录。</p>
       </div>
     </div>
 
@@ -61,7 +61,7 @@ function nodeTone(event: AuditEvent): AuditTone {
       <div class="lifecycle-meta">
         <span>{{ events.length }} 条真实事件</span>
         <span>seq {{ events[0]?.seq }} → {{ events[events.length - 1]?.seq }}</span>
-        <span v-if="events.length === 1" class="single-warning">仅 1 条事件，未补造中间阶段</span>
+        <span v-if="events.length === 1" class="single-warning">仅 1 条事件</span>
       </div>
 
       <ol class="timeline" :style="{ '--nodes': events.length }">

@@ -54,7 +54,7 @@ async function copyJson(): Promise<void> {
         <div>
           <p class="eyebrow">EVENT DETAIL</p>
           <h2>{{ eventLabel }}</h2>
-          <p class="detail-sub">原始审计字段，未展示完整授权 Token、私钥或 HMAC 密钥。</p>
+          <p class="detail-sub">原始审计字段；Token、私钥与密钥已脱敏。</p>
         </div>
         <button class="close-btn" type="button" aria-label="关闭详情" @click="emit('close')">×</button>
       </header>
@@ -85,9 +85,7 @@ async function copyJson(): Promise<void> {
             <div class="wide"><dt>Reason</dt><dd>{{ event.reason || '未提供' }}</dd></div>
           </dl>
           <p class="type-note">
-            后端事件模型没有 <code>event_type</code> 字段；页面不合成该值，阶段信息以
-            <code>validation_result</code>、<code>decision</code>、<code>execution_status</code> 原始字段为准。
-            <code>request_id</code> 是工具调用及审计关联 ID，不是 HTTP envelope 的 request_id。
+            后端未提供 <code>event_type</code>；阶段按 validation、decision、execution_status 原始字段展示。
           </p>
         </section>
 
@@ -108,7 +106,7 @@ async function copyJson(): Promise<void> {
             <code>{{ event.token_fingerprint || '未提供' }}</code>
             <button v-if="event.token_fingerprint" class="copy" type="button" @click="copy(event.token_fingerprint, 'token_fingerprint')">复制</button>
           </div>
-          <p class="fingerprint-note">token_fingerprint 是授权 Token 的指纹，不是完整 Token；完整 Token 不进入审计详情。</p>
+          <p class="fingerprint-note">token_fingerprint 是 Token 指纹，不包含完整 Token。</p>
         </section>
 
         <section class="detail-section">
@@ -123,9 +121,6 @@ async function copyJson(): Promise<void> {
             <code>{{ event.current_hash || '未提供' }}</code>
             <button v-if="event.current_hash" class="copy" type="button" @click="copy(event.current_hash, 'current_hash')">复制</button>
           </div>
-          <p class="fingerprint-note">
-            单条记录包含 prev_hash / current_hash 不代表整条日志已验证；请以“完整性验证”区域的后端返回状态为准。
-          </p>
         </section>
 
         <details class="raw-json">

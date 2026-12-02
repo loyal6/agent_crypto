@@ -113,7 +113,7 @@ describe('AuthorizationResult', () => {
     expect(wrapper.text()).toContain('执行结果未知')
     expect(wrapper.text()).toContain('授权 · 通过')
     expect(wrapper.text()).toContain('执行 · 结果未知')
-    expect(wrapper.text()).toContain('无法确认工具是否完成执行')
+    expect(wrapper.text()).toContain('工具是否完成未知')
     expect(wrapper.text()).not.toContain('执行 · 执行成功')
     expect(wrapper.text()).not.toContain('执行 · 执行失败')
     expect(wrapper.find('.tool-output').exists()).toBe(false)

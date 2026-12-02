@@ -24,8 +24,7 @@ const tone = computed<AuditTone>(() => view.value.tone)
         <p class="eyebrow">03A · INTEGRITY</p>
         <h2>Hash Chain 验证</h2>
         <p class="panel-sub">
-          调用后端 <code>/api/audit/verify</code>，由服务端检查审计日志。该接口同时涉及哈希链、检查点与锚点覆盖，
-          状态不能简化为单个“通过”。
+          由后端检查审计日志、检查点与锚点覆盖。
         </p>
       </div>
       <el-button type="primary" size="small" :loading="loading" @click="emit('verify')">
@@ -44,7 +43,7 @@ const tone = computed<AuditTone>(() => view.value.tone)
       <span class="empty-code">HASH</span>
       <div>
         <strong>尚未执行完整性验证</strong>
-        <p>进入页面不会自动验证，也不会创建检查点。点击按钮发起只读验证。</p>
+        <p>点击按钮发起只读验证。</p>
       </div>
     </div>
 
@@ -86,16 +85,12 @@ const tone = computed<AuditTone>(() => view.value.tone)
 
       <div v-if="verification.status === 'UNANCHORED'" class="boundary-callout">
         <b>覆盖边界：</b>
-        seq {{ verification.covered_end }} 及其后的记录尚未被签名检查点覆盖。该状态说明“覆盖不完整”，
-        不等于哈希链已经被篡改，也不能展示为 <code>HASH CHAIN VERIFIED</code>。
+        seq {{ verification.covered_end }} 及其后的记录尚未进入已签名检查点；覆盖不完整不代表链被篡改。
       </div>
       <div class="reason-line">
         <span>后端原因</span>
         <code>{{ verification.reason || '未提供' }}</code>
       </div>
-      <p class="chain-note">
-        单条审计事件中的 prev_hash / current_hash 只表示该记录包含链字段；只有本区域的后端验证结果才用于描述验证范围。
-      </p>
     </template>
   </section>
 </template>

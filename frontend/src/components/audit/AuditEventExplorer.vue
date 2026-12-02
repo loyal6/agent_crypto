@@ -3,7 +3,6 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import type { AuditEvent } from '@/api/types'
 import StatusTag from '@/components/common/StatusTag.vue'
 import {
-  auditTime,
   clockTime,
   decisionLabel,
   decisionTone,
@@ -106,7 +105,7 @@ function rowClass({ row }: { row: AuditEvent }): string {
         <p class="eyebrow">01 · AUDIT EVENTS</p>
         <h2>审计事件</h2>
         <p class="panel-sub">
-          查询后端真实持久化的审计记录。当前窗口：最近 {{ rawCount }} 条 / 匹配 {{ total }} 条，API 按时间倒序返回。
+          当前窗口 {{ rawCount }} 条 / 匹配 {{ total }} 条，按时间倒序。
         </p>
       </div>
       <div class="head-meta">
@@ -128,17 +127,14 @@ function rowClass({ row }: { row: AuditEvent }): string {
           <span class="ok-text">{{ stats.allowCount }} allow</span>
           <span class="deny-text">{{ stats.denyCount }} deny</span>
         </strong>
-        <small>仅统计 decision 原始值</small>
       </div>
       <div class="stat">
         <span class="stat-label">本页事件时间</span>
         <strong class="stat-time">{{ clockTime(stats.earliest) }} — {{ clockTime(stats.latest) }}</strong>
-        <small>{{ auditTime(stats.earliest).slice(0, 10) }} · 本地时区</small>
       </div>
       <div class="stat">
         <span class="stat-label">后端匹配总量</span>
         <strong>{{ total }}</strong>
-        <small>受 request_id / tool / decision 服务端筛选影响</small>
       </div>
     </div>
 
@@ -184,9 +180,8 @@ function rowClass({ row }: { row: AuditEvent }): string {
     </div>
 
     <div class="scope-note">
-      <span>服务端筛选：request_id / tool / decision。</span>
-      <span>本地筛选：阶段 / seq，仅作用于当前已加载页。</span>
-      <span v-if="filtered">本页本地筛选：{{ events.length }} / {{ rawCount }} 条。</span>
+      <span>request_id / tool / decision 为服务端筛选；阶段 / seq 仅筛选当前页。</span>
+      <span v-if="filtered">本页 {{ events.length }} / {{ rawCount }} 条。</span>
     </div>
 
     <el-alert v-if="error" type="error" :closable="false" show-icon :title="error" class="inline-alert" />

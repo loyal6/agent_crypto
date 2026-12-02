@@ -70,8 +70,7 @@ function siblingDirection(position: string): string {
         <p class="eyebrow">04 · MERKLE PROOF</p>
         <h2>Merkle Proof 可视化</h2>
         <p class="panel-sub">
-          选择签名检查点与其覆盖范围内的一条审计记录，通过后端包含证明验证它是否属于该 Merkle Tree。
-          <code>leaf_index</code> 是检查点内相对索引，不等于全局 <code>seq</code>。
+          选择检查点与一条审计记录，验证该记录是否属于此 Merkle Tree。
         </p>
       </div>
       <span v-if="proof" class="algorithm mono">{{ proof.algorithm }}</span>
@@ -81,7 +80,7 @@ function siblingDirection(position: string): string {
       <span class="state-icon">04</span>
       <div>
         <strong>尚未选择签名检查点</strong>
-        <p>先在“签名检查点”区域选择一个真实检查点。</p>
+        <p>先在“签名检查点”区域选择一个检查点。</p>
       </div>
     </div>
 
@@ -118,7 +117,7 @@ function siblingDirection(position: string): string {
 
           <el-alert v-if="eventsError" type="error" :closable="false" show-icon :title="eventsError" class="small-alert" />
           <p v-else-if="!eventsLoading && events.length === 0" class="selector-note">
-            当前检查点范围内没有加载到审计事件；不会用其他记录替代。
+            当前检查点范围内没有可验证的审计事件。
           </p>
 
           <div v-if="selectedEvent" class="mapping">
@@ -148,9 +147,6 @@ function siblingDirection(position: string): string {
           >
             验证 Merkle Proof
           </el-button>
-          <p class="selector-note">
-            本操作只读；不会创建检查点或修改审计记录。
-          </p>
         </aside>
 
         <div class="proof-area">
@@ -239,8 +235,7 @@ function siblingDirection(position: string): string {
             </div>
 
             <p class="proof-note">
-              Reconstructed Root 未由 API 返回；页面不做前端密码学复算，直接展示后端 <code>proof_verified</code> 结果。
-              该结果只证明当前记录属于指定检查点，不等同于整条日志完整或存储介质不可篡改。
+              结果由后端返回；仅表示该记录属于指定检查点。
             </p>
 
             <details class="raw-json">
@@ -259,14 +254,6 @@ function siblingDirection(position: string): string {
         </div>
       </div>
     </template>
-
-    <details class="boundary">
-      <summary>技术边界说明</summary>
-      <p>
-        哈希链用于检测审计记录之间的链接不一致；Merkle Proof 用于验证记录是否属于指定检查点；
-        Ed25519 签名用于验证检查点签名。当前日志与锚点仍处于同一主机信任环境，不能据此宣称绝对不可篡改。
-      </p>
-    </details>
   </section>
 </template>
 
