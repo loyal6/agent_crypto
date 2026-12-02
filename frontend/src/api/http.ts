@@ -23,9 +23,12 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler
 }
 
+const isPinggyDemo =
+  typeof window !== 'undefined' && /(^|\.)pinggy(-free)?\.(link|net)$/.test(window.location.hostname)
+
 const client = axios.create({
   timeout: 60000,
-  headers: { 'X-Pinggy-No-Screen': '1' }
+  headers: isPinggyDemo ? { 'X-Pinggy-No-Screen': '1' } : {}
 })
 
 function isEnvelope(value: unknown): value is Envelope<unknown> {
