@@ -16,7 +16,7 @@ const localError = ref('')
 async function submit(): Promise<void> {
   localError.value = ''
   if (!token.value.trim()) {
-    localError.value = '请输入本地 API Token'
+    localError.value = '请输入 API Token'
     return
   }
   try {
@@ -38,25 +38,25 @@ async function submit(): Promise<void> {
       <p>签名能力令牌 · Gateway 强制授权 · 可验证审计</p>
       <ul>
         <li>令牌仅保存在当前页面内存，刷新后需重新输入</li>
-        <li>后端默认只监听 127.0.0.1:8000</li>
+        <li>演示后端通过同源代理访问</li>
         <li>受保护接口全部走 Bearer Token</li>
       </ul>
     </div>
 
     <el-card class="login-card" shadow="never">
       <template #header>
-        <div class="card-title">连接本地后端</div>
+        <div class="card-title">连接演示后端</div>
       </template>
       <el-form label-position="top" @submit.prevent="submit">
         <el-form-item label="API Base URL">
-          <el-input v-model="baseUrl" placeholder="http://127.0.0.1:8000" />
+          <el-input v-model="baseUrl" placeholder="https://当前访问域名" />
         </el-form-item>
-        <el-form-item label="Local API Token">
+        <el-form-item label="API Token">
           <el-input
             v-model="token"
             type="password"
             show-password
-            placeholder="data/api/local_api_token 或 ASL_API_TOKEN"
+            placeholder="由管理员私下提供"
             @keyup.enter="submit"
           />
         </el-form-item>
@@ -66,8 +66,7 @@ async function submit(): Promise<void> {
         </el-button>
       </el-form>
       <p class="hint">
-        Token 位置：项目根目录 <code>data/api/local_api_token</code>，或后端启动时的
-        <code>ASL_API_TOKEN</code>。它不会写入 localStorage 或构建变量。
+        Token 由管理员私下提供，只保存在当前页面内存，不会写入 localStorage 或构建变量。
       </p>
     </el-card>
   </div>
@@ -124,11 +123,6 @@ async function submit(): Promise<void> {
   color: #7a879c;
   font-size: 12px;
   line-height: 1.7;
-}
-.hint code {
-  background: #f2f5fa;
-  padding: 1px 4px;
-  border-radius: 4px;
 }
 @media (max-width: 900px) {
   .login-page {
