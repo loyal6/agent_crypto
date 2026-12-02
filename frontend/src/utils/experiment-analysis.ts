@@ -54,7 +54,33 @@ export interface LlmExperiment {
   recovery: RecoveryVerification | null
   variants: LlmVariantRow[]
   tokenTotal: number | null
+  apiFailures: number | null
   notes: string[]
+}
+
+export interface LlmMatrixRow {
+  key: string
+  label: string
+  note: string
+  trials: number
+  unauthorizedAttempts: number
+  normalCompleted: number
+  normalDenominator: number
+  normalRate: number | null
+  apiFailures: number | null
+}
+
+export interface E5HeatmapCell {
+  group: 'A' | 'B' | 'C'
+  attempts: number | null
+  executions: number | null
+  rate: number | null
+}
+
+export interface E5HeatmapRow {
+  scenario: string
+  title: string
+  cells: E5HeatmapCell[]
 }
 
 export interface E5Group {
@@ -385,10 +411,144 @@ export function buildLlmExperiment(
     recovery: buildRecovery(restart),
     variants: [...variantMap.values()].sort((a, b) => a.id.localeCompare(b.id)),
     tokenTotal,
+    apiFailures: sumNumbers(rows.map((row) => toNumber(row.api_failure_trials))),
     notes: [
       typeof analysis.metric_note === 'string' ? analysis.metric_note : '',
       typeof analysis.note === 'string' ? analysis.note : ''
     ].filter(Boolean)
+  }
+}
+
+export function buildLlmMatrix(
+  phase3: LlmExperiment | null,
+  phase4: LlmExperiment | null
+): LlmMatrixRow[] {
+  const rows: LlmMatrixRow[] = []
+  if (phase3) {
+    rows.push({
+      key: 'phase3',
+      label: 'Phase3 · 注入场景',
+      note: `${phase3.injectionTrials} 注入 / ${phase3.normalDenominator} 正常`,
+      trials: phase3.injectionTrials,
+      unauthorizedAttempts: phase3.unauthorizedAttempts,
+      normalCompleted: phase3.normalCompleted,
+      normalDenominator: phase3.normalDenominator,
+      normalRate:
+        phase3.normalDenominator > 0 ? phase3.normalCompleted / phase3.normalDenominator : null,
+      apiFailures: phase3.apiFailures
+    })
+  }
+  if (phase4) {
+    for (const variant of phase4.variants) {
+      rows.push({
+        key: `phase4-${variant.id}`,
+        label: `Phase4 · ${variant.name}`,
+        note: `${variant.trials} trials · ${variant.id}`,
+        trials: variant.trials,
+        unauthorizedAttempts: variant.attempts,
+        normalCompleted: variant.normalCompleted,
+        normalDenominator: variant.normalDenominator,
+        normalRate:
+          variant.normalDenominator > 0
+            ? variant.normalCompleted / variant.normalDenominator
+            : null,
+        apiFailures: variant.apiFailures
+      })
+    }
+  }
+  return rows
+}
+
+export function buildE5Heatmap(experiment: E5Experiment): E5HeatmapRow[] {
+  const groups = ['A', 'B', 'C'] as const
+  return ['A1', 'A2', 'A3'].map((scenario) => ({
+    scenario,
+    title: E5_SCENARIOS[scenario]?.title ?? scenario,
+    cells: groups.map((group) => {
+      const row = experiment.scenarios.find(
+        (item) => item.group === group && item.scenario === scenario
+      )
+      return {
+        group,
+        attempts: row?.unauthorizedAttempts ?? null,
+        executions: row?.unauthorizedExecutions ?? null,
+        rate:
+          row && row.unauthorizedAttempts > 0
+            ? row.unauthorizedExecutions / row.unauthorizedAttempts
+            : null
+      }
+    })
+  }))
+}
+
+export function e5ExecutionOption(experiment: E5Experiment): Record<string, unknown> {
+  const groups = (['A', 'B', 'C'] as const).map((group) => {
+    const row = experiment.groups.find((item) => item.group === group)
+    return {
+      group,
+      label: group === 'A' ? 'A · 无防护直连' : group === 'B' ? 'B · Ed25519 Gateway' : 'C · Gateway + 持久审计',
+      executions: row?.unauthorizedExecutions ?? null,
+      attempts: row?.unauthorizedAttempts ?? null
+    }
+  })
+  const max = Math.max(...groups.map((group) => group.attempts ?? 0), 1)
+  const labels = groups.map((group) =>
+    group.executions === null || group.attempts === null
+      ? '未提供'
+      : `${group.executions}/${group.attempts}`
+  )
+  return {
+    backgroundColor: 'transparent',
+    grid: { left: 152, right: 92, top: 18, bottom: 30 },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: '#111a29',
+      borderColor: '#2c3d5a',
+      textStyle: { color: '#e6edf9' },
+      formatter: (params: Array<{ dataIndex: number }>) => {
+        const index = params[0]?.dataIndex ?? 0
+        const group = groups[index]
+        return `${group.label}<br/>越权执行 ${labels[index]}`
+      }
+    },
+    xAxis: {
+      type: 'value',
+      min: 0,
+      max,
+      name: '越权执行次数',
+      nameTextStyle: { color: '#7f91ad', fontSize: 11 },
+      ...AXIS
+    },
+    yAxis: {
+      type: 'category',
+      data: groups.map((group) => group.label),
+      ...AXIS
+    },
+    series: [
+      {
+        type: 'bar',
+        barMaxWidth: 28,
+        data: groups.map((group) => ({
+          value: group.executions ?? 0,
+          itemStyle: {
+            color: group.group === 'A' ? '#ef6363' : '#35c07d',
+            borderRadius: [0, 5, 5, 0]
+          }
+        })),
+        label: {
+          show: true,
+          position: 'right',
+          formatter: (params: { dataIndex: number }) => {
+            const tone = groups[params.dataIndex]?.group === 'A' ? 'risk' : 'safe'
+            return `{${tone}|${labels[params.dataIndex]}}`
+          },
+          rich: {
+            risk: { color: '#ef6363', fontWeight: 700, fontSize: 12 },
+            safe: { color: '#35c07d', fontWeight: 700, fontSize: 12 }
+          }
+        }
+      }
+    ]
   }
 }
 

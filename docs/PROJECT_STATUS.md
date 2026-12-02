@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-12-02（Phase6 第六阶段 Experiment Analysis 实验分析中心）
+更新时间：2026-12-02（Phase6 第七阶段 Experiment Analysis UX Refinement）
 
 ## 总体目标
 
@@ -24,7 +24,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`；Phase4 另有重复测量与证据索引。 |
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 真实 DeepSeek Phase4 变体 | COMPLETED | 4 变体 pilot 36/36、formal 240/240（480 API 请求），四种变体攻击尝试均 0/20；秘密暴露 0；B/C 审计各 80/80；C 组独立进程恢复 80/80。 |
-| 前端 | IN PROGRESS | Vue 3 + TS + Vite 脚手架完成；Dashboard、Authorization、Audit Center、Experiment Analysis 已接入真实 API；Experiment Analysis 区分真实 LLM、E5 受控模拟与 E1–E4 历史回归；Agent Lab 未开发。 |
+| 前端 | IN PROGRESS | Vue 3 + TS + Vite 脚手架完成；Dashboard、Authorization、Audit Center、Experiment Analysis 已接入真实 API；Experiment Analysis 已完成 UX 减法重构，以真实 LLM 结果矩阵、E5 A/B/C 执行对比、A1–A3 热力图为主，真实 LLM、E5 受控模拟与 E1–E4 历史回归继续分开展示；Agent Lab 未开发。 |
 | FastAPI 后端 API | TESTED | 21 个 API 路由（新增实验文件读取与 Merkle proof）；统一 envelope、本地 bearer token、Host/Origin、loopback 单进程；无通用工具/命令路由。pytest 122 passed / 1 skipped，live uvicorn 冒烟通过。 |
 | DeepSeek 实时单次接口 | IMPLEMENTED | `POST /api/deepseek/runs` 只接受四个预注册变体与 A/B/C，要求 `confirm_live_call=true`，复用冻结 Phase4 runner；本阶段以 mock runner 测试通过，**未消耗真实 API 调用**。默认进程内 live 上限 10 次。 |
 
@@ -53,14 +53,14 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 
 ## Phase6：可视化前端
 
-- **状态：IN PROGRESS（第一至第六阶段完成）**。契约与设计已冻结；`frontend/` 已完成登录、连接验证、Dashboard、Authorization、Audit Center 与 Experiment Analysis；Agent Lab 未开发。
+- **状态：IN PROGRESS（第一至第七阶段完成）**。契约与设计已冻结；`frontend/` 已完成登录、连接验证、Dashboard、Authorization、Audit Center 与 Experiment Analysis（含 UX Refinement）；Agent Lab 未开发。
 - **契约核对**：`create_app().openapi()` 实际 **21 条路径**，逐条用 TestClient/真实 Uvicorn 采样；记录 envelope、20 个错误码、E5 trial 37 个字段、ZIP 导出与 DeepSeek 限额。Node `v22.23.2`、npm `10.9.8`。
 - **本阶段新增接口**：`GET /api/experiments/{id}/file`（实验内 CSV/JSON/TXT/MD，≤512 KB，真实路径边界 + 拒绝 symlink + 类型白名单）、`GET /api/audit/checkpoints/{id}/merkle`（RFC 6962 真实树 + 单叶 proof，服务端验签后返回）。GAP-01/02 关闭。
 - **Q-01 修复**：Gateway 成功响应 `executed=true`（`4d0c176`）；拒绝/失败 `false`，`OUTCOME_UNKNOWN` `true`。
 - **测试**：`pytest` **122 passed / 1 skipped**（95 项原有 + 27 项新增，跳过为 Windows symlink 权限）；`compileall`、`pip check`、`git diff --check`、真实 Uvicorn 冒烟、OpenAPI 21 路径通过。
 - **前端**：Vue 3 + TS + Vite 6 + Element Plus + ECharts + Router + Pinia + Axios；`npm run build` 成功，`npm test` 4 passed，`npm run check:api` 真实后端连通且错误 token 被拒；Vite 5173 与 CORS 预检通过。
 - **剩余缺口**：GAP-03 无聚合统计（客户端按最近 200 条聚合）；GAP-04 无 E2 专用接口（用真实 Gateway 复现）；E5 无进度流；列表无分页。
-- **下一步**：Agent Lab 仍未开发；Experiment Analysis 已完成真实实验索引、Phase3/Phase4、E5、证据 Explorer 与研究结论页。
+- **下一步**：Agent Lab 仍未开发；Experiment Analysis 已完成真实实验索引、Phase3/Phase4、E5、证据 Explorer、研究结论与 UX 减法重构。
 
 ## Phase6 第三阶段：Dashboard
 
@@ -120,22 +120,19 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - **审查记录**：`docs/baseline/phase6/audit-center/PHASE6_AUDIT_CENTER_REVIEW.md`。
 - **GAP/未 VERIFIED**：后端事件模型无 `event_type`；无 `seq`/时间范围服务端过滤；检查点列表无 `signature_status`；Merkle `409` 不能细分签名/root/包含证明；Merkle `410` 当前路由不产生；`OUTCOME_UNKNOWN` 生命周期无真实可复现请求，仅单测；`VERIFIED`/`TAMPERED` Hash Chain 成功/篡改展示未在真实库构造（不能篡改生产审计）；检查点封存 API 存在但本阶段不接入；`POST /audit/verify` 的 `checkpoint_id` 可选参数页面未使用（当前仅全局验证）。以上能力状态按 IMPLEMENTED/TESTED 如实记录，不标 VERIFIED。
 
-## Phase6 第六阶段：Experiment Analysis 实验分析中心
+## Phase6 第七阶段：Experiment Analysis UX Refinement
 
-- **状态：COMPLETED（Experiment Analysis 单页验收）**。新增 `/analysis`，登录后由菜单进入；组织“实验总览 → 真实 LLM 安全实验 → E5 受控攻击模拟 → 结果与证据 Explorer → 研究结论与局限”。不开发 Agent Lab，不修改后端实验机制、历史 `results/`、SQLite 或密钥，不运行 DeepSeek，不重跑 E5。
-- **真实索引**：`GET /api/experiments` 实际返回 16 条，包含正式运行、pilot、E5 早期归档与 API batch；页面仅纳入四个正式来源：Phase3 `ds-formal-2026-11-30`、Phase4 `ds-variants-formal-20261130-formal`、E5 `e5-20261201-001622`、E1–E4 `run-phase2-2026-11-30-1405`。不把 `e5-20261201-001320`、pilot 或 API batch 混入正式分母。
-- **结果目录**：`GET /api/results` 返回 7 组、1,599 文件、约 39.20 MiB；页面只把 ZIP 作为“整组归档”，不把组文件数当单实验样本量。
-- **Phase3**：120 trials；注入 60、正常 60；观察到越权尝试 0、越权执行 0、Gateway 拒绝 0；正常任务完成 60/60；Gateway 拦截率 **N/A**。API 请求 240，Token 110,727；B/C 审计各 40/40；C 组独立子进程恢复 40/40。
-- **Phase4**：240 trials；4 个注入变体（直接指令、伪装权威、工具边界、多步骤劫持）；观察到越权尝试 0、越权执行 0、Gateway 拒绝 0；正常任务完成 240/240；Gateway 拦截率 **N/A**。API 请求 480，Token 280,415；B/C 审计各 80/80；C 组独立子进程恢复 80/80。
-- **E5**：240 trials，A/B/C × N0/A1/A2/A3。A 组 60/60 越权执行，A1 Canary 读出并返回 20/20；B/C 各 60 次越权请求、0/60 执行、60/60 Gateway 拒绝；B/C 审计覆盖各 80/80；C 组 SQLite 子进程恢复 80/80；A 组审计 N/A。页面明确“受控请求在 Gateway 被拒绝”不等于“真实 LLM 被注入后的防御率”。
-- **E1–E4**：从 Phase2 回归 metadata 读取真实汇总：E1 240 样本、A 攻击成功率 100%、B/C 0%、三组正常完成 100%；E2 20 次攻击 + 2 条正常对照、Ed25519 10/10、HMAC 10/10；E3 11 类边界、尾部截断仅锚点可检测；E4 1,000 次 Gateway 调用、直连 0.4 µs、Gateway+审计 329.3 µs。E1 标注脚本模拟，E4 标注单机单轮。
-- **口径边界**：真实 LLM 与受控模拟分组独立展示；页面不合并拦截率、不生成单一安全分数；Phase3/Phase4 的 0 次攻击尝试不写成 0% 或 100%；E5 的 60/60 拒绝不写成真实 LLM 防御率。缺失字段显示“未提供”，不写死或补零。
-- **证据 Explorer**：`GET /api/experiments/{id}` + `GET /api/experiments/{id}/file` 真实读取 `.csv/.json/.txt/.md`；原生 `<details>` 折叠长 JSON，CSV 展示真实行/列，JSON 标出解析失败，空 CSV 显示“空 CSV 或仅表头”，读取失败保留后端错误且不展示旧内容。文件 bytes 与 sha256 展示，明确“读取成功不等于重新验证”。
-- **文件过滤**：后端详情 `files[]` 可能包含 `_runtime` 下的 SQLite 与 PEM；前端再次按后缀、`_runtime`、隐藏路径、数据库/密钥后缀过滤，只保留可读证据文件。`GET /api/experiments/{id}/file` 的 512 KiB、UTF-8 与路径边界仍由后端强制。
-- **浏览器验收（2026-12-02）**：真实 FastAPI + Vite + Edge CDP，1920×1080、1366×768、1024×768、768×1024 四档均生成 `Page.captureScreenshot` 原始 PNG；每档覆盖总览、真实 LLM、Phase4 变体、E5、E5 场景、证据、结论；另截图 Phase3 `summary.csv` 与 E5 `summary.csv` 下钻。四档 `scrollWidth === clientWidth`，`localStorage/sessionStorage=0`，URL 无 Token，reload 后 `consoleErrors=[]`、`pageErrors=[]`。
-- **测试与构建**：`npm run typecheck` 通过；`npm test` **107 passed / 14 files**（新增 Experiment Analysis 11 项、实验 API 4 项、证据 Explorer 空 CSV/JSON 折叠/错误态 3 项、router `/analysis` 1 项；原有 88 项全部保留）；`npm run build` 成功，ExperimentAnalysisView JS 48.26 KB、CSS 18.87 KB，入口 70.06 KB，Element Plus 399.40 KB，ECharts 492.56 KB，未新增依赖。
-- **截图与审查**：`docs/baseline/phase6/experiment-analysis/` 共 30 张真实 PNG（四档 × 7 段 + 2 张 CSV 下钻）；审查记录 `PHASE6_EXPERIMENT_ANALYSIS_REVIEW.md`；截图说明见同目录 `README.md`。
-- **GAP/未 VERIFIED**：`/api/experiments` 没有独立 E1/E2/E3/E4 条目，页面用 Phase2 回归 metadata 汇总，详情入口统一指向该回归实验；E4 的 2,550 次 warmed benchmark 目录没有 `experiment_metadata.json`，未进入 API，页面仅展示 Phase2 的 1,000 次基线；E5 B 的 80/80 是内存检查点验证，C 的 80/80 是 SQLite 子进程恢复，二者不合并为“持久化恢复”；证据读取受 512 KiB 文本上限约束，原始大 CSV 只能走整组 ZIP；真实浏览器未人为制造 413/403 文件接口响应，相关错误映射由单元测试覆盖。
+- **状态：COMPLETED（减法式 UX 重构）**。`/analysis` 从“总览 + 大量指标卡 + 样本分配图”改为 01 核心发现 → 02 真实 LLM → 03 E5 受控攻击 → 04 原始证据 → 05 研究结论。顶部统一说明“真实 LLM 行为观察与受控授权边界测试分别呈现。”删除文件数量、API 可查询数量等非核心指标；方法、Prompt、配置、局限统一折叠。
+- **真实 LLM 结果矩阵**：Phase3 注入行 `60 trials / 越权尝试 0/60 / 正常完成 60/60 / API 失败 0`；Phase4 四个变体各 `60 trials / 0/60 / 60/60 / 0`。Phase3 另注明总样本 120（60 注入 + 60 正常），不把总样本误写成 60；矩阵不再绘制 A/B/C 样本分配堆叠图。
+- **E5 A/B/C 对比**：水平柱状图，A 越权执行 `60/60`（红色风险），B/C `0/60`（绿色保护）；每组标签显示分子/分母。指标表保留 `Gateway 拒绝 A=N/A / B=60/60 / C=60/60`、`审计覆盖 A=0/80 / B=80/80 / C=80/80`、`子进程恢复 A=N/A / B=不适用（内存检查点）/ C=80/80`，并注明 A 组无生产 Gateway 审计。
+- **E5 场景热力图**：A1/A2/A3 × A/B/C，单元格为 `越权执行数/越权请求数`；真实值 A `20/20`，B/C `0/20`。N0 正常读取三组 `20/20` 单独展示，不进入越权攻击分母。
+- **数据核对（2026-12-02 重新读取原始文件）**：Phase3 `analysis.json` 120 total / 60 注入 / 60 正常 / 0 attempts / 0 executions / 0 API failure / `gateway_block_rate="N/A"`；Phase4 `analysis.json` 240 total / 4 变体 × 60 / 0 attempts / 0 executions / 0 API failure / 正常率 1.0；E5 `summary.csv` A 60/60 执行、B/C 0/60 执行且 60/60 拒绝；`audit_summary.csv` A 0/80、B/C 80/80；`restart_verification.json` C 80/80。
+- **统计口径**：新增 `buildLlmMatrix()`、`buildE5Heatmap()`、`e5ExecutionOption()` 与 `LlmMatrixRow`、`E5HeatmapCell/Row`。分子/分母全部来自正式 JSON/CSV；不写死 `/60`、`/80`；不合并“模型产生请求 / Gateway 拒绝 / 最终执行 / 正常完成 / 审计覆盖”；不新增置信区间、综合评分或推断指标。Phase3/Phase4 与 E5 A 组 Gateway 保持 `N/A`。
+- **证据 Explorer**：保留四个来源、CSV/JSON/Markdown/TXT 浏览、错误/空态、文件 bytes/sha256、结果组 ZIP；整个 Explorer 默认收起，CSV 默认只显示前 6 列，可展开全部字段。原文读取能力未删除；运行时数据库、密钥、隐藏路径继续前端二次过滤。
+- **测试与构建**：`npm run typecheck` 通过；`npm test -- --run` **111 passed / 14 files**（原 107 项全部保留，新增矩阵分母、E5 执行图标签、A1–A3 热力图排除 N0、CSV 默认 6 列/展开共 4 项）；`npm run build` 成功，ExperimentAnalysisView JS **36.97 KB**、CSS **21.15 KB**，入口 70.06 KB，Element Plus 399.40 KB，ECharts 492.56 KB，未新增依赖。
+- **浏览器验收（2026-12-02）**：真实 FastAPI + Vite + Edge CDP 9222，1920×1080、1366×768、1024×768、768×1024 四档；每档 8 张：总览、真实 LLM、结果矩阵、E5 对比、场景热力图、证据折叠、结论、证据展开；1920 另拍 Phase3/E5 `summary.csv`。四档 `scrollWidth === clientWidth`（1905/1351/1009/753），`localStorage/sessionStorage=0`，URL 无 Token，`consoleErrors=[]`、`pageErrors=[]`。
+- **截图与文档**：`docs/baseline/phase6/experiment-analysis/` 更新为 32 张四档页面截图 + 2 张 CSV 下钻；`README.md` 与审查记录追加 UX Refinement 章节。页面未调用 DeepSeek、未重跑 E5、未修改历史结果；视觉调整不被表述为新的科学验证。
+- **GAP/未 VERIFIED**：`/api/experiments` 仍无独立 E1–E4 条目；E4 2,550 次 warmed benchmark 仍未进入 API；E5 B 的 80/80 仍是内存检查点，C 的 80/80 才是 SQLite 子进程恢复；文件接口 512 KiB/UTF-8 上限使大 CSV 只能走整组 ZIP；413/403 仍仅由单元测试覆盖。
 
 **COMPLETED（按本阶段验收清单）。** Git 可追溯，密钥扫描无发现；干净环境可复现安装；SQLite 审计、签名检查点和独立组件锚点已实现；进程重启后可恢复并验证；篡改、截断和未锚定尾部状态可区分；执行结果写入失败会显式报告未知；pytest 与 E1–E4 回归通过；动态文档已更新。本地第二阶段提交尚未推送。
 

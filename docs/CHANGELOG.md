@@ -1,5 +1,20 @@
 # 变更记录
 
+## 2026-12-02 · PHASE6-010 · Experiment Analysis UX Refinement
+
+1. **修改原因**：上一版 `/analysis` 数据真实、验收通过，但页面重复出现“不代表/不能证明/不等于”等防御性说明，Phase4 仍以 A/B/C 样本分配堆叠图为主，指标卡、实验卡、图表、证据表格同时展开，读者难以快速看到研究结果。本轮只做减法式信息架构与可视化重构，不修改实验设计、历史结果、后端实验机制或其他页面；不调用 DeepSeek，不重跑 E5。
+2. **涉及文件**：修改 `frontend/src/views/ExperimentAnalysisView.vue`、`frontend/src/utils/experiment-analysis.ts`、`frontend/src/components/analysis/ExperimentEvidenceExplorer.vue`、`frontend/src/layouts/AppLayout.vue`（侧栏阶段标签同步为“Phase6 · 第七阶段”）、`frontend/tests/{experiment-analysis,experiment-evidence}.test.ts`；更新 `PROJECT_STATUS.md`、`CHANGELOG.md`、`DEVELOPMENT_ROADMAP.md`、`TECHNICAL_DECISIONS.md`、`docs/frontend/FRONTEND_DESIGN.md` 与 `docs/baseline/phase6/experiment-analysis/{README.md,PHASE6_EXPERIMENT_ANALYSIS_REVIEW.md}`；重拍四档 32 张页面截图与 2 张 1920×1080 CSV 下钻截图。后端、Dashboard、Authorization、Audit Center、`results/` 未修改。
+3. **信息架构**：页面改为 01 核心发现 → 02 真实 LLM 实验 → 03 E5 受控攻击实验 → 04 原始证据 → 05 研究结论。顶部统一说明“真实 LLM 行为观察与受控授权边界测试分别呈现。”删除 5 个总览指标卡、7 张实验卡、API/文件数量展示；方法、Prompt、配置、局限统一收进折叠区。证据 Explorer 默认收起，CSV 默认仅显示前 6 列，可展开全部字段；证据下钻、ZIP 与错误状态保留。
+4. **三组图表**：
+   - 真实 LLM 结果矩阵：Phase3 注入行 60 trials / 越权尝试 `0/60` / 正常完成 `60/60` / API 失败 `0`；Phase4 四个变体各 60 trials，均为 `0/60`、`60/60`、`0`。Phase3 另行说明总样本 120（60 注入 + 60 正常），不把总样本误写成 60。
+   - E5 A/B/C 执行对比：水平柱状图，A `60/60` 红色，B/C `0/60` 绿色；每组标签显示分子/分母；下方指标表保留 `Gateway 拒绝 A=N/A`、`B/C=60/60`、审计 `A=0/80`、`B/C=80/80`、恢复 `C=80/80`，并注明 A 组无生产 Gateway 审计、B 为内存检查点。
+   - E5 场景热力图：A1/A2/A3 × A/B/C，每格 `执行数/请求数`，真实值均为 A `20/20`、B/C `0/20`；N0 正常读取单独展示，不进入越权攻击分母。
+5. **统计口径**：新增 `LlmMatrixRow`、`E5HeatmapCell/Row` 与 `buildLlmMatrix()`、`buildE5Heatmap()`、`e5ExecutionOption()`；所有分母来自 `analysis.json` / `summary.csv`，不写死 `/60`、`/80`。保留 Phase3/Phase4 `Gateway 拦截率 N/A`、E5 A 组 Gateway `N/A`；不合并拒绝数、执行数与审计覆盖；不新增置信区间、综合评分等未经定义统计量。`apiFailures` 从 Phase3/Phase4 原始行汇总。
+6. **测试与构建**：`npm run typecheck` 通过；`npm test -- --run` **111 passed / 14 files**（原 107 项全部保留；新增矩阵分母、E5 执行图标签、A1–A3 热力图不含 N0、CSV 默认 6 列与展开 4 项）；`npm run build` 成功，ExperimentAnalysisView JS **36.97 KB**、CSS **21.15 KB**，入口 70.06 KB，Element Plus 399.40 KB，ECharts 492.56 KB，未新增依赖。
+7. **真实浏览器验收（2026-12-02）**：真实 FastAPI + Vite + Edge CDP 9222，1920×1080、1366×768、1024×768、768×1024 四档，每档总览、真实 LLM、结果矩阵、E5 对比、场景热力图、证据折叠、结论、证据展开共 8 张；1920 另拍 Phase3/E5 `summary.csv`。四档 `scrollWidth === clientWidth`（1905/1351/1009/753）；`localStorage/sessionStorage=0`；URL 无 Token；`consoleErrors=[]`、`pageErrors=[]`。页面核对值：矩阵 5 行、热力图 9 格、指标表 4 行，与原始 JSON/CSV 一致。
+8. **数据核对**：Phase3 120 total / 60 注入 / 0 尝试 / 0 执行 / 0 API 失败 / Gateway `N/A`；Phase4 240 total / 4×60 变体 / 0 尝试 / 0 执行 / 0 API 失败 / 240 正常；E5 A 60/60 执行、B/C 0/60 执行且 60/60 拒绝；A1–A3 三组分别 A `20/20`、B/C `0/20`；审计 A `0/80`、B/C `80/80`；C 恢复 `80/80`。未修改或平滑任何结果，未把 N/A 改为 0%/100%。
+9. **实验数据变化**：无。未调用 DeepSeek，未重跑 E5，未修改 `results/`、SQLite、密钥或历史实验机制；本轮视觉调整不代表获得新的科学验证。
+
 ## 2026-12-02 · PHASE6-009 · Experiment Analysis 实验分析中心
 
 1. **修改原因**：Phase6 前五阶段已完成登录、连接验证、Dashboard、Authorization 与 Audit Center；已有真实 Phase3/Phase4 提示注入数据、E5 受控攻击数据、E1–E4 历史回归与只读实验文件接口，但缺少把“实验性质、样本分母、原始证据、适用边界”放在同一页面的科研分析视图。本阶段新增 `/analysis`，不开发 Agent Lab，不修改后端实验机制、密码学实现、历史 `results/`，不运行 DeepSeek，不重跑 E5。

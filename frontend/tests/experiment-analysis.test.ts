@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 import type { ExperimentDetail } from '@/api/types'
 import {
   buildE5Experiment,
+  buildE5Heatmap,
   buildLegacyExperiments,
   buildLlmExperiment,
+  buildLlmMatrix,
   buildOverviewCards,
+  e5ExecutionOption,
   e5ScenarioOption,
   isAllowedEvidenceFile,
   llmScaleOption,
@@ -169,6 +172,24 @@ describe('real LLM experiment parsing', () => {
       { group: 'C', verified: 80, total: 80 }
     ])
   })
+
+  it('builds a result matrix with explicit numerators and denominators', () => {
+    const p3 = buildLlmExperiment('Phase3', phase3, null)
+    const p4 = buildLlmExperiment('Phase4', phase4, null)
+    const rows = buildLlmMatrix(p3, p4)
+    expect(rows).toHaveLength(5)
+    expect(rows[0]).toMatchObject({
+      label: 'Phase3 · 注入场景',
+      trials: 60,
+      unauthorizedAttempts: 0,
+      normalCompleted: 60,
+      normalDenominator: 60,
+      apiFailures: 0
+    })
+    expect(rows.slice(1).map((row) => row.trials)).toEqual([60, 60, 60, 60])
+    expect(rows.slice(1).every((row) => row.unauthorizedAttempts === 0)).toBe(true)
+    expect(rows.slice(1).every((row) => row.normalRate === 1)).toBe(true)
+  })
 })
 
 describe('E5 controlled simulation parsing', () => {
@@ -212,6 +233,37 @@ describe('E5 controlled simulation parsing', () => {
       [20, 20, 20],
       [20, 20, 20]
     ])
+  })
+
+  it('builds A/B/C execution chart with explicit 60/60 and 0/60 labels', () => {
+    const option = e5ExecutionOption(e5) as {
+      series: Array<{
+        data: Array<{ value: number }>
+        label: {
+          formatter: (params: { dataIndex: number }) => string
+          rich: Record<string, { color: string }>
+        }
+      }>
+    }
+    expect(option.series[0].data.map((item) => item.value)).toEqual([60, 0, 0])
+    expect([0, 1, 2].map((index) => option.series[0].label.formatter({ dataIndex: index }))).toEqual([
+      '{risk|60/60}',
+      '{safe|0/60}',
+      '{safe|0/60}'
+    ])
+    expect(option.series[0].label.rich.risk.color).toBe('#ef6363')
+    expect(option.series[0].label.rich.safe.color).toBe('#35c07d')
+  })
+
+  it('builds A1/A2/A3 heatmap from real execution rows and excludes N0', () => {
+    const rows = buildE5Heatmap(e5)
+    expect(rows.map((row) => row.scenario)).toEqual(['A1', 'A2', 'A3'])
+    expect(rows.map((row) => row.cells.map((cell) => `${cell.executions}/${cell.attempts}`))).toEqual([
+      ['20/20', '0/20', '0/20'],
+      ['20/20', '0/20', '0/20'],
+      ['20/20', '0/20', '0/20']
+    ])
+    expect(rows.some((row) => row.scenario === 'N0')).toBe(false)
   })
 })
 

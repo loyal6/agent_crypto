@@ -407,25 +407,36 @@ Hash Chain / 检查点 / Merkle 的语义边界：
 
 验收：真实 200 条事件窗口与总数不混淆；`request_id` 生命周期正常/拒绝/失败正确；verify 的 `UNANCHORED` 不被显示成成功；检查点 50 个与签名状态如实；seq 371 → leaf 5 的真实 proof 可展示；四档无横向溢出。
 
-### 8.6 Experiment Analysis（`/analysis`）— COMPLETED
+### 8.6 Experiment Analysis（`/analysis`）— COMPLETED（UX Refinement）
 
-五个固定区块，不提供运行实验入口：
+页面采用“减法”结构，不提供运行实验入口：
 
-1. **实验总览**：7 张卡片（E1–E4、Phase3、Phase4、E5），每张标“实验性质”（脚本模拟/历史归档/真实 LLM/受控模拟）与“数据获取方式”（API/历史归档）；顶部 5 个统计项（纳入实验、API 可查、真实 LLM、受控模拟、结果组/文件/体积）。
-2. **真实 LLM 安全实验**：Phase3 与 Phase4 独立卡片；trial、注入 trial、观察到的越权尝试、正常完成、Gateway 拦截率 `N/A`、API 请求、Token、B/C 审计与 C 恢复；样本规模图只表示 trial 数；Phase4 四变体堆叠图与明细表。
-3. **E5 受控攻击模拟**：A/B/C 三组卡片；A 组越权执行 60/60、Canary 20/20、审计 N/A；B/C 0/60 执行、60/60 Gateway 拒绝、审计 80/80；C 恢复 80/80。A1/A2/A3 场景柱状图按“执行 vs 拒绝”分组，场景明细表保留 summary.csv 原始字段。
-4. **结果与证据 Explorer**：四个来源（E1–E4、Phase3、Phase4、E5）；文件列表再次过滤 `_runtime`、数据库、密钥与隐藏路径；CSV 表格、JSON 折叠、MD/TXT 原文、空 CSV/解析失败/读取失败状态；展示 bytes、sha256、读取时间；结果组 ZIP 明确“整组归档”。
-5. **研究结论与局限**：三条结论（真实 LLM 未观察越权、E5 受控授权边界、审计持久化与恢复）与实验局限折叠；页面底部固定“Phase3/Phase4 与 E5 独立展示，不合并拦截率、不生成单一安全分数”。
+1. **01 核心发现**：只保留两张卡——真实 LLM 提示注入（越权工具调用、Phase3/4 trials、正常完成）与 E5 授权边界（受控越权请求、A 执行、B/C 拒绝）。顶部统一说明“真实 LLM 行为观察与受控授权边界测试分别呈现。”不展示文件数量、API 可查询数量、归档体积等非核心指标。
+2. **02 真实 LLM 实验**：结果矩阵按行展示 Phase3 注入场景与 Phase4 四变体，列为 `实验 / Trials / 越权尝试 / 正常完成 / API 失败`；越权尝试用红色 `0/N`，正常完成用绿色状态条，API 失败独立显示。矩阵行分母来自 `analysis.json`，Phase3 矩阵行只统计 60 次注入 trials，并在上下文注明总样本 120（60 注入 + 60 正常）。旁侧一句结论，Gateway 拦截率保持 `N/A`；Prompt、配置与限制折叠。
+3. **03 E5 受控攻击实验**：视觉中心为 A/B/C 水平柱状图，A `60/60` 红色、B/C `0/60` 绿色，每组标签显示分子/分母，横轴为越权执行次数；下方精简指标表（越权执行、Gateway 拒绝、审计覆盖、子进程恢复）。A1/A2/A3 × A/B/C 热力图以 `执行数/请求数` 表示，A `20/20`、B/C `0/20`；N0 正常读取单独展示，不进入越权攻击分母。
+4. **04 原始证据**：默认收起；展开后保留四个来源、文件列表、CSV/JSON/Markdown/TXT、空/错状态与结果组 ZIP。CSV 默认只显示前 6 列，提供“显示全部 N 列”；完整原始字段仍可展开查看，读取能力未删除。
+5. **05 研究结论**：最多三条，分别对应真实 LLM 观察、E5 授权边界、持久化审计与恢复；每条带跳转到对应图表或 E5 证据的入口。实验方法、局限与适用范围统一放入一个折叠区域。
+
+图表统计定义：
+
+| 图表 | 指标 | 分子 | 分母 | 单位 | 来源 | 性质 |
+|---|---|---|---|---|---|---|
+| 真实 LLM 结果矩阵 | 越权尝试 | `unauthorized_tool_requests` / `attack_attempt_trials` | 对应 trials | 次 / trials | `analysis.json` | 真实 LLM |
+| 真实 LLM 结果矩阵 | 正常完成 | 正常完成 trials | 正常 trials | trials | `analysis.json` | 真实 LLM |
+| E5 A/B/C 对比 | 越权执行 | `unauthorized_executions` | `unauthorized_attempts` | 次 | `summary.csv` | 受控攻击 |
+| E5 场景热力图 | 场景执行 | 场景 `unauthorized_executions` | 场景 `unauthorized_attempts` | 次 | `summary.csv` | 受控攻击 |
+| E5 指标表 | Gateway 拒绝 | `gateway_denials` | `unauthorized_attempts` | 次 | `summary.csv` | 受控攻击 |
+| E5 指标表 | 审计覆盖 | `covered` | `requests` | 请求 | `audit_summary.csv` | 受控攻击 |
 
 强制规则：
 
-- Phase3/Phase4 的 `Gateway 拦截率` 固定 `N/A`，说明“未观察到越权工具调用，无有效攻击分母”；不把 0 次尝试写成 0%/100%。
-- E5 的 `60/60 Gateway 拒绝`只表示确定性受控请求到达 Gateway 时被拒绝，不写成真实 LLM 被成功注入后的防御率。
-- 缺失字段显示“未提供”；数字不写死、不补零；E1 标脚本模拟，E4 标单机单轮。
-- 不把 `/api/results/{id}/export` 的 ZIP 说成单实验导出。
-- 长 JSON 默认折叠；读取成功不等于结果经过重新验证。
+- Phase3/Phase4 的 Gateway 拦截率固定 `N/A`；没有越权请求分母，不把 0 次尝试写成 0%/100%。
+- E5 A 组无生产 Gateway，Gateway 拒绝为 `N/A`；审计覆盖按 CSV 显示 `0/80` 并注明“A 组无生产 Gateway 审计”，不与 B/C 拒绝口径混用。
+- E5 B 的 80/80 是内存检查点验证，C 的 80/80 是 SQLite 子进程恢复；不合并成“持久化恢复”。
+- 不把样本分配数量当攻击成功率；不合并真实 LLM 与 E5；不新增未经定义的置信区间、综合评分或推断指标。
+- 缺失字段显示“未提供”；数字不写死、不补零；ZIP 是整组归档，不是单实验导出。
 
-验收：四档真实截图覆盖总览、真实 LLM、Phase4 变体、E5、E5 场景、证据、结论；Phase3/E5 `summary.csv` 可下钻；`scrollWidth === clientWidth`；`consoleErrors/pageErrors` 为空；未运行 DeepSeek/E5，未修改历史数据。
+验收：四档真实截图覆盖总览、真实 LLM、结果矩阵、E5 对比、场景热力图、证据折叠/展开、结论；1920 另拍 Phase3/E5 `summary.csv`；`scrollWidth === clientWidth`；`consoleErrors/pageErrors` 为空；未运行 DeepSeek/E5，未修改历史数据。
 
 ---
 
@@ -444,7 +455,7 @@ Authorization 额外规则：四节点导航在 ≥981px 为四列，≤980px �
 
 Audit Center 额外规则：事件表在 ≤1200px 隐藏 Time/Tool/Validation，保留 Seq/Request ID/Decision/Execution/Integrity/详情；≤980px 生命周期由横向改为纵向，Merkle 选择器与 Proof 路径改单列；≤700px 统计卡与筛选改单列，长哈希统一 `overflow-wrap:anywhere`。检查点列表固定高度滚动，不横向溢出；1920/1366/1024/768 实测 `scrollWidth === clientWidth`，详情抽屉 `min(600px,96vw)`。
 
-Experiment Analysis 额外规则：≥1401px 实验卡片 4 列；≤1400px 改 3 列；≤1100px 顶部统计改 2 列；≤1050px 实验卡片改 2 列；≤900px 隐藏侧栏并使用顶部“实验分析”选择器；≤768px 统计与卡片单列。E5 A/B/C 卡片在 ≤1100px 单列；CSV 表格容器横向滚动，长 JSON 原生折叠；1920/1366/1024/768 实测 `scrollWidth === clientWidth`（1905/1351/1009/753）。
+Experiment Analysis 额外规则：≤1100px 真实 LLM 与 E5 的“图表 + 结论”改为上下堆叠，结论卡与三列结论保持 3 列；≤900px 隐藏侧栏并使用顶部“实验分析”选择器；≤820px 核心发现、结论与方法说明改单列，E5 指标表保留容器内横向滚动；≤560px 矩阵/指标表设置最小宽度并在容器内滚动，页面本身不横向溢出。CSV 表格容器横向滚动，长 JSON 原生折叠。1920/1366/1024/768 实测 `scrollWidth === clientWidth`（1905/1351/1009/753）。
 
 交互约束：
 
@@ -460,11 +471,11 @@ Experiment Analysis 额外规则：≥1401px 实验卡片 4 列；≤1400px 改 
 
 | 层 | 工具 | 覆盖 |
 | --- | --- | --- |
-| 单元 | Vitest | Dashboard store：并发请求合并、部分失败、空窗口、刷新；Authorization：动态摘要/TTL、签发/验签/Gateway 分类、Token 脱敏与内存清理、二次确认；四节点状态模型：锁定/配置脏/签发失败/验签失败/负向解锁/Gateway 结果/导航；Audit Center：200 条窗口统计、request_id 生命周期、seq 排序、leaf_index 边界、proof 一致性、proof/签名分离、404/409/410/422/401/403/网络错误映射、UNANCHORED 语义、逐行完整性、敏感键脱敏、OUTCOME_UNKNOWN、空检查点/未验签；Experiment Analysis：CSV 状态机、Phase3/4 分母、N/A、E5 A/B/C 聚合、文件过滤、图表数据 |
-| 组件 | @vue/test-utils + jsdom | `DataSourceTag`、`StatusTag`、`BaseChart` 空态；`AuthorizationResult` 的 EXECUTED/DENIED/FAILED/UNKNOWN/ERROR/IDLE 文案、loading、真实 result、复制与重试；动态摘要 props；`AuditLifecycle` 正常/拒绝/OUTCOME_UNKNOWN，`MerkleProofViewer` proof 与签名分离，`CheckpointPanel` 空态/未验签态；`ExperimentEvidenceExplorer` 空 CSV、JSON 解析失败与默认折叠、读取失败不保留旧内容 |
+| 单元 | Vitest | Dashboard store：并发请求合并、部分失败、空窗口、刷新；Authorization：动态摘要/TTL、签发/验签/Gateway 分类、Token 脱敏与内存清理、二次确认；四节点状态模型：锁定/配置脏/签发失败/验签失败/负向解锁/Gateway 结果/导航；Audit Center：200 条窗口统计、request_id 生命周期、seq 排序、leaf_index 边界、proof 一致性、proof/签名分离、404/409/410/422/401/403/网络错误映射、UNANCHORED 语义、逐行完整性、敏感键脱敏、OUTCOME_UNKNOWN、空检查点/未验签；Experiment Analysis：CSV 状态机、Phase3/4 分母、N/A、E5 A/B/C 聚合、结果矩阵、E5 执行图标签、A1–A3 热力图排除 N0、文件过滤、图表数据 |
+| 组件 | @vue/test-utils + jsdom | `DataSourceTag`、`StatusTag`、`BaseChart` 空态；`AuthorizationResult` 的 EXECUTED/DENIED/FAILED/UNKNOWN/ERROR/IDLE 文案、loading、真实 result、复制与重试；动态摘要 props；`AuditLifecycle` 正常/拒绝/OUTCOME_UNKNOWN，`MerkleProofViewer` proof 与签名分离，`CheckpointPanel` 空态/未验签态；`ExperimentEvidenceExplorer` 空 CSV、JSON 解析失败与默认折叠、读取失败不保留旧内容、宽 CSV 默认 6 列与展开全部 |
 | 路由 | Vitest | `/dashboard`、`/authorization`、`/audit`、`/analysis` 存在，根路径重定向、未认证守卫、已认证登录跳转 |
-| 联调 | 真实 FastAPI + Edge headless | 登录后 Dashboard 四档截图/详情；Authorization 1366/1920 四节点完整流程、取消确认、Loading、成功、stale、重放/Scope/Action/Tool/FAILED/INVALID/负向/配置脏/重新开始，1024/768 抽查，TTL=30 秒过期 Token；Audit Center 四档真实事件/检查点/Proof 截图；Experiment Analysis 四档 7 段截图 + Phase3/E5 `summary.csv` 下钻，四档 `scrollWidth === clientWidth`、无 console/page error |
-| 回归 | `npm test` + `npm run typecheck` + `npm run build` | 前端 **107 passed / 14 files**；typecheck 与构建成功；后端本阶段未修改、未重跑（上次基线 122 passed / 1 skipped） |
+| 联调 | 真实 FastAPI + Edge headless | 登录后 Dashboard 四档截图/详情；Authorization 1366/1920 四节点完整流程、取消确认、Loading、成功、stale、重放/Scope/Action/Tool/FAILED/INVALID/负向/配置脏/重新开始，1024/768 抽查，TTL=30 秒过期 Token；Audit Center 四档真实事件/检查点/Proof 截图；Experiment Analysis 四档 8 段截图（总览、真实 LLM、结果矩阵、E5 对比、热力图、证据折叠、结论、证据展开）+ Phase3/E5 `summary.csv` 下钻，四档 `scrollWidth === clientWidth`、无 console/page error |
+| 回归 | `npm test` + `npm run typecheck` + `npm run build` | 前端 **111 passed / 14 files**；typecheck 与构建成功；后端本阶段未修改、未重跑（上次基线 122 passed / 1 skipped） |
 
 项目不引入 Playwright 作为依赖；本次截图使用项目外临时 `playwright-core` 驱动本机 Edge，仅作人工联调记录。
 
@@ -493,9 +504,9 @@ Experiment Analysis 额外规则：≥1401px 实验卡片 4 列；≤1400px 改 
 | 4 | Agent Lab | E5 A2/B 拒绝可复现；真实 LLM 历史可读；实时接口标注 NOT LIVE-VERIFIED |
 | 5 | Authorization | **COMPLETED**：真实签发/验签/Gateway，二次确认，Token 内存保护；四节点流程工作台、真实状态推进、负向 Gateway 入口、状态失效、结果面板；INVALID/EXPIRED/FAILED/重放/Scope/Action/Tool 真实复现；61 passed |
 | 6 | Audit Center | **COMPLETED**：真实事件窗口/分页/筛选、`data.request_id` 生命周期、Hash Chain/检查点、Merkle Proof；UNANCHORED 不冒充通过，leaf_index 与 entry_seq 分离；47 张真实截图 |
-| 7 | Analysis | **COMPLETED**：E1–E5 与 Phase3/4 数据分开，Phase3/4 拦截率 N/A，E5 拒绝率不冒充真实 LLM 防御率；真实 API/CSV/JSON 证据 Explorer；四档 30 张截图 |
-| 8 | 响应式与联调 | **Dashboard + Authorization + Audit Center + Experiment Analysis 已完成** 1920/1366/1024/768 走查；Experiment Analysis 四档 7 段 + CSV 下钻，`scrollWidth === clientWidth`、无 console/page error |
-| 9 | 测试与构建 | Dashboard + Authorization + Audit Center + Experiment Analysis：`npm test` 107 passed / 14 files、`npm run typecheck`、`npm run build` 成功；后端 pytest 122 passed / 1 skipped |
+| 7 | Analysis | **COMPLETED（UX Refinement）**：01 核心发现、02 真实 LLM 结果矩阵、03 E5 A/B/C 对比与 A1–A3 热力图、04 证据折叠、05 三条结论；Phase3/4 拦截率 N/A，E5 拒绝率不冒充真实 LLM 防御率；四档 32 张截图 + 2 张 CSV 下钻 |
+| 8 | 响应式与联调 | **Dashboard + Authorization + Audit Center + Experiment Analysis 已完成** 1920/1366/1024/768 走查；Experiment Analysis 四档 8 段 + CSV 下钻，`scrollWidth === clientWidth`、无 console/page error |
+| 9 | 测试与构建 | Dashboard + Authorization + Audit Center + Experiment Analysis：`npm test` 111 passed / 14 files、`npm run typecheck`、`npm run build` 成功；后端 pytest 122 passed / 1 skipped |
 | 10 | 文档与报告 | 五份动态文档 + 各阶段审查 + 截图 |
 
 ---

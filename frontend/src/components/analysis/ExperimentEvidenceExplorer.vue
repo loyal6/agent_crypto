@@ -37,6 +37,7 @@ const files = computed(() => evidenceFiles(current.value?.detail ?? null))
 const kind = computed(() => (file.value ? fileKind(file.value.name) : 'text'))
 const csv = ref<CsvTable>({ headers: [], rows: [] })
 const jsonError = ref('')
+const showAllColumns = ref(false)
 
 const fileRows = computed(() => {
   const table = csv.value
@@ -52,6 +53,10 @@ const fileRows = computed(() => {
 
 const columns = computed(() =>
   csv.value.headers.map((header, index) => ({ header, prop: `c${index}` }))
+)
+
+const visibleColumns = computed(() =>
+  showAllColumns.value ? columns.value : columns.value.slice(0, 6)
 )
 
 const prettyJson = computed(() => {
@@ -72,6 +77,7 @@ function resetFile(): void {
   loadedAt.value = ''
   csv.value = { headers: [], rows: [] }
   jsonError.value = ''
+  showAllColumns.value = false
 }
 
 async function loadFile(path: string): Promise<void> {
@@ -140,9 +146,9 @@ async function downloadGroup(id: string): Promise<void> {
   <section class="evidence panel" id="evidence">
     <div class="section-head">
       <div>
-        <div class="eyebrow">04 / EVIDENCE</div>
+        <div class="eyebrow">RAW / EVIDENCE</div>
         <h2>结果与证据 Explorer</h2>
-        <p>从汇总指标下钻到后端允许读取的原始 CSV / JSON / 报告。读取成功不等于结果经过重新验证。</p>
+        <p>从汇总指标下钻到后端允许读取的原始 CSV / JSON / 报告。读取成功表示文件可访问，需要核验时回到原始字段。</p>
       </div>
       <span class="api-chip">API 只读查询</span>
     </div>
@@ -218,6 +224,14 @@ async function downloadGroup(id: string): Promise<void> {
               <div class="table-meta">
                 {{ csv.rows.length }} 行数据 · {{ csv.headers.length }} 列
                 <span v-if="csv.rows.length === 0">（空 CSV 或仅表头）</span>
+                <button
+                  v-if="columns.length > 6"
+                  type="button"
+                  class="column-toggle"
+                  @click="showAllColumns = !showAllColumns"
+                >
+                  {{ showAllColumns ? '收起为前 6 列' : `显示全部 ${columns.length} 列` }}
+                </button>
               </div>
               <el-table
                 v-if="csv.headers.length"
@@ -228,7 +242,7 @@ async function downloadGroup(id: string): Promise<void> {
               >
                 <el-table-column type="index" label="#" width="54" />
                 <el-table-column
-                  v-for="column in columns"
+                  v-for="column in visibleColumns"
                   :key="column.prop"
                   :prop="column.prop"
                   :label="column.header"
@@ -467,9 +481,26 @@ h2 {
   font-size: 10px;
 }
 .table-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
   font-size: 11px;
   color: var(--text-secondary);
   margin: 8px 0;
+}
+.column-toggle {
+  margin-left: auto;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent, #7cb8ff);
+  padding: 3px 9px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.column-toggle:hover {
+  border-color: var(--accent, #7cb8ff);
 }
 .csv-table {
   width: 100%;

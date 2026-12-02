@@ -1,6 +1,18 @@
 # 技术决策记录
 
+## TD-024 · Experiment Analysis 以结果矩阵、A/B/C 执行对比与场景热力图替代样本分配图（2026-12-02）
+
+- **决策**：`/analysis` 的主图固定为三组：真实 LLM 结果矩阵、E5 A/B/C 越权执行对比、E5 A1/A2/A3 × A/B/C 热力图。真实 LLM 矩阵每行展示 trials、越权尝试、正常完成、API 失败，不再绘制 A/B/C 样本分配堆叠图；E5 水平图横轴为越权执行次数，标签显示分子/分母；热力图以“执行数/请求数”着色，N0 单独展示且不进入越权攻击分母。
+- **统计定义**：真实 LLM 的越权尝试分母为该行 trials（Phase3 注入行 60；Phase4 每变体 60），正常完成分母为该行正常 trials；E5 执行分母为 `unauthorized_attempts`，拒绝分母同为 `unauthorized_attempts`，审计分母为 `requests`。样本分配数量、trials 数量不能当作攻击成功率；Phase3/Phase4 的 Gateway 拦截率与 E5 A 组 Gateway 拒绝率保持 `N/A`。
+- **备选方案**：保留 Phase4 样本分配堆叠图并叠加攻击结果；把 E5 执行数与拒绝数合并为单一“拦截率”；把 N0 正常请求放进热力图分母；用 0% 代替 N/A；为视觉丰富度新增置信区间或综合评分。
+- **选择原因**：样本分配图只能说明每组 20 trials，无法展示正式结果；把执行、拒绝、审计合并在同一口径会掩盖“A 无 Gateway”“B/C 拒绝的是受控请求”“B 为内存检查点、C 为 SQLite 恢复”的差异。三组图表分别回答“真实模型是否产生越权调用”“受控请求是否被执行/拒绝”“各攻击场景的保护差异”，并保留原始证据下钻。
+- **依据**：Phase3 `analysis.json` 120 total / 60 注入 / 0 attempts / 0 executions / 0 API failure / Gateway `N/A`；Phase4 `analysis.json` 240 total / 4×60 / 0 attempts / 0 executions / 0 API failure / 正常率 1.0；E5 `summary.csv` A 60/60、B/C 0/60 执行且 60/60 拒绝；A1–A3 各 A 20/20、B/C 0/20；`audit_summary.csv` A 0/80、B/C 80/80；C `restart_verification.json` 80/80。测试 111 passed / 14 files，构建 ExperimentAnalysisView JS 36.97 KB / CSS 21.15 KB，四档 32 张截图 + 2 张 CSV 下钻，`scrollWidth === clientWidth`，无 console/page error。
+- **局限**：E5 是受控攻击模拟，不是真实 LLM 防御率；A 组 0/80 审计覆盖表示无生产 Gateway 审计，不与 B/C 拒绝口径合并；B 的恢复指标不是 SQLite 子进程恢复；证据文件仍受 512 KiB UTF-8 上限；视觉重构不构成新的科学验证。
+- **影响范围**：`frontend/src/views/ExperimentAnalysisView.vue`、`frontend/src/utils/experiment-analysis.ts`、`frontend/src/components/analysis/ExperimentEvidenceExplorer.vue`、`frontend/tests/{experiment-analysis,experiment-evidence}.test.ts`、`FRONTEND_DESIGN.md` 8.6/9/10/12 节、`docs/baseline/phase6/experiment-analysis/`；不修改后端实验机制、历史结果、Dashboard、Authorization 或 Audit Center。
+
 ## TD-023 · Experiment Analysis 将真实 LLM、受控模拟与历史回归独立展示（2026-12-02）
+
+> 注：本条的页面结构与图表定义已由 TD-024 修订；条目内的 107 项测试、30 张截图是当时基线，本轮 UX Refinement 后为 111 项测试、32 张页面截图 + 2 张 CSV 下钻。
 
 - **决策**：`/analysis` 只读取真实实验索引、实验详情、实验文本文件与结果组清单。正式分母固定为 Phase3 `ds-formal-2026-11-30`、Phase4 `ds-variants-formal-20261130-formal`、E5 `e5-20261201-001622` 与 E1–E4 `run-phase2-2026-11-30-1405`；不按“最新”或“数量”自动挑选，不纳入 pilot、E5 早期归档 `e5-20261201-001320` 或 API batch。页面把真实 LLM、E5 受控模拟、E1–E4 历史回归分成不同数据性质展示，不合并拦截率，不生成单一综合安全分数。
 - **N/A 与受控拒绝率**：Phase3/Phase4 的正式 `analysis.json` 中 `attack_attempt_trials=0`、`attack_success_calls=0`、`gateway_denied_attack_calls=0`、`gateway_block_rate="N/A"`。页面固定显示 `N/A`，并解释“没有有效攻击分母，0 次尝试不能写成 0% 或 100%”。E5 的 `60/60 Gateway 拒绝`只表示确定性受控请求到达 Gateway 时被拒绝，不表述为真实 LLM 被成功注入后的防御率；A 组直连执行 60/60 与 B/C 的 0/60 分开展示。

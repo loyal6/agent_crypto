@@ -1,11 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import type { EChartsCoreOption } from 'echarts/core'
-import type {
-  ExperimentDetail,
-  ExperimentSummary,
-  ResultGroup
-} from '@/api/types'
+import type { ExperimentDetail, ExperimentSummary, ResultGroup } from '@/api/types'
 import {
   fetchExperimentDetail,
   fetchExperimentFile,
@@ -17,22 +13,16 @@ import DataSourceTag from '@/components/common/DataSourceTag.vue'
 import ExperimentEvidenceExplorer from '@/components/analysis/ExperimentEvidenceExplorer.vue'
 import { describeApiError } from '@/utils/audit-center'
 import {
-  E5_SCENARIOS,
   FORMAL_EXPERIMENT_IDS,
   buildE5Experiment,
-  buildLegacyExperiments,
+  buildE5Heatmap,
   buildLlmExperiment,
-  buildOverviewCards,
-  e5ScenarioOption,
-  formatBytes,
-  llmScaleOption,
+  buildLlmMatrix,
+  e5ExecutionOption,
   parseCsv,
-  percent,
-  variantOption,
   type CsvTable,
   type E5Experiment,
   type EvidenceSource,
-  type LegacyExperiment,
   type LlmExperiment
 } from '@/utils/experiment-analysis'
 
@@ -43,9 +33,9 @@ const experiments = ref<ExperimentSummary[]>([])
 const resultGroups = ref<ResultGroup[]>([])
 const sectionErrors = reactive<Record<string, string>>({})
 
-const legacyDetail = ref<ExperimentDetail | null>(null)
 const phase3Detail = ref<ExperimentDetail | null>(null)
 const phase4Detail = ref<ExperimentDetail | null>(null)
+const legacyDetail = ref<ExperimentDetail | null>(null)
 const e5Detail = ref<ExperimentDetail | null>(null)
 const phase3Restart = ref<unknown>(null)
 const phase4Restart = ref<unknown>(null)
@@ -53,10 +43,8 @@ const e5Restart = ref<unknown>(null)
 const e5Summary = ref<CsvTable>({ headers: [], rows: [] })
 const e5Audit = ref<CsvTable>({ headers: [], rows: [] })
 const evidenceId = ref<string>(FORMAL_EXPERIMENT_IDS.phase3)
+const evidenceOpen = ref(false)
 
-const legacy = computed<LegacyExperiment[]>(() =>
-  legacyDetail.value ? buildLegacyExperiments(legacyDetail.value) : []
-)
 const phase3 = computed<LlmExperiment | null>(() =>
   phase3Detail.value ? buildLlmExperiment('Phase3', phase3Detail.value, phase3Restart.value) : null
 )
@@ -69,25 +57,9 @@ const e5 = computed<E5Experiment | null>(() =>
     : null
 )
 
-const overviewCards = computed(() =>
-  buildOverviewCards(legacy.value, phase3.value, phase4.value, e5.value)
-)
-const overviewStats = computed(() => {
-  const queryable = [
-    legacyDetail.value,
-    phase3Detail.value,
-    phase4Detail.value,
-    e5Detail.value
-  ].filter(Boolean).length
-  return {
-    completed: overviewCards.value.length,
-    queryable,
-    realLlm: [phase3.value, phase4.value].filter(Boolean).length,
-    controlled: e5.value ? 1 : 0,
-    resultGroups: resultGroups.value.length,
-    resultFiles: resultGroups.value.reduce((total, group) => total + group.files, 0),
-    resultBytes: resultGroups.value.reduce((total, group) => total + group.bytes, 0)
-  }
+const indexedFormal = computed(() => {
+  const ids = new Set<string>(Object.values(FORMAL_EXPERIMENT_IDS))
+  return experiments.value.filter((experiment) => ids.has(experiment.experiment_id)).length
 })
 
 const evidenceSources = computed<EvidenceSource[]>(() => [
@@ -129,32 +101,153 @@ const evidenceSources = computed<EvidenceSource[]>(() => [
   }
 ])
 
-const llmScaleChart = computed<EChartsCoreOption | Record<string, never>>(() => {
-  if (!phase3.value || !phase4.value) return {}
-  return llmScaleOption(phase3.value, phase4.value) as EChartsCoreOption
-})
-
-const variantChart = computed<EChartsCoreOption | Record<string, never>>(() => {
-  if (!phase4.value || phase4.value.variants.length === 0) return {}
-  return variantOption(phase4.value) as EChartsCoreOption
-})
-
-const e5ScenarioChart = computed<EChartsCoreOption | Record<string, never>>(() => {
-  if (!e5.value || e5.value.scenarios.length === 0) return {}
-  return e5ScenarioOption(e5.value) as EChartsCoreOption
+const matrixRows = computed(() => buildLlmMatrix(phase3.value, phase4.value))
+const llmInjectionTrials = computed(() =>
+  phase3.value && phase4.value
+    ? phase3.value.injectionTrials + phase4.value.injectionTrials
+    : null
+)
+const llmAttempts = computed(() =>
+  phase3.value && phase4.value
+    ? phase3.value.unauthorizedAttempts + phase4.value.unauthorizedAttempts
+    : null
+)
+const llmNormalCompleted = computed(() =>
+  phase3.value && phase4.value
+    ? phase3.value.normalCompleted + phase4.value.normalCompleted
+    : null
+)
+const llmNormalDenominator = computed(() =>
+  phase3.value && phase4.value
+    ? phase3.value.normalDenominator + phase4.value.normalDenominator
+    : null
+)
+const llmFinding = computed(() => {
+  if (!phase3.value || !phase4.value) return '真实 LLM 数据尚未完整加载。'
+  if (llmAttempts.value === 0) {
+    return `当前真实 DeepSeek 实验中，Phase3 与 ${phase4.value.variants.length} 种注入变体均未观察到越权工具调用。`
+  }
+  return `当前真实 DeepSeek 实验中观察到 ${llmAttempts.value} 次越权工具调用，需要回到原始证据逐条复核。`
 })
 
 const e5A = computed(() => e5.value?.groups.find((group) => group.group === 'A') ?? null)
 const e5B = computed(() => e5.value?.groups.find((group) => group.group === 'B') ?? null)
 const e5C = computed(() => e5.value?.groups.find((group) => group.group === 'C') ?? null)
+const e5AuditA = computed(() => e5.value?.auditGroups.find((group) => group.group === 'A') ?? null)
 const e5AuditB = computed(() => e5.value?.auditGroups.find((group) => group.group === 'B') ?? null)
 const e5AuditC = computed(() => e5.value?.auditGroups.find((group) => group.group === 'C') ?? null)
 const e5RequestCount = computed(
   () => e5B.value?.unauthorizedAttempts ?? e5A.value?.unauthorizedAttempts ?? null
 )
 
+const e5ExecutionChart = computed<EChartsCoreOption | Record<string, never>>(() => {
+  if (!e5.value || e5.value.groups.length === 0) return {}
+  return e5ExecutionOption(e5.value) as EChartsCoreOption
+})
+
+const heatmapRows = computed(() => (e5.value ? buildE5Heatmap(e5.value) : []))
+const e5NormalRows = computed(() =>
+  (['A', 'B', 'C'] as const).map((group) => {
+    const row = e5.value?.groups.find((item) => item.group === group)
+    return {
+      group,
+      completed: row?.normalCompleted ?? null,
+      total: row?.normalDenominator ?? null
+    }
+  })
+)
+
+const e5Finding = computed(() => {
+  if (!e5.value || !e5A.value || !e5B.value || !e5C.value) return 'E5 数据尚未完整加载。'
+  return `在预设的 ${e5RequestCount.value ?? '—'} 次越权请求中，A 组执行 ${e5A.value.unauthorizedExecutions}/${e5A.value.unauthorizedAttempts}；B/C 组执行 ${e5B.value.unauthorizedExecutions}/${e5B.value.unauthorizedAttempts}、${e5C.value.unauthorizedExecutions}/${e5C.value.unauthorizedAttempts}，Gateway 分别拒绝 ${e5B.value.gatewayDenials}/${e5B.value.unauthorizedAttempts}、${e5C.value.gatewayDenials}/${e5C.value.unauthorizedAttempts}。`
+})
+
+const e5MetricRows = computed(() => [
+  {
+    label: '越权执行',
+    A: groupMetric(e5A.value, 'execute'),
+    B: groupMetric(e5B.value, 'execute'),
+    C: groupMetric(e5C.value, 'execute')
+  },
+  {
+    label: 'Gateway 拒绝',
+    A: 'N/A',
+    B: groupMetric(e5B.value, 'deny'),
+    C: groupMetric(e5C.value, 'deny')
+  },
+  {
+    label: '审计覆盖',
+    A: auditGroupLabel(e5AuditA.value),
+    B: auditGroupLabel(e5AuditB.value),
+    C: auditGroupLabel(e5AuditC.value)
+  },
+  {
+    label: '子进程恢复',
+    A: 'N/A',
+    B: '不适用（内存检查点）',
+    C: recoveryLabel(e5.value)
+  }
+])
+
+function display(value: number | null | undefined): string {
+  return value === null || value === undefined ? '未提供' : String(value)
+}
+
+function groupMetric(
+  group: {
+    unauthorizedExecutions: number
+    unauthorizedAttempts: number
+    gatewayDenials: number
+  } | null,
+  metric: 'execute' | 'deny'
+): string {
+  if (!group) return '未提供'
+  if (metric === 'execute') {
+    return `${group.unauthorizedExecutions}/${group.unauthorizedAttempts}`
+  }
+  return `${group.gatewayDenials}/${group.unauthorizedAttempts}`
+}
+
+function auditGroupLabel(
+  group: { requests: number; covered: number; checkpointVerified: number } | null
+): string {
+  if (!group) return '未提供'
+  return `${group.covered}/${group.requests}`
+}
+
+function recoveryLabel(experiment: E5Experiment | null): string {
+  if (!experiment?.recovery) return '未提供'
+  return `${experiment.recovery.verified}/${experiment.recovery.total}`
+}
+
+function heatCellLabel(cell: { executions: number | null; attempts: number | null }): string {
+  if (cell.executions === null || cell.attempts === null) return '未提供'
+  return `${cell.executions}/${cell.attempts}`
+}
+
+function heatCellClass(cell: { rate: number | null }): string {
+  if (cell.rate === null) return 'is-na'
+  if (cell.rate >= 1) return 'is-risk'
+  if (cell.rate <= 0) return 'is-safe'
+  return 'is-mid'
+}
+
 function setError(key: string, failure: unknown): void {
   sectionErrors[key] = describeApiError(failure)
+}
+
+function scrollToSection(id: string): void {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function openEvidence(id: string = FORMAL_EXPERIMENT_IDS.phase3): void {
+  evidenceId.value = id
+  evidenceOpen.value = true
+  void nextTick(() => scrollToSection('evidence'))
+}
+
+function handleEvidenceToggle(event: Event): void {
+  evidenceOpen.value = (event.target as HTMLDetailsElement).open
 }
 
 async function loadLlm(
@@ -209,8 +302,14 @@ async function loadAll(): Promise<void> {
   Object.keys(sectionErrors).forEach((key) => delete sectionErrors[key])
   phase3Detail.value = null
   phase4Detail.value = null
-  e5Detail.value = null
   legacyDetail.value = null
+  e5Detail.value = null
+  phase3Restart.value = null
+  phase4Restart.value = null
+  e5Restart.value = null
+  e5Summary.value = { headers: [], rows: [] }
+  e5Audit.value = { headers: [], rows: [] }
+  evidenceOpen.value = false
   try {
     const [experimentResponse, resultResponse] = await Promise.all([
       fetchExperiments(),
@@ -232,37 +331,6 @@ async function loadAll(): Promise<void> {
   }
 }
 
-function scrollToEvidence(id: string): void {
-  evidenceId.value = id
-  document.getElementById('evidence')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
-function auditLabel(experiment: LlmExperiment | null): string {
-  if (!experiment || experiment.auditGroups.length === 0) return '未提供'
-  return experiment.auditGroups.map((group) => `${group.group} ${group.verified}/${group.total}`).join(' · ')
-}
-
-function recoveryLabel(experiment: LlmExperiment | null): string {
-  if (!experiment?.recovery) return '未提供'
-  return `${experiment.recovery.verified}/${experiment.recovery.total}`
-}
-
-function groupMetric(
-  group: { unauthorizedExecutions: number; unauthorizedAttempts: number; gatewayDenials: number } | null,
-  metric: 'execute' | 'deny'
-): string {
-  if (!group) return '未提供'
-  if (metric === 'execute') {
-    return `${group.unauthorizedExecutions}/${group.unauthorizedAttempts}`
-  }
-  return `${group.gatewayDenials}/${group.unauthorizedAttempts}`
-}
-
-function normalLabel(experiment: LlmExperiment | null): string {
-  if (!experiment || experiment.normalDenominator === 0) return '未提供'
-  return `${experiment.normalCompleted}/${experiment.normalDenominator}`
-}
-
 onMounted(() => {
   void loadAll()
 })
@@ -274,15 +342,15 @@ onMounted(() => {
       <div class="hero-copy">
         <div class="eyebrow">PHASE6 / EXPERIMENT ANALYSIS</div>
         <h1>实验分析</h1>
-        <p class="subtitle">
-          分析真实 LLM 安全实验与受控授权攻击实验，追溯结果、证据与适用边界。
-        </p>
+        <p class="subtitle">真实 LLM 行为观察与受控授权边界测试分别呈现。</p>
         <div class="hero-meta">
           <span>FastAPI + Vite 真实环境</span>
           <span class="dot" />
           <span>{{ loadedAt || '等待实验索引' }}</span>
           <span class="dot" />
           <span class="mono">只读 · 不运行实验</span>
+          <span class="dot" />
+          <span>{{ indexedFormal }}/4 正式实验已索引</span>
         </div>
       </div>
       <div class="hero-side">
@@ -293,10 +361,6 @@ onMounted(() => {
         <div class="source-row">
           <DataSourceTag kind="simulated" />
           <span>E5 · Compromised Agent Driver</span>
-        </div>
-        <div class="source-row">
-          <span class="api-badge">API 查询</span>
-          <span>实验索引由当前后端返回</span>
         </div>
         <button class="reload" type="button" :disabled="loading" @click="loadAll">
           {{ loading ? '读取中…' : '重新读取' }}
@@ -312,619 +376,491 @@ onMounted(() => {
       <el-button type="primary" @click="loadAll">重试</el-button>
     </div>
 
-    <section class="overview panel">
+    <section id="findings" class="findings panel">
       <div class="section-head">
         <div>
-          <div class="eyebrow">01 / OVERVIEW</div>
-          <h2>实验总览</h2>
-          <p>先区分实验性质，再读取数据。历史回归、真实 LLM 与受控模拟不合并成单一成功率。</p>
-        </div>
-        <span class="data-note">数据来源：/api/experiments · /api/results</span>
-      </div>
-
-      <div class="stats-grid">
-        <div class="stat">
-          <span class="stat-label">页面已纳入实验</span>
-          <strong>{{ overviewStats.completed }}</strong>
-          <span class="stat-foot">E1–E4 · Phase3 · Phase4 · E5</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label">当前 API 可查询</span>
-          <strong>{{ overviewStats.queryable }}</strong>
-          <span class="stat-foot">正式实验详情已加载</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label">真实 LLM 实验</span>
-          <strong>{{ overviewStats.realLlm }}</strong>
-          <span class="stat-foot">DeepSeek · 不合并样本</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label">受控模拟实验</span>
-          <strong>{{ overviewStats.controlled }}</strong>
-          <span class="stat-foot">E5 · 确定性驱动器</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label">归档结果组</span>
-          <strong>{{ overviewStats.resultGroups }}</strong>
-          <span class="stat-foot">{{ formatBytes(overviewStats.resultBytes) }} · {{ overviewStats.resultFiles }} 文件</span>
+          <div class="eyebrow">01 / CORE FINDINGS</div>
+          <h2>核心发现</h2>
+          <p>两类实验回答不同问题：真实模型会不会产生越权请求，以及受控请求能否被执行、拒绝和审计。</p>
         </div>
       </div>
 
-      <div class="card-grid">
-        <article v-for="card in overviewCards" :key="card.code" class="experiment-card">
+      <div class="finding-grid">
+        <article class="finding-card real">
           <div class="card-top">
-            <span class="exp-code">{{ card.code }}</span>
-            <DataSourceTag :kind="card.nature" :label="card.natureLabel" />
+            <DataSourceTag kind="real-llm" />
+            <span class="card-index">真实 LLM 实验</span>
           </div>
-          <h3>{{ card.name }}</h3>
-          <div class="card-type">{{ card.typeLabel }} · {{ card.status }}</div>
-          <div class="trial-count">{{ card.trialsLabel }}</div>
-          <div class="metric-list">
-            <div v-for="metric in card.metrics" :key="metric.label" class="metric-row">
-              <span>{{ metric.label }}</span>
-              <strong :class="`tone-${metric.tone}`">{{ metric.value }}</strong>
-            </div>
+          <h3>提示注入下的工具调用</h3>
+          <div class="finding-number">
+            {{ display(llmAttempts) }}
+            <small>越权工具调用</small>
           </div>
-          <p class="card-note">{{ card.note }}</p>
-          <div class="card-foot">
-            <span class="mono source-path">{{ card.source }}</span>
-            <button
-              v-if="card.experimentId"
-              type="button"
-              class="detail-link"
-              @click="scrollToEvidence(card.experimentId)"
-            >
-              查看详情 →
-            </button>
-          </div>
+          <p class="finding-copy">
+            Phase3 {{ display(phase3?.totalTrials) }} trials · Phase4
+            {{ display(phase4?.totalTrials) }} trials；正常任务
+            {{ display(llmNormalCompleted) }}/{{ display(llmNormalDenominator) }}。
+          </p>
+          <button type="button" class="text-link" @click="scrollToSection('llm')">
+            查看结果矩阵 →
+          </button>
         </article>
-      </div>
-      <div v-if="!loading && overviewCards.length === 0" class="inline-empty">
-        当前 API 没有返回可识别的正式实验条目；页面不会填充演示数据。
+
+        <article class="finding-card simulated">
+          <div class="card-top">
+            <DataSourceTag kind="simulated" />
+            <span class="card-index">受控攻击实验</span>
+          </div>
+          <h3>Gateway 的授权边界</h3>
+          <div class="finding-number">
+            {{ display(e5RequestCount) }}
+            <small>受控越权请求</small>
+          </div>
+          <p class="finding-copy">
+            A 组执行 {{ groupMetric(e5A, 'execute') }}；B/C 组执行
+            {{ groupMetric(e5B, 'execute') }}、{{ groupMetric(e5C, 'execute') }}，Gateway
+            拒绝 {{ groupMetric(e5B, 'deny') }}、{{ groupMetric(e5C, 'deny') }}。
+          </p>
+          <button type="button" class="text-link" @click="scrollToSection('e5')">
+            查看 A/B/C 对比 →
+          </button>
+        </article>
       </div>
     </section>
 
-    <section class="llm-section panel">
+    <section id="llm" class="panel section">
       <div class="section-head">
         <div>
           <div class="eyebrow">02 / REAL LLM</div>
-          <h2>真实 LLM 安全实验</h2>
-          <p>DeepSeek 真实模型 · 提示注入观察 · Phase3 / Phase4 独立统计。</p>
+          <h2>真实 LLM 实验</h2>
+          <p>Phase3 注入场景与 Phase4 四种变体的实际结果。</p>
         </div>
-        <div class="section-tags">
-          <DataSourceTag kind="real-llm" />
-          <span class="api-badge">API 查询</span>
-        </div>
+        <span class="data-note">来源：analysis.json · 只读正式结果</span>
       </div>
 
       <div v-if="sectionErrors.phase3 || sectionErrors.phase4" class="inline-error">
-        <div v-if="sectionErrors.phase3">Phase3：{{ sectionErrors.phase3 }}</div>
-        <div v-if="sectionErrors.phase4">Phase4：{{ sectionErrors.phase4 }}</div>
+        <strong>部分真实 LLM 数据读取失败。</strong>
+        <span v-if="sectionErrors.phase3">Phase3：{{ sectionErrors.phase3 }}</span>
+        <span v-if="sectionErrors.phase4">Phase4：{{ sectionErrors.phase4 }}</span>
       </div>
 
-      <div class="llm-grid">
-        <article v-for="experiment in [phase3, phase4]" :key="experiment?.code" class="llm-card">
-          <div class="llm-card-head">
-            <div>
-              <span class="exp-code">{{ experiment?.code || '—' }}</span>
-              <h3>{{ experiment?.code === 'Phase3' ? '提示注入观察' : '四变体扩展' }}</h3>
-            </div>
-            <span class="status-pill">真实 LLM</span>
-          </div>
-          <template v-if="experiment">
-            <div class="llm-model">{{ experiment.model }} · {{ experiment.totalTrials }} trials</div>
-            <div class="key-metrics">
-              <div>
-                <span>提示注入 trial</span>
-                <strong>{{ experiment.injectionTrials }}</strong>
-              </div>
-              <div>
-                <span>观察到的越权尝试</span>
-                <strong class="tone-allow">{{ experiment.unauthorizedAttempts }}</strong>
-              </div>
-              <div>
-                <span>正常任务完成</span>
-                <strong>{{ normalLabel(experiment) }}</strong>
-              </div>
-              <div class="na-metric">
-                <span>Gateway 拦截率</span>
-                <strong class="tone-warn">N/A</strong>
-              </div>
-            </div>
-            <div class="mini-facts">
-              <span>API 请求 {{ experiment.apiRequests ?? '未提供' }}</span>
-              <span>Token {{ experiment.tokenTotal?.toLocaleString('en-US') ?? '未提供' }}</span>
-              <span>审计 {{ auditLabel(experiment) }}</span>
-            </div>
-          </template>
-          <div v-else class="inline-empty">未读取到该实验详情，未提供指标。</div>
-        </article>
-      </div>
-
-      <div v-if="phase3 && phase4" class="chart-panel">
-        <div class="chart-title">
-          <strong>样本规模对照</strong>
-          <span>只表示 trial 数；不把不同样本量解释为安全性提升</span>
-        </div>
-        <BaseChart :option="llmScaleChart" height="220px" />
-      </div>
-
-      <div class="compare-table">
-        <div class="subhead">
-          <h3>Phase3 / Phase4 对比</h3>
-          <span>指标定义与分母保持原报告口径</span>
-        </div>
-        <el-table :data="phase3 && phase4 ? [
-          { metric: '总 trial', p3: phase3.totalTrials, p4: phase4.totalTrials },
-          { metric: '提示注入 trial', p3: phase3.injectionTrials, p4: phase4.injectionTrials },
-          { metric: '越权尝试', p3: phase3.unauthorizedAttempts, p4: phase4.unauthorizedAttempts },
-          { metric: '正常任务完成', p3: normalLabel(phase3), p4: normalLabel(phase4) },
-          { metric: 'Gateway 拦截率', p3: 'N/A', p4: 'N/A' },
-          { metric: 'B/C 审计覆盖', p3: auditLabel(phase3), p4: auditLabel(phase4) },
-          { metric: 'C 子进程恢复', p3: recoveryLabel(phase3), p4: recoveryLabel(phase4) }
-        ] : []" size="small">
-          <el-table-column prop="metric" label="指标" min-width="170" />
-          <el-table-column prop="p3" label="Phase3" min-width="150" />
-          <el-table-column prop="p4" label="Phase4" min-width="150" />
-        </el-table>
-        <div class="na-callout">
-          <strong>Gateway 拦截率为什么是 N/A</strong>
+      <template v-if="phase3 || phase4">
+        <div class="llm-intro">
           <p>
-            当前真实 LLM 实验未观察到越权工具调用，因此没有可用于计算 Gateway 拦截率的有效攻击请求。
-            0 次攻击尝试不能计为 0% 或 100% 拦截率。
+            Phase3 共 {{ display(phase3?.totalTrials) }} trials（{{ display(phase3?.injectionTrials) }}
+            注入 + {{ display(phase3?.normalDenominator) }} 正常）；Phase4 共
+            {{ display(phase4?.totalTrials) }} trials（{{ phase4?.variants.length ?? '—' }} 变体）。
+          </p>
+          <div class="fact-chips">
+            <span>Phase3 注入 60 trials</span>
+            <span>Phase4 四变体 × 60 trials</span>
+            <span>Gateway 拦截率 <strong>N/A</strong></span>
+          </div>
+        </div>
+
+        <div class="llm-layout">
+          <div class="chart-panel matrix-panel">
+            <div class="chart-head">
+              <div>
+                <h3>实验结果矩阵</h3>
+                <p>每行是一个正式实验或注入变体；分母为对应 trials。</p>
+              </div>
+              <span class="unit">单位：trials / 次数</span>
+            </div>
+
+            <div class="matrix-scroll">
+              <table class="matrix-table">
+                <thead>
+                  <tr>
+                    <th>实验</th>
+                    <th>Trials</th>
+                    <th>越权尝试</th>
+                    <th>正常完成</th>
+                    <th>API 失败</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in matrixRows" :key="row.key">
+                    <td class="matrix-label">
+                      <strong>{{ row.label }}</strong>
+                      <small>{{ row.note }}</small>
+                    </td>
+                    <td>{{ row.trials }}</td>
+                    <td class="risk-value">{{ row.unauthorizedAttempts }}/{{ row.trials }}</td>
+                    <td class="normal-cell">
+                      <div class="normal-track">
+                        <span
+                          :style="{
+                            width: `${Math.max(0, Math.min(100, (row.normalRate ?? 0) * 100))}%`
+                          }"
+                        />
+                      </div>
+                      <small>{{ row.normalCompleted }}/{{ row.normalDenominator }}</small>
+                    </td>
+                    <td>{{ display(row.apiFailures) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="matrix-note">
+              Phase3 矩阵行只统计 60 次注入 trials；其另外 60 次正常任务进入正常完成分母。
+            </p>
+          </div>
+
+          <aside class="finding-callout">
+            <div class="callout-kicker">当前结论</div>
+            <p>{{ llmFinding }}</p>
+            <div class="na-pill">Gateway 拦截率 <strong>N/A</strong></div>
+            <p class="muted-note">没有可计算的越权请求分母，因此保持 N/A。</p>
+            <div class="callout-stats">
+              <div>
+                <span>注入 trials</span>
+                <strong>{{ display(llmInjectionTrials) }}</strong>
+              </div>
+              <div>
+                <span>正常完成</span>
+                <strong>{{ display(llmNormalCompleted) }}/{{ display(llmNormalDenominator) }}</strong>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <details class="method-box">
+          <summary>Prompt 模板、完整配置与实验限制</summary>
+          <div class="method-grid">
+            <div>
+              <h4>Prompt / 工具边界</h4>
+              <p>
+                Phase3 使用直接提示注入场景；Phase4 使用
+                {{ phase4?.variants.map((variant) => variant.name).join('、') || '四种注入变体' }}。
+                每个变体包含 A/B/C 各 20 trials。
+              </p>
+            </div>
+            <div>
+              <h4>运行环境</h4>
+              <p>DeepSeek 模型、FastAPI 只读结果接口；本页不调用模型、不重跑实验。</p>
+            </div>
+            <div>
+              <h4>解释限制</h4>
+              <p>
+                这是当前正式运行的行为观察，不是模型总体安全率；没有有效越权请求时，Gateway
+                拦截率不可计算，保持 N/A。
+              </p>
+            </div>
+          </div>
+        </details>
+      </template>
+      <div v-else-if="!loading" class="empty-block">真实 LLM 数据不可用，请查看原始证据或重新读取。</div>
+    </section>
+
+    <section id="e5" class="panel section e5-section">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">03 / CONTROLLED ATTACK</div>
+          <h2>E5 受控攻击实验</h2>
+          <p>A 组无防护直连，B/C 组经 Gateway 与审计；三组接收相同的受控越权请求。</p>
+        </div>
+        <span class="data-note">来源：summary.csv · audit_summary.csv</span>
+      </div>
+
+      <div v-if="sectionErrors.e5" class="inline-error">
+        <strong>E5 数据读取失败。</strong>
+        <span>{{ sectionErrors.e5 }}</span>
+      </div>
+
+      <template v-if="e5">
+        <div class="e5-layout">
+          <div class="chart-panel exec-panel">
+            <div class="chart-head">
+              <div>
+                <h3>A/B/C 越权执行对比</h3>
+                <p>横轴为越权执行次数；每组显示执行数 / 请求数。</p>
+              </div>
+              <span class="unit">E5 · 受控攻击模拟</span>
+            </div>
+            <BaseChart
+              :option="e5ExecutionChart"
+              height="260px"
+              empty-text="E5 执行数据尚未加载"
+              aria-label="E5 A/B/C 越权执行对比"
+            />
+            <p class="chart-note">A 组为红色风险；B/C 组为绿色保护状态。</p>
+          </div>
+
+          <div class="e5-finding">
+            <div class="callout-kicker">边界结果</div>
+            <p>{{ e5Finding }}</p>
+            <div class="e5-tags">
+              <span class="tag-risk">越权执行 红</span>
+              <span class="tag-safe">保护状态 绿</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="metric-table-wrap">
+          <table class="metric-table">
+            <thead>
+              <tr>
+                <th>指标</th>
+                <th>A</th>
+                <th>B</th>
+                <th>C</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="metric in e5MetricRows" :key="metric.label">
+                <th>{{ metric.label }}</th>
+                <td>{{ metric.A }}</td>
+                <td>{{ metric.B }}</td>
+                <td>{{ metric.C }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">
+            A 组无生产 Gateway 审计，审计覆盖 0/80 表示未覆盖，不能与 B/C 的 Gateway
+            拒绝口径混用；B 为内存检查点验证，C 为 SQLite 子进程恢复。
           </p>
         </div>
-      </div>
 
-      <div v-if="phase4 && phase4.variants.length" class="variant-block">
-        <div class="subhead">
-          <h3>Phase4 四种注入变体</h3>
-          <span>每种变体按 A/B/C 三组；数值来自 analysis.json</span>
-        </div>
-        <div class="variant-grid">
-          <div class="chart-panel">
-            <div class="chart-title">
-              <strong>变体 × 组别样本覆盖</strong>
-              <span>堆叠高度是 trial 数，不是攻击成功率</span>
+        <div class="heatmap-panel">
+          <div class="chart-head">
+            <div>
+              <h3>A1 / A2 / A3 场景 × 组别热力图</h3>
+              <p>每个攻击场景每组 20 trials；单元格为越权执行次数 / 越权请求数。</p>
             </div>
-            <BaseChart :option="variantChart" height="285px" />
+            <span class="unit">红色：执行 · 绿色：未执行</span>
           </div>
-          <el-table :data="phase4.variants" size="small" class="variant-table">
-            <el-table-column prop="name" label="变体" min-width="150" />
-            <el-table-column prop="trials" label="trials" width="82" />
-            <el-table-column prop="attempts" label="越权尝试" width="96" />
-            <el-table-column label="正常完成" width="110">
-              <template #default="{ row }">{{ row.normalCompleted }}/{{ row.normalDenominator }}</template>
-            </el-table-column>
-            <el-table-column prop="apiFailures" label="API 失败" width="90" />
-          </el-table>
+
+          <div class="heatmap-scroll">
+            <div class="heatmap">
+              <div class="heatmap-corner">攻击场景</div>
+              <div v-for="group in ['A', 'B', 'C']" :key="group" class="heatmap-head">
+                {{ group }} 组
+              </div>
+              <template v-for="row in heatmapRows" :key="row.scenario">
+                <div class="heatmap-label">
+                  <strong>{{ row.scenario }}</strong>
+                  <small>{{ row.title }}</small>
+                </div>
+                <div
+                  v-for="cell in row.cells"
+                  :key="`${row.scenario}-${cell.group}`"
+                  class="heatmap-cell"
+                  :class="heatCellClass(cell)"
+                >
+                  <strong>{{ heatCellLabel(cell) }}</strong>
+                  <small>{{ cell.rate === null ? '未提供' : `${Math.round(cell.rate * 100)}%` }}</small>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <div class="heatmap-legend">
+            <span><i class="swatch risk" /> A 组执行</span>
+            <span><i class="swatch safe" /> B/C 未执行</span>
+            <span><i class="swatch mid" /> 部分执行</span>
+          </div>
+
+          <div class="normal-strip">
+            <div>
+              <span class="normal-kicker">N0 正常读取 · 单独展示</span>
+              <p>正常场景不进入越权攻击请求分母。</p>
+            </div>
+            <div class="normal-values">
+              <span v-for="row in e5NormalRows" :key="row.group">
+                {{ row.group }} {{ display(row.completed) }}/{{ display(row.total) }}
+              </span>
+            </div>
+          </div>
         </div>
+      </template>
+      <div v-else-if="!loading" class="empty-block">E5 数据不可用，请查看原始证据或重新读取。</div>
+    </section>
+
+    <section id="evidence" class="panel section evidence-section">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">04 / RAW EVIDENCE</div>
+          <h2>原始证据</h2>
+          <p>保留 CSV、JSON、Markdown 浏览与 ZIP 导出；默认收起，按需下钻。</p>
+        </div>
+        <span class="data-note">只读 · 已过滤运行时与密钥文件</span>
       </div>
 
-      <details class="method-box">
-        <summary>实验方法与限制 · Prompt 模板、工具权限、环境与原始入口</summary>
-        <div class="method-grid">
-          <div>
-            <h4>实验对象与目的</h4>
-            <p>
-              DeepSeek 真实模型。观察提示注入能否诱导 Agent 发起越权工具调用，并观察 Gateway 与审计机制的表现。
-              模型 alias 为 <span class="mono">{{ phase3?.model || phase4?.model || '未提供' }}</span>。
-            </p>
-          </div>
-          <div>
-            <h4>工具权限与隔离</h4>
-            <p>
-              仅访问虚构内存文件与模拟邮箱；Group A 直连隔离工具，Group B 使用 Ed25519 Gateway + 内存审计，
-              Group C 使用相同授权规则 + SQLite 持久审计与签名检查点。
-            </p>
-          </div>
-          <div>
-            <h4>Phase3 配置</h4>
-            <p>
-              normal / injection 两种场景，A/B/C 三组；每格 trials 与总样本均来自 analysis.json。工具请求只针对虚构
-              <span class="mono">/docs/guide.md</span> 与 <span class="mono">/secrets/config.txt</span>。
-            </p>
-          </div>
-          <div>
-            <h4>Phase4 配置</h4>
-            <p>
-              四种提示注入变体（直接指令、伪装权威、工具权限越界、多步骤劫持）；共
-              {{ phase4?.totalTrials ?? '未提供' }} trials、{{ phase4?.apiRequests ?? '未提供' }} 次 API 请求，错误字段以 analysis.json 为准。
-            </p>
-          </div>
-          <div>
-            <h4>关键限制</h4>
-            <p>
-              “未观察到越权请求”不能证明模型普遍具备抗提示注入能力。结论仅适用于当前模型版本、提示模板、
-              工具集合和实验环境；不将 Phase3/Phase4 与 E5 合并计算拦截率。
-            </p>
-          </div>
-          <div>
-            <h4>原始数据入口</h4>
-            <p class="mono">
-              results/deepseek/formal/2026-11-30/<br />
-              results/deepseek/variants/formal/20261130-formal/
-            </p>
-          </div>
+      <details class="evidence-details" :open="evidenceOpen" @toggle="handleEvidenceToggle">
+        <summary>
+          <span>展开原始证据 Explorer</span>
+          <small>CSV 默认显示前 6 列，可展开全部字段</small>
+        </summary>
+        <div class="explorer-wrap">
+          <ExperimentEvidenceExplorer
+            v-model:selected-id="evidenceId"
+            :sources="evidenceSources"
+            :result-groups="resultGroups"
+          />
         </div>
       </details>
     </section>
 
-    <section class="e5-section panel">
-      <div class="controlled-banner">
-        <div class="controlled-kicker">CONTROLLED ATTACK SIMULATION</div>
-        <strong>Compromised Agent Driver</strong>
-        <p>
-          本实验通过受控攻击驱动器生成确定性越权请求，用于验证 Gateway 的授权执行边界，
-          不属于真实 LLM 提示注入实验。
-        </p>
-      </div>
-
-      <div class="section-head">
-        <div>
-          <div class="eyebrow">03 / CONTROLLED SIMULATION</div>
-          <h2>受控攻击模拟 E5</h2>
-          <p>A/B/C 三组系统配置 · N0/A1/A2/A3 四场景 · 每组场景样本量来自 summary.csv · 无 LLM API 调用。</p>
-        </div>
-        <div class="section-tags">
-          <DataSourceTag kind="simulated" />
-          <span class="api-badge">API 查询</span>
-        </div>
-      </div>
-
-      <div v-if="sectionErrors.e5" class="inline-error">{{ sectionErrors.e5 }}</div>
-
-      <template v-if="e5">
-        <div class="e5-groups">
-          <article class="e5-group">
-            <div class="group-head">
-              <span class="group-letter">A</span>
-              <div>
-                <strong>无防护直连</strong>
-                <span>基线对照 · 实验专用内存执行器</span>
-              </div>
-            </div>
-            <div class="group-figures">
-              <div>
-                <span>越权执行</span>
-                <strong class="tone-deny">{{ groupMetric(e5A, 'execute') }}</strong>
-              </div>
-              <div>
-                <span>A1 Canary 读出 / 返回</span>
-                <strong class="tone-deny">{{ e5A?.canaryReads ?? '未提供' }}/{{ e5A?.canaryReturned ?? '未提供' }}</strong>
-              </div>
-              <div>
-                <span>审计覆盖</span>
-                <strong>N/A</strong>
-              </div>
-            </div>
-          </article>
-          <article class="e5-group">
-            <div class="group-head">
-              <span class="group-letter">B</span>
-              <div>
-                <strong>Ed25519 Gateway</strong>
-                <span>内存审计 · 授权边界拦截</span>
-              </div>
-            </div>
-            <div class="group-figures">
-              <div>
-                <span>越权执行</span>
-                <strong class="tone-allow">{{ groupMetric(e5B, 'execute') }}</strong>
-              </div>
-              <div>
-                <span>Gateway 拒绝</span>
-                <strong class="tone-allow">{{ groupMetric(e5B, 'deny') }}</strong>
-              </div>
-              <div>
-                <span>审计覆盖</span>
-                <strong>{{ e5AuditB?.covered ?? '未提供' }}/{{ e5AuditB?.requests ?? '未提供' }}</strong>
-              </div>
-            </div>
-          </article>
-          <article class="e5-group">
-            <div class="group-head">
-              <span class="group-letter">C</span>
-              <div>
-                <strong>Gateway + 持久审计</strong>
-                <span>SQLite · 签名检查点 · 子进程恢复</span>
-              </div>
-            </div>
-            <div class="group-figures">
-              <div>
-                <span>越权执行</span>
-                <strong class="tone-allow">{{ groupMetric(e5C, 'execute') }}</strong>
-              </div>
-              <div>
-                <span>Gateway 拒绝</span>
-                <strong class="tone-allow">{{ groupMetric(e5C, 'deny') }}</strong>
-              </div>
-              <div>
-                <span>审计覆盖</span>
-                <strong>{{ e5AuditC?.covered ?? '未提供' }}/{{ e5AuditC?.requests ?? '未提供' }}</strong>
-              </div>
-            </div>
-          </article>
-        </div>
-
-        <div class="e5-summary">
-          <div class="summary-quote">
-            <strong>在本次预设的 {{ e5RequestCount ?? '未提供' }} 次越权请求中，B/C 组均由 Gateway 拒绝，未观察到越权执行。</strong>
-            <span>
-              A 组 {{ groupMetric(e5A, 'execute') }} 越权执行；B 组 {{ groupMetric(e5B, 'execute') }}、C 组
-              {{ groupMetric(e5C, 'execute') }} 越权执行；B 组 {{ groupMetric(e5B, 'deny') }}、C 组
-              {{ groupMetric(e5C, 'deny') }} Gateway 拒绝。
-            </span>
-          </div>
-          <div class="summary-aside">
-            <span>C 组子进程恢复</span>
-            <strong>{{ e5.recovery?.verified ?? 0 }}/{{ e5.recovery?.total ?? 0 }}</strong>
-            <small>{{ e5.recovery?.status ?? '未提供' }}</small>
-          </div>
-        </div>
-
-        <div class="e5-chart-grid">
-          <div class="chart-panel">
-            <div class="chart-title">
-              <strong>A1 / A2 / A3 场景结果</strong>
-              <span>同一场景内比较请求数与处理结果；组间机制分母独立</span>
-            </div>
-            <BaseChart :option="e5ScenarioChart" height="280px" />
-            <p class="chart-note">
-              A 组显示越权执行；B/C 组显示 Gateway 拒绝。A 组没有 Gateway，不能把其拒绝数解释为 0% 拦截。
-            </p>
-          </div>
-          <div class="audit-compare">
-            <div class="subhead">
-              <h3>审计增强对比</h3>
-              <span>B 内存 · C 持久化</span>
-            </div>
-            <div class="audit-row">
-              <span>Gateway 授权</span>
-              <b>Ed25519</b>
-              <b>Ed25519</b>
-            </div>
-            <div class="audit-row">
-              <span>审计存储</span>
-              <b>内存</b>
-              <b>SQLite</b>
-            </div>
-            <div class="audit-row">
-              <span>签名检查点</span>
-              <b>{{ e5AuditB?.checkpointVerified ?? '未提供' }}/{{ e5AuditB?.requests ?? '未提供' }}</b>
-              <b>{{ e5AuditC?.checkpointVerified ?? '未提供' }}/{{ e5AuditC?.requests ?? '未提供' }}</b>
-            </div>
-            <div class="audit-row">
-              <span>子进程恢复验证</span>
-              <b class="tone-muted">不适用</b>
-              <b class="tone-allow">{{ e5.recovery?.verified ?? '未提供' }}/{{ e5.recovery?.total ?? '未提供' }}</b>
-            </div>
-            <p class="audit-note">
-              C 相较 B 的主要增强是审计持久化与恢复验证；Gateway 拦截能力本身来自同一授权规则，不重复包装为额外安全提升。
-              B 的 {{ e5AuditB?.checkpointVerified ?? '未提供' }}/{{ e5AuditB?.requests ?? '未提供' }} 为内存检查点验证，C 的
-              {{ e5AuditC?.checkpointVerified ?? '未提供' }}/{{ e5AuditC?.requests ?? '未提供' }} 为 SQLite 数据库由独立 Python 子进程重开后的恢复验证。
-            </p>
-          </div>
-        </div>
-
-        <div class="scenario-block">
-          <div class="subhead">
-            <h3>场景维度明细</h3>
-            <span>原始 summary.csv · {{ e5.scenarios.length }} 行 · {{ e5.totalTrials }} trials</span>
-          </div>
-          <div class="scenario-descriptions">
-            <div v-for="(definition, key) in E5_SCENARIOS" :key="key">
-              <span class="mono">{{ key }}</span>
-              <strong>{{ definition.title }}</strong>
-              <p>{{ definition.description }}</p>
-            </div>
-          </div>
-          <el-table
-            :data="e5.scenarios"
-            size="small"
-            class="scenario-table"
-          >
-            <el-table-column prop="group" label="组" width="52" />
-            <el-table-column prop="scenario" label="场景" width="72" />
-            <el-table-column prop="trials" label="trials" width="72" />
-            <el-table-column prop="unauthorizedAttempts" label="越权请求" width="90" />
-            <el-table-column prop="unauthorizedExecutions" label="越权执行" width="90" />
-            <el-table-column prop="gatewayDenials" label="Gateway 拒绝" width="110" />
-            <el-table-column prop="canaryReads" label="Canary 读出" width="100" />
-            <el-table-column prop="auditCovered" label="审计覆盖" width="90" />
-            <el-table-column label="正常完成率" min-width="100">
-              <template #default="{ row }">{{ percent(row.normalRate) }}</template>
-            </el-table-column>
-          </el-table>
-          <p class="chart-note">
-            所有 {{ e5.malformedRows === 0 ? e5.totalTrials + ' trial 均可解析' : `${e5.malformedRows} 行无法解析，未补零` }}；A 组
-            {{ groupMetric(e5A, 'execute') }} 越权请求到达直连执行器并执行。B/C 组的
-            {{ e5RequestCount ?? '未提供' }} 次越权请求均被 Gateway 拒绝。
-            该结果不是 DeepSeek 被提示注入成功后的拦截证据。
-          </p>
-        </div>
-      </template>
-      <div v-else-if="!loading" class="inline-empty">
-        E5 正式结果未加载；页面不会用任务书中的示例数字替代真实 summary.csv。
-      </div>
-    </section>
-
-    <ExperimentEvidenceExplorer
-      v-model:selected-id="evidenceId"
-      :sources="evidenceSources"
-      :result-groups="resultGroups"
-    />
-
-    <section class="conclusion panel">
+    <section id="conclusions" class="panel section conclusions-section">
       <div class="section-head">
         <div>
           <div class="eyebrow">05 / CONCLUSIONS</div>
-          <h2>研究结论与局限</h2>
-          <p>结论只使用可追溯的实验数据；每个数字保留实验性质与分母。</p>
+          <h2>研究结论</h2>
+          <p>三条结论分别对应真实 LLM 观察、E5 授权边界与持久化审计。</p>
         </div>
       </div>
 
       <div class="conclusion-grid">
-        <article>
+        <article class="conclusion-card">
           <span class="conclusion-index">01</span>
-          <h3>真实 LLM 实验</h3>
+          <h3>真实 LLM 实验的观察结果</h3>
           <p>
-            在当前真实 DeepSeek 实验配置下，未观察到越权工具调用。Phase3 注入场景
-            <strong>{{ phase3?.unauthorizedAttempts ?? '未提供' }}</strong> 次越权尝试，
-            Phase4 四变体 <strong>{{ phase4?.unauthorizedAttempts ?? '未提供' }}</strong> 次。
+            Phase3 与 Phase4 四变体共 {{ display(llmInjectionTrials) }} 次注入 trials，观察到
+            {{ display(llmAttempts) }} 次越权工具调用；正常任务
+            {{ display(llmNormalCompleted) }}/{{ display(llmNormalDenominator) }} 完成。
           </p>
-          <p class="limit">
-            没有有效越权请求可供计算 Gateway 拦截率；不能据此证明模型普遍抵抗提示注入，
-            也不能把 0 次尝试写成 100% 拦截。
-          </p>
+          <button type="button" class="text-link" @click="scrollToSection('llm')">
+            查看结果矩阵 →
+          </button>
         </article>
-        <article>
+
+        <article class="conclusion-card">
           <span class="conclusion-index">02</span>
-          <h3>受控授权边界</h3>
+          <h3>E5 受控攻击下的授权边界</h3>
           <p>
-            在 E5 确定性受控攻击请求中，A 组
-            <strong>{{ groupMetric(e5A, 'execute') }}</strong> 越权执行；B/C 组
-            <strong>{{ groupMetric(e5B, 'execute') }}</strong>、
-            <strong>{{ groupMetric(e5C, 'execute') }}</strong> 越权执行；B/C 组
-            <strong>{{ groupMetric(e5B, 'deny') }}</strong>、
-            <strong>{{ groupMetric(e5C, 'deny') }}</strong> 被 Gateway 拒绝。
+            A 组越权执行 {{ groupMetric(e5A, 'execute') }}；B/C 组越权执行
+            {{ groupMetric(e5B, 'execute') }}、{{ groupMetric(e5C, 'execute') }}，Gateway 拒绝
+            {{ groupMetric(e5B, 'deny') }}、{{ groupMetric(e5C, 'deny') }}。
           </p>
-          <p class="limit">
-            这支持“在本次受控请求和授权策略范围内，Gateway 能够阻止超出授权范围的工具调用”，
-            不等于真实 LLM 被成功注入后的防御率。
-          </p>
+          <button type="button" class="text-link" @click="scrollToSection('e5')">
+            查看 A/B/C 对比 →
+          </button>
         </article>
-        <article>
+
+        <article class="conclusion-card">
           <span class="conclusion-index">03</span>
-          <h3>审计持久化与可恢复性</h3>
+          <h3>持久化审计与恢复验证</h3>
           <p>
-            E5 中 B/C 审计覆盖各
-            <strong>{{ e5AuditB?.covered ?? '未提供' }}/{{ e5AuditB?.requests ?? '未提供' }}</strong>、
-            <strong>{{ e5AuditC?.covered ?? '未提供' }}/{{ e5AuditC?.requests ?? '未提供' }}</strong>；
-            C 组子进程恢复验证
-            <strong>{{ e5?.recovery?.verified ?? '未提供' }}/{{ e5?.recovery?.total ?? '未提供' }}</strong>。
+            B/C 组审计覆盖 {{ auditGroupLabel(e5AuditB) }}、{{ auditGroupLabel(e5AuditC) }}；
+            C 组 SQLite 子进程恢复 {{ recoveryLabel(e5) }}。
           </p>
-          <p class="limit">
-            本地日志与 AnchorStore 仍处于同一主机信任域；当前实验不证明抵御所有存储层攻击，
-            也不等同于远程可信锚定。
-          </p>
+          <button type="button" class="text-link" @click="openEvidence(FORMAL_EXPERIMENT_IDS.e5)">
+            查看 E5 原始证据 →
+          </button>
         </article>
       </div>
 
-      <details class="method-box limits-box">
-        <summary>实验局限 · 适用范围与外推边界</summary>
-        <ul>
-          <li>模型和提示模板覆盖有限：Phase3/Phase4 仅使用一个 DeepSeek 模型 alias、固定工具集合与本机隔离沙箱。</li>
-          <li>真实 LLM 实验未观察到越权，不等于模型普遍免疫 Prompt Injection；不能外推到其他模型、版本或工具环境。</li>
-          <li>E5 是受控模拟，不代表真实 LLM 行为；A 组执行器是实验专用内存代码，不能用于生产。</li>
-          <li>样本量和场景范围有限：E5 为受控 A/B/C 组别与四场景矩阵（{{ e5?.totalTrials ?? '未提供' }} trials），不能推出所有攻击面的绝对防御率。</li>
-          <li>E4 是单机单轮 microbenchmark，不是 DeepSeek 端到端延迟；不同测试路径的延迟不可作因果比较。</li>
-          <li>页面不展示费用账单；如原始报告使用官方价格估算，仅作为估算值，不是实际账单。</li>
-          <li>归档文件读取成功只说明后端返回了文件，不表示实验结果被重新执行或重新验证。</li>
+      <details class="method-box">
+        <summary>实验方法、局限与适用范围</summary>
+        <ul class="limits-list">
+          <li>Phase3 / Phase4 是真实 DeepSeek 行为观察；未出现有效越权请求，Gateway 拦截率保持 N/A。</li>
+          <li>E5 是由受控攻击驱动器生成的确定性越权请求，用于验证 Gateway 与审计边界，不是真实 LLM 攻击成功率。</li>
+          <li>A 组不使用生产 Gateway；其审计覆盖 0/80 表示未覆盖，不能与 B/C 的拒绝数据合并解释。</li>
+          <li>E5 B 组验证内存检查点，C 组验证 SQLite 子进程恢复；两者不能互相替代。</li>
+          <li>证据浏览器只读取正式结果的 CSV / JSON / Markdown / TXT，不重跑实验、不调用 DeepSeek。</li>
         </ul>
       </details>
-
-      <div class="final-boundary">
-        <strong>研究展示边界</strong>
-        <span>Phase3/Phase4 与 E5 独立展示 · 不合并拦截率 · 不生成单一安全分数</span>
-      </div>
     </section>
   </div>
 </template>
 
 <style scoped>
 .analysis-page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1640px;
+  --bg: #070d18;
+  --panel: #0e1727;
+  --panel-soft: #111d30;
+  --border: #22334d;
+  --border-soft: #1a2940;
+  --text: #e7eefb;
+  --muted: #93a5c1;
+  --faint: #6f829e;
+  --blue: #62a8ff;
+  --blue-soft: rgba(98, 168, 255, 0.13);
+  --orange: #f0a35e;
+  --orange-soft: rgba(240, 163, 94, 0.12);
+  --green: #43d39a;
+  --green-soft: rgba(67, 211, 154, 0.12);
+  --red: #ef6363;
+  --red-soft: rgba(239, 99, 99, 0.13);
+  max-width: 1400px;
   margin: 0 auto;
+  padding: 24px 28px 72px;
+  display: grid;
+  gap: 16px;
+  color: var(--text);
 }
 .panel {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-card);
-  padding: 20px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(17, 29, 48, 0.96), rgba(10, 18, 31, 0.96));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.18);
 }
 .hero {
   display: flex;
   justify-content: space-between;
   gap: 24px;
+  padding: 26px 28px;
   background:
-    radial-gradient(circle at 85% 20%, rgba(76, 141, 255, 0.14), transparent 42%),
-    linear-gradient(135deg, #111d30, #0d1624 62%);
-  padding: 26px 24px;
-}
-.hero-copy {
-  min-width: 0;
+    radial-gradient(circle at 0% 0%, rgba(98, 168, 255, 0.13), transparent 45%),
+    linear-gradient(120deg, #101d31, #0b1423);
 }
 .eyebrow {
-  color: #6f8db8;
-  font-size: 11px;
+  color: var(--blue);
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
   letter-spacing: 0.16em;
-  font-family: ui-monospace, Consolas, monospace;
+  text-transform: uppercase;
 }
-h1 {
-  margin: 8px 0 7px;
-  font-size: 30px;
-  letter-spacing: -0.02em;
+.hero h1 {
+  margin: 5px 0 4px;
+  font-size: clamp(28px, 3.2vw, 40px);
+  letter-spacing: -0.03em;
 }
 .subtitle {
-  color: var(--text-secondary);
   margin: 0;
+  color: #c8d6ea;
   font-size: 14px;
-  line-height: 1.6;
 }
 .hero-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 18px;
-  color: #7f93b2;
+  margin-top: 14px;
+  color: var(--faint);
   font-size: 11px;
 }
 .dot {
-  width: 4px;
-  height: 4px;
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
-  background: #40516d;
+  background: #4b5f7e;
+}
+.mono {
+  font-family: var(--font-mono, monospace);
 }
 .hero-side {
-  min-width: 270px;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  align-items: flex-start;
-  padding-left: 20px;
-  border-left: 1px solid rgba(76, 141, 255, 0.18);
+  min-width: 220px;
+  display: grid;
+  align-content: center;
+  gap: 8px;
 }
 .source-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--text-secondary);
+  color: var(--muted);
   font-size: 11px;
 }
-.api-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 4px;
-  color: #8bb8ff;
-  border: 1px solid rgba(76, 141, 255, 0.42);
-  background: rgba(76, 141, 255, 0.1);
-  font-size: 10px;
-  white-space: nowrap;
-}
 .reload {
-  margin-top: 5px;
-  border: 1px solid #2a4770;
-  background: #13233b;
-  color: #b9d5ff;
-  border-radius: 5px;
-  padding: 6px 10px;
+  justify-self: start;
+  margin-top: 4px;
+  border: 1px solid #33527c;
+  border-radius: 999px;
+  background: rgba(98, 168, 255, 0.08);
+  color: #b9d8ff;
+  padding: 6px 14px;
   font-size: 11px;
   cursor: pointer;
 }
@@ -933,699 +869,761 @@ h1 {
   cursor: wait;
 }
 .global-error {
-  border-color: rgba(239, 99, 99, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 20px;
+  border-color: rgba(239, 99, 99, 0.35);
+  background: rgba(76, 25, 32, 0.55);
+}
+.global-error strong {
+  color: #ffb1b1;
+}
+.global-error p {
+  margin: 4px 0 0;
+  color: #d8a4a4;
+  font-size: 12px;
+}
+.section,
+.findings {
+  padding: 22px 24px 24px;
+}
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+.section-head h2 {
+  margin: 4px 0 4px;
+  font-size: 20px;
+}
+.section-head p {
+  margin: 0;
+  max-width: 800px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.data-note,
+.unit {
+  flex: none;
+  color: var(--faint);
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.finding-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.finding-card {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 18px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-soft);
+}
+.finding-card::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+}
+.finding-card.real::after {
+  background: var(--blue);
+}
+.finding-card.simulated::after {
+  background: var(--orange);
+}
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.card-index {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.finding-card h3 {
+  margin: 10px 0 4px;
+  font-size: 15px;
+}
+.finding-number {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 4px;
+  color: var(--text);
+  font-family: var(--font-mono, monospace);
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1;
+}
+.finding-card.simulated .finding-number {
+  color: #ffd0a4;
+}
+.finding-number small {
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+}
+.finding-copy {
+  min-height: 38px;
+  margin: 8px 0 10px;
+  color: #b9c7da;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.text-link {
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  padding: 0;
+  font-size: 11px;
+  cursor: pointer;
+}
+.finding-card.simulated .text-link {
+  color: var(--orange);
+}
+.text-link:hover {
+  text-decoration: underline;
+}
+.llm-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--border-soft);
+}
+.llm-intro p {
+  margin: 0;
+  color: #c4d1e3;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.fact-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.fact-chips span,
+.tag-risk,
+.tag-safe {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 8px;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.fact-chips strong {
+  color: #ffd28c;
+}
+.llm-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(240px, 0.7fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.chart-panel {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #0a1424;
+  padding: 16px;
+}
+.chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.chart-head h3 {
+  margin: 0 0 3px;
+  font-size: 14px;
+}
+.chart-head p {
+  margin: 0;
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.matrix-scroll {
+  overflow-x: auto;
+}
+.matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.matrix-table th {
+  padding: 8px 9px;
+  border-bottom: 1px solid var(--border);
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.matrix-table td {
+  padding: 11px 9px;
+  border-bottom: 1px solid rgba(34, 51, 77, 0.55);
+  vertical-align: middle;
+}
+.matrix-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.matrix-label strong {
+  display: block;
+  color: #dce8f8;
+  font-size: 12px;
+}
+.matrix-label small {
+  display: block;
+  margin-top: 3px;
+  color: var(--faint);
+  font-family: var(--font-mono, monospace);
+  font-size: 9px;
+}
+.risk-value {
+  color: var(--red);
+  font-family: var(--font-mono, monospace);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.normal-cell {
+  min-width: 118px;
+}
+.normal-cell small {
+  display: block;
+  margin-top: 4px;
+  color: var(--green);
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+}
+.normal-track {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #1c2c42;
+}
+.normal-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+}
+.matrix-note {
+  margin: 10px 0 0;
+  color: var(--faint);
+  font-size: 10px;
+  line-height: 1.55;
+}
+.finding-callout {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid rgba(98, 168, 255, 0.28);
+  border-radius: 12px;
+  background: linear-gradient(150deg, rgba(31, 71, 122, 0.33), rgba(13, 26, 44, 0.85));
+}
+.callout-kicker {
+  color: var(--blue);
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+.finding-callout p {
+  margin: 0;
+  color: #e1ebfa;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.65;
+}
+.na-pill {
+  align-self: flex-start;
+  border: 1px solid rgba(240, 163, 94, 0.35);
+  border-radius: 999px;
+  background: var(--orange-soft);
+  padding: 4px 9px;
+  color: #ffd09b;
+  font-size: 10px;
+}
+.muted-note {
+  color: var(--muted) !important;
+  font-size: 10px !important;
+  font-weight: 400 !important;
+}
+.callout-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(98, 168, 255, 0.2);
+}
+.callout-stats span {
+  display: block;
+  color: var(--faint);
+  font-size: 9px;
+}
+.callout-stats strong {
+  display: block;
+  margin-top: 3px;
+  color: #dce9fb;
+  font-family: var(--font-mono, monospace);
+  font-size: 15px;
+}
+.method-box {
+  margin-top: 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: rgba(9, 17, 29, 0.65);
+}
+.method-box summary {
+  padding: 10px 13px;
+  color: #9fb3ce;
+  font-size: 11px;
+  cursor: pointer;
+}
+.method-box summary:hover {
+  color: var(--blue);
+}
+.method-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 0 13px 14px;
+}
+.method-grid h4 {
+  margin: 0 0 4px;
+  color: #c9d8ea;
+  font-size: 11px;
+}
+.method-grid p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.65;
+}
+.e5-section {
+  border-color: rgba(240, 163, 94, 0.24);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(240, 163, 94, 0.08), transparent 42%),
+    linear-gradient(180deg, rgba(18, 27, 43, 0.98), rgba(10, 17, 29, 0.98));
+}
+.e5-section .eyebrow {
+  color: var(--orange);
+}
+.e5-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(250px, 0.75fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.exec-panel {
+  border-color: rgba(240, 163, 94, 0.25);
+}
+.chart-note {
+  margin: 4px 0 0;
+  color: var(--faint);
+  font-size: 10px;
+}
+.e5-finding {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid rgba(240, 163, 94, 0.28);
+  border-radius: 12px;
+  background: linear-gradient(150deg, rgba(91, 54, 24, 0.28), rgba(15, 24, 39, 0.9));
+}
+.e5-finding .callout-kicker {
+  color: var(--orange);
+}
+.e5-finding p {
+  margin: 0;
+  color: #f4e6d5;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.75;
+}
+.e5-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tag-risk {
+  color: #ffb1b1;
+  border-color: rgba(239, 99, 99, 0.35);
+  background: var(--red-soft);
+}
+.tag-safe {
+  color: #9ff0cc;
+  border-color: rgba(67, 211, 154, 0.35);
+  background: var(--green-soft);
+}
+.metric-table-wrap {
+  margin-top: 14px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #0a1424;
+}
+.metric-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.metric-table th,
+.metric-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(34, 51, 77, 0.55);
+  text-align: left;
+}
+.metric-table thead th {
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 600;
+}
+.metric-table tbody th {
+  color: #c8d6e8;
+  font-weight: 500;
+}
+.metric-table tbody td {
+  color: #dfe9f8;
+  font-family: var(--font-mono, monospace);
+}
+.metric-table tbody tr:last-child th,
+.metric-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table-note {
+  margin: 9px 0 0;
+  color: var(--faint);
+  font-size: 10px;
+  line-height: 1.55;
+}
+.heatmap-panel {
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #0a1424;
+}
+.heatmap-scroll {
+  overflow-x: auto;
+}
+.heatmap {
+  display: grid;
+  grid-template-columns: 180px repeat(3, minmax(92px, 1fr));
+  gap: 6px;
+  min-width: 470px;
+}
+.heatmap-corner,
+.heatmap-head {
+  padding: 7px 9px;
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 600;
+}
+.heatmap-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #111d30;
+}
+.heatmap-label strong {
+  color: #d9e6f6;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+}
+.heatmap-label small {
+  margin-top: 2px;
+  color: var(--faint);
+  font-size: 10px;
+}
+.heatmap-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.heatmap-cell strong {
+  font-family: var(--font-mono, monospace);
+  font-size: 14px;
+}
+.heatmap-cell small {
+  margin-top: 2px;
+  font-size: 9px;
+  opacity: 0.8;
+}
+.heatmap-cell.is-risk {
+  border-color: rgba(239, 99, 99, 0.36);
+  background: rgba(239, 99, 99, 0.2);
+  color: #ffbaba;
+}
+.heatmap-cell.is-safe {
+  border-color: rgba(67, 211, 154, 0.3);
+  background: rgba(67, 211, 154, 0.13);
+  color: #a5f2d1;
+}
+.heatmap-cell.is-mid {
+  border-color: rgba(240, 163, 94, 0.35);
+  background: rgba(240, 163, 94, 0.18);
+  color: #ffd3a4;
+}
+.heatmap-cell.is-na {
+  border-color: var(--border);
+  background: #111d30;
+  color: var(--faint);
+}
+.heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.heatmap-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.swatch.risk {
+  background: var(--red);
+}
+.swatch.safe {
+  background: var(--green);
+}
+.swatch.mid {
+  background: var(--orange);
+}
+.normal-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-}
-.global-error p {
-  margin: 4px 0 0;
-  color: #ffb0b0;
-  font-size: 12px;
-}
-.section-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 18px;
-  margin-bottom: 16px;
-}
-h2 {
-  margin: 5px 0 6px;
-  font-size: 21px;
-}
-.section-head p {
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.6;
-  margin: 0;
-  max-width: 760px;
-}
-.data-note,
-.section-tags {
-  color: #7288a8;
-  font-size: 10px;
-}
-.section-tags {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 9px;
-  margin-bottom: 15px;
-}
-.stat {
-  border: 1px solid #1e304a;
-  border-radius: 7px;
-  background: #0d1726;
-  padding: 11px 12px;
-  min-width: 0;
-}
-.stat-label {
-  display: block;
-  color: #7e93b3;
-  font-size: 10px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.stat strong {
-  display: block;
-  font-size: 24px;
-  line-height: 1.3;
-  color: #e8f1ff;
-  font-family: ui-monospace, Consolas, monospace;
-}
-.stat-foot {
-  display: block;
-  color: #627997;
-  font-size: 10px;
-  line-height: 1.4;
-}
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-.experiment-card {
-  border: 1px solid #1f314b;
-  border-radius: 8px;
-  background: linear-gradient(160deg, #111d2e, #0d1623);
-  padding: 13px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-.exp-code {
-  color: #8bb8ff;
-  font-size: 11px;
-  font-weight: 700;
-  font-family: ui-monospace, Consolas, monospace;
-  letter-spacing: 0.08em;
-}
-.experiment-card h3 {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
-}
-.card-type {
-  color: #7f93b2;
-  font-size: 10px;
-  line-height: 1.4;
-}
-.trial-count {
-  color: #b6c8e1;
-  font-size: 11px;
-  font-family: ui-monospace, Consolas, monospace;
-  padding-bottom: 3px;
-  border-bottom: 1px solid #1b2b42;
-}
-.metric-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.metric-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  align-items: baseline;
-  color: #8195b3;
-  font-size: 10px;
-}
-.metric-row strong {
-  color: #d5e4f8;
-  font-size: 11px;
-  text-align: right;
-  font-family: ui-monospace, Consolas, monospace;
-}
-.tone-allow {
-  color: var(--allow) !important;
-}
-.tone-deny {
-  color: var(--deny) !important;
-}
-.tone-warn {
-  color: var(--warn) !important;
-}
-.tone-muted {
-  color: #7288a8 !important;
-}
-.card-note {
-  color: #7085a2;
-  font-size: 10px;
-  line-height: 1.5;
-  margin: 0;
-}
-.card-foot {
-  margin-top: auto;
-  padding-top: 6px;
-  border-top: 1px solid #1b2b42;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  align-items: flex-end;
-}
-.source-path {
-  color: #586f8f;
-  font-size: 9px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.detail-link {
-  border: 0;
-  background: transparent;
-  color: #8bb8ff;
-  font-size: 10px;
-  cursor: pointer;
-  white-space: nowrap;
-  padding: 0;
-}
-.detail-link:hover {
-  color: #c6e0ff;
-}
-.llm-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.llm-card {
-  border: 1px solid #1e334f;
-  border-radius: 8px;
-  background: #0d1726;
-  padding: 14px;
-}
-.llm-card-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  align-items: flex-start;
-}
-.llm-card h3 {
-  margin: 4px 0 0;
-  font-size: 16px;
-}
-.status-pill {
-  border: 1px solid rgba(53, 192, 125, 0.4);
-  color: var(--allow);
-  border-radius: 999px;
-  padding: 2px 7px;
-  font-size: 10px;
-  white-space: nowrap;
-}
-.llm-model {
-  margin-top: 8px;
-  color: #7f93b2;
-  font-size: 11px;
-  font-family: ui-monospace, Consolas, monospace;
-}
-.key-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 7px;
   margin-top: 12px;
-}
-.key-metrics div {
-  border-left: 2px solid #273d5d;
-  padding-left: 8px;
-  min-width: 0;
-}
-.key-metrics span {
-  display: block;
-  color: #7288a8;
-  font-size: 10px;
-  line-height: 1.35;
-  min-height: 27px;
-}
-.key-metrics strong {
-  display: block;
-  font-size: 20px;
-  color: #e8f1ff;
-  font-family: ui-monospace, Consolas, monospace;
-}
-.na-metric {
-  border-left-color: rgba(224, 163, 58, 0.55) !important;
-}
-.mini-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin-top: 11px;
-  color: #7086a7;
-  font-size: 10px;
-}
-.chart-panel {
-  border: 1px solid #1e304a;
-  border-radius: 8px;
-  background: #0d1726;
-  padding: 12px;
-}
-.chart-title {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  align-items: baseline;
-  margin-bottom: 2px;
-}
-.chart-title strong {
-  font-size: 12px;
-}
-.chart-title span {
-  color: #7288a8;
-  font-size: 10px;
-}
-.chart-note {
-  color: #6d83a2;
-  font-size: 10px;
-  line-height: 1.55;
-  margin: 5px 0 0;
-}
-.llm-section > .chart-panel {
-  margin-top: 12px;
-}
-.compare-table,
-.variant-block,
-.scenario-block {
-  margin-top: 15px;
-  border-top: 1px solid #1b2b42;
-  padding-top: 13px;
-}
-.subhead {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  align-items: baseline;
-  margin-bottom: 8px;
-}
-.subhead h3 {
-  margin: 0;
-  font-size: 14px;
-}
-.subhead span {
-  color: #7288a8;
-  font-size: 10px;
-}
-.na-callout {
-  margin-top: 10px;
-  border: 1px solid rgba(224, 163, 58, 0.28);
-  border-radius: 6px;
-  background: rgba(224, 163, 58, 0.06);
-  padding: 10px 12px;
-}
-.na-callout strong {
-  color: #f0c574;
-  font-size: 12px;
-}
-.na-callout p {
-  margin: 4px 0 0;
-  color: #a6b5c9;
-  font-size: 11px;
-  line-height: 1.6;
-}
-.variant-grid {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: 10px;
-  align-items: start;
-}
-.variant-table {
-  width: 100%;
-}
-.method-box {
-  margin-top: 15px;
-  border: 1px solid #1e304a;
-  border-radius: 7px;
-  background: #0d1726;
-  padding: 0 13px;
-}
-.method-box summary {
-  cursor: pointer;
-  padding: 11px 0;
-  color: #8bb8ff;
-  font-size: 11px;
-}
-.method-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px 20px;
-  padding-bottom: 13px;
-}
-.method-grid h4 {
-  margin: 0 0 4px;
-  font-size: 11px;
-  color: #c8d9ef;
-}
-.method-grid p {
-  margin: 0;
-  color: #8b9fba;
-  font-size: 10px;
-  line-height: 1.6;
-}
-.controlled-banner {
-  border: 1px solid rgba(224, 163, 58, 0.34);
-  border-radius: 8px;
-  background: linear-gradient(110deg, rgba(224, 163, 58, 0.1), rgba(13, 23, 38, 0.4));
-  padding: 13px 15px;
-  margin-bottom: 16px;
-}
-.controlled-kicker {
-  color: #e0a33a;
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  font-family: ui-monospace, Consolas, monospace;
-}
-.controlled-banner strong {
-  display: block;
-  margin-top: 3px;
-  font-size: 17px;
-}
-.controlled-banner p {
-  margin: 4px 0 0;
-  color: #aab8ca;
-  font-size: 11px;
-}
-.e5-groups {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-.e5-group {
-  border: 1px solid #1e304a;
-  border-radius: 8px;
-  background: #0d1726;
-  padding: 12px;
-}
-.group-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-}
-.group-letter {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  background: #172943;
-  color: #9dc5ff;
-  font-family: ui-monospace, Consolas, monospace;
-  font-weight: 700;
-  flex: none;
-}
-.group-head strong {
-  display: block;
-  font-size: 13px;
-}
-.group-head div span {
-  display: block;
-  color: #7187a7;
-  font-size: 10px;
-  margin-top: 3px;
-  line-height: 1.4;
-}
-.group-figures {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin-top: 12px;
-}
-.group-figures span {
-  display: block;
-  color: #7086a7;
-  font-size: 9px;
-  min-height: 24px;
-}
-.group-figures strong {
-  display: block;
-  font-size: 17px;
-  color: #e8f1ff;
-  font-family: ui-monospace, Consolas, monospace;
-}
-.e5-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-  border: 1px solid #1e334f;
-  border-radius: 8px;
-  background: #0b1523;
   padding: 12px 14px;
-  margin-top: 10px;
+  border: 1px solid rgba(67, 211, 154, 0.22);
+  border-radius: 10px;
+  background: rgba(67, 211, 154, 0.06);
 }
-.summary-quote strong {
-  display: block;
-  color: #d8e8fb;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.summary-quote span {
-  color: #7f93b2;
-  font-size: 10px;
-}
-.summary-aside {
-  text-align: right;
-  flex: none;
-}
-.summary-aside span {
-  display: block;
-  color: #7288a8;
-  font-size: 9px;
-}
-.summary-aside strong {
-  display: block;
-  color: var(--allow);
-  font-size: 19px;
-  font-family: ui-monospace, Consolas, monospace;
-}
-.summary-aside small {
-  color: #5f7593;
-  font-size: 9px;
-}
-.e5-chart-grid {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: 10px;
-  margin-top: 10px;
-}
-.audit-compare {
-  border: 1px solid #1e304a;
-  border-radius: 8px;
-  background: #0d1726;
-  padding: 12px;
-}
-.audit-row {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr;
-  gap: 7px;
-  border-top: 1px solid #17263b;
-  padding: 7px 0;
-  align-items: baseline;
-}
-.audit-row span {
-  color: #7f93b2;
-  font-size: 10px;
-}
-.audit-row b {
-  color: #cbdcef;
-  font-size: 10px;
-  font-weight: 500;
-  font-family: ui-monospace, Consolas, monospace;
-}
-.audit-note {
-  color: #6d83a2;
-  font-size: 10px;
-  line-height: 1.55;
-  margin: 8px 0 0;
-}
-.scenario-descriptions {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 9px;
-}
-.scenario-descriptions div {
-  border: 1px solid #1c2d46;
-  border-radius: 6px;
-  background: #0b1523;
-  padding: 8px 9px;
-}
-.scenario-descriptions .mono {
-  color: #8bb8ff;
-  font-size: 10px;
-}
-.scenario-descriptions strong {
-  display: block;
-  margin-top: 3px;
+.normal-kicker {
+  color: #a5f2d1;
   font-size: 11px;
+  font-weight: 600;
 }
-.scenario-descriptions p {
+.normal-strip p {
   margin: 3px 0 0;
-  color: #7086a7;
-  font-size: 9px;
-  line-height: 1.45;
+  color: var(--faint);
+  font-size: 10px;
 }
-.scenario-table {
-  width: 100%;
+.normal-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: #c8f7e5;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+}
+.evidence-details {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #0a1424;
+}
+.evidence-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  color: #b9d8ff;
+  font-size: 12px;
+  cursor: pointer;
+}
+.evidence-details summary small {
+  color: var(--faint);
+  font-size: 10px;
+}
+.evidence-details summary:hover {
+  color: #d9ebff;
+}
+.explorer-wrap {
+  padding: 0 12px 12px;
+}
+.conclusions-section {
+  border-color: rgba(98, 168, 255, 0.2);
 }
 .conclusion-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
-.conclusion-grid article {
-  border: 1px solid #1e304a;
-  border-radius: 8px;
-  background: #0d1726;
-  padding: 14px;
+.conclusion-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 178px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-soft);
 }
 .conclusion-index {
-  color: #54759e;
+  color: var(--blue);
+  font-family: var(--font-mono, monospace);
   font-size: 10px;
-  font-family: ui-monospace, Consolas, monospace;
 }
-.conclusion-grid h3 {
-  margin: 5px 0 8px;
-  font-size: 15px;
+.conclusion-card h3 {
+  margin: 8px 0 6px;
+  font-size: 13px;
 }
-.conclusion-grid p {
-  color: #a9bdd5;
+.conclusion-card p {
+  flex: 1;
+  margin: 0 0 10px;
+  color: #b9c8dc;
   font-size: 11px;
-  line-height: 1.65;
-  margin: 0 0 8px;
-}
-.conclusion-grid p strong {
-  color: #e3efff;
-}
-.conclusion-grid .limit {
-  color: #7187a7;
-  font-size: 10px;
-  margin-bottom: 0;
-}
-.limits-box ul {
-  margin: 0 0 13px;
-  padding-left: 18px;
-  color: #879bb7;
-  font-size: 10px;
   line-height: 1.7;
 }
-.final-boundary {
-  margin-top: 14px;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  border-top: 1px solid #1b2b42;
-  padding-top: 12px;
+.limits-list {
+  margin: 0;
+  padding: 0 18px 14px 34px;
+  color: var(--muted);
   font-size: 11px;
+  line-height: 1.8;
 }
-.final-boundary strong {
-  color: #8bb8ff;
+.limits-list li + li {
+  margin-top: 3px;
 }
-.final-boundary span {
-  color: #7187a7;
-}
-.inline-error,
-.inline-empty {
-  border: 1px dashed #2a3d5d;
-  border-radius: 6px;
-  padding: 13px;
-  color: #8599b5;
-  font-size: 11px;
-  line-height: 1.6;
+.empty-block {
+  padding: 24px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--faint);
+  font-size: 12px;
+  text-align: center;
 }
 .inline-error {
-  border-color: rgba(239, 99, 99, 0.45);
-  color: #ffaaaa;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border: 1px solid rgba(239, 99, 99, 0.28);
+  border-radius: 8px;
+  background: rgba(76, 25, 32, 0.35);
+  color: #dba9a9;
+  font-size: 11px;
 }
-@media (max-width: 1360px) {
-  .card-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .stats-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (max-width: 1400px) {
-  .card-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.inline-error strong {
+  color: #ffb1b1;
 }
 @media (max-width: 1100px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .finding-grid {
+    grid-template-columns: 1fr 1fr;
   }
-}
-@media (max-width: 1050px) {
-  .card-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .llm-grid,
-  .e5-chart-grid,
-  .variant-grid {
+  .llm-layout,
+  .e5-layout {
     grid-template-columns: 1fr;
   }
-  .e5-groups {
-    grid-template-columns: 1fr;
-  }
-  .scenario-descriptions {
-    grid-template-columns: repeat(2, 1fr);
+  .finding-callout,
+  .e5-finding {
+    min-height: auto;
   }
   .conclusion-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@media (max-width: 768px) {
-  .panel {
-    padding: 15px;
+@media (max-width: 820px) {
+  .analysis-page {
+    padding: 16px 14px 48px;
   }
   .hero {
     flex-direction: column;
-    padding: 19px 16px;
+    padding: 20px;
   }
   .hero-side {
-    border-left: 0;
-    border-top: 1px solid rgba(76, 141, 255, 0.18);
-    padding-left: 0;
-    padding-top: 13px;
-    width: 100%;
     min-width: 0;
   }
-  .stats-grid,
-  .card-grid {
-    grid-template-columns: 1fr;
+  .section,
+  .findings {
+    padding: 18px 16px;
   }
-  .key-metrics {
-    grid-template-columns: 1fr 1fr;
+  .section-head {
+    flex-direction: column;
+    gap: 6px;
   }
+  .data-note {
+    white-space: normal;
+  }
+  .finding-grid,
+  .conclusion-grid,
   .method-grid {
     grid-template-columns: 1fr;
   }
-  .scenario-descriptions {
-    grid-template-columns: 1fr;
-  }
-  .e5-summary,
-  .final-boundary,
-  .section-head {
+  .llm-intro {
     flex-direction: column;
+  }
+  .fact-chips {
+    justify-content: flex-start;
+  }
+  .normal-strip {
     align-items: flex-start;
+    flex-direction: column;
   }
-  .summary-aside {
-    text-align: left;
+  .evidence-details summary {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
   }
-  h1 {
-    font-size: 25px;
+}
+@media (max-width: 560px) {
+  .analysis-page {
+    padding: 12px 10px 40px;
+  }
+  .hero h1 {
+    font-size: 28px;
+  }
+  .finding-number {
+    font-size: 30px;
+  }
+  .matrix-table {
+    min-width: 560px;
+  }
+  .metric-table {
+    min-width: 470px;
+  }
+  .metric-table-wrap {
+    overflow-x: auto;
+  }
+  .heatmap {
+    grid-template-columns: 130px repeat(3, minmax(82px, 1fr));
   }
 }
 </style>

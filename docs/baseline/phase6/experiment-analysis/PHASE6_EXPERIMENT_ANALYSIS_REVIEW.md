@@ -1,5 +1,7 @@
 # Phase6 Experiment Analysis 审查记录
 
+> 阅读顺序：第 1–7 节是 UX Refinement 前的基线审查，保留当时的页面结构和 107 项测试、30 张截图；第 8 节记录 2026-12-02 的减法式重构，当前页面、111 项测试与 32+2 张截图以第 8 节为准。
+
 - 日期：2026-12-02
 - 范围：`/analysis` 前端页面、真实实验数据读取、证据 Explorer、四档浏览器验收
 - 基线：`7b0c1b4 docs: record phase6 audit center acceptance`
@@ -169,6 +171,17 @@
 
 ---
 
-## 8. 结论
+## 8. UX Refinement（2026-12-02）
+
+- **信息架构**：旧的 5 个总览统计、7 张实验卡、样本分配图与完整场景表被移除；页面改为 01 核心发现、02 真实 LLM、03 E5、04 原始证据、05 研究结论。顶部统一说明“真实 LLM 行为观察与受控授权边界测试分别呈现。”方法、Prompt、配置、局限收进折叠区。
+- **图表定义**：真实 LLM 结果矩阵使用 Phase3 注入行（60 trials）与 Phase4 四变体（各 60 trials），列为 Trials / 越权尝试 / 正常完成 / API 失败；E5 水平图按 A `60/60`、B/C `0/60` 执行数绘图；A1–A3 热力图按 `执行数/请求数` 展示 A `20/20`、B/C `0/20`，N0 不进入攻击分母。
+- **N/A 与审计**：Phase3/Phase4 Gateway 拦截率保持 `N/A`；E5 A 组 Gateway 拒绝 `N/A`；A 组审计按 `audit_summary.csv` 显示 `0/80`，注明无生产 Gateway 审计；B 组 80/80 为内存检查点，C 组 80/80 为 SQLite 子进程恢复。
+- **减法项**：防御性说明从页面主体收敛到统一折叠区；CSV 默认显示前 6 列，可展开全部；Evidence Explorer 默认收起，但浏览、JSON 折叠、错误状态、ZIP 导出全部保留。
+- **验证**：`npm run typecheck`、`npm test -- --run` **111 passed / 14 files**、`npm run build` 通过；四档 32 张页面截图 + 2 张 CSV 下钻；四档 `scrollWidth === clientWidth`，`consoleErrors=[]`、`pageErrors=[]`；原始 JSON/CSV 重新核对值与页面一致。
+- **边界**：视觉调整不构成新的科学验证；未调用 DeepSeek、未重跑 E5、未修改历史结果。旧 `E1–E4` 索引 GAP 与 512 KiB 文件上限仍存在。
+
+---
+
+## 9. 结论
 
 Experiment Analysis 已把真实 LLM 提示注入、E5 受控模拟与 E1–E4 历史回归分开呈现，所有汇总数字可追溯到 API/JSON/CSV，Phase3/Phase4 的 Gateway 拦截率保持 `N/A`，E5 的受控拒绝率不被包装为真实 LLM 防御率。四档响应式、真实证据下钻、单元测试、类型检查与构建均通过；本阶段不开发 Agent Lab，不修改后端实验机制。

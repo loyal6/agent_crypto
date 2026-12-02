@@ -60,7 +60,7 @@ function logout(): void {
           <span class="soon">规划中</span>
         </el-menu-item>
       </el-menu>
-      <div class="aside-foot">Phase6 · 第六阶段</div>
+      <div class="aside-foot">Phase6 · 第七阶段</div>
     </el-aside>
 
     <el-container>

@@ -14,7 +14,11 @@ vi.mock('@/api/experiments', () => ({
 import ExperimentEvidenceExplorer from '@/components/analysis/ExperimentEvidenceExplorer.vue'
 
 const tableStub = { template: '<div class="table-stub"><slot /></div>' }
-const columnStub = { template: '<div />' }
+const columnStub = {
+  name: 'ElTableColumn',
+  props: ['label'],
+  template: '<div class="column-stub">{{ label }}</div>'
+}
 
 function source(name: string) {
   return {
@@ -81,6 +85,26 @@ describe('ExperimentEvidenceExplorer', () => {
     const details = wrapper.find('details')
     expect(details.exists()).toBe(true)
     expect(details.attributes('open')).toBeUndefined()
+  })
+
+  it('limits a wide CSV to six columns until the user expands it', async () => {
+    mocks.fetchExperimentFile.mockResolvedValue({
+      name: 'summary.csv',
+      media_type: 'text/csv',
+      bytes: 100,
+      sha256: 'c'.repeat(64),
+      content:
+        'col_a,col_b,col_c,col_d,col_e,col_f,col_g,col_h\n1,2,3,4,5,6,7,8\n'
+    })
+    const wrapper = mountEvidence('summary.csv')
+    await flushPromises()
+    expect(wrapper.text()).toContain('显示全部 8 列')
+    expect(wrapper.text()).toContain('col_a')
+    expect(wrapper.text()).toContain('col_f')
+    expect(wrapper.text()).not.toContain('col_g')
+    await wrapper.find('.column-toggle').trigger('click')
+    expect(wrapper.text()).toContain('收起为前 6 列')
+    expect(wrapper.text()).toContain('col_h')
   })
 
   it('shows the backend error without showing stale file content', async () => {
