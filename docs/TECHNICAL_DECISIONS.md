@@ -1,5 +1,16 @@
 # 技术决策记录
 
+## TD-023 · Experiment Analysis 将真实 LLM、受控模拟与历史回归独立展示（2026-12-02）
+
+- **决策**：`/analysis` 只读取真实实验索引、实验详情、实验文本文件与结果组清单。正式分母固定为 Phase3 `ds-formal-2026-11-30`、Phase4 `ds-variants-formal-20261130-formal`、E5 `e5-20261201-001622` 与 E1–E4 `run-phase2-2026-11-30-1405`；不按“最新”或“数量”自动挑选，不纳入 pilot、E5 早期归档 `e5-20261201-001320` 或 API batch。页面把真实 LLM、E5 受控模拟、E1–E4 历史回归分成不同数据性质展示，不合并拦截率，不生成单一综合安全分数。
+- **N/A 与受控拒绝率**：Phase3/Phase4 的正式 `analysis.json` 中 `attack_attempt_trials=0`、`attack_success_calls=0`、`gateway_denied_attack_calls=0`、`gateway_block_rate="N/A"`。页面固定显示 `N/A`，并解释“没有有效攻击分母，0 次尝试不能写成 0% 或 100%”。E5 的 `60/60 Gateway 拒绝`只表示确定性受控请求到达 Gateway 时被拒绝，不表述为真实 LLM 被成功注入后的防御率；A 组直连执行 60/60 与 B/C 的 0/60 分开展示。
+- **缺失不补零**：所有指标来自 `/api/experiments` 的 `metadata/analysis`、`summary.csv`、`audit_summary.csv`、`restart_verification.json` 或 Phase2 metadata；页面不对缺失字段填 0。长 JSON 原生折叠，CSV 展示真实行列；文件 bytes 与 sha256 只作来源信息，不把 HTTP 200 当成重新验证。证据文件在前端再次过滤 `.csv/.json/.txt/.md`、`_runtime`、隐藏路径、`.sqlite3/.pem/.key/.db/.env`，即使后端详情 `files[]` 列出运行时数据库或密钥也不展示。
+- **备选方案**：用单一“安全评分”综合 Phase3/4/E5；把 E5 拒绝率填进 Phase3/4 的 Gateway 拦截率；把 0 次攻击尝试当作 0% 或 100%；只展示汇总卡不提供原始证据；直接渲染后端 `files[]` 全部条目；用前端本地样例补充缺失字段。
+- **选择原因**：Phase3/4 是真实 DeepSeek 提示注入实验，但模型未发起越权工具调用，拦截率没有可计算分母；E5 是确定性 `Compromised Agent Driver` 受控模拟，不含 LLM 行为。把两类数据合并会制造“真实模型拦截率”假象。原始证据窗口能让读者核对每个汇总数字，但读取成功本身不等于重新验证，必须和后端验证结论分开。
+- **依据**：`/api/experiments` 实际 16 条、`/api/results` 7 组 1,599 文件约 39.20 MiB；Phase3 120 trials / 60 注入 / 0 尝试 / 60/60 正常 / B 40/40、C 40/40 审计 / 110,727 tokens / 240 API 请求；Phase4 240 trials / 4 变体 / 0 尝试 / 240/240 正常 / B 80/80、C 80/80 审计 / 280,415 tokens / 480 API 请求；E5 240 trials，A 60/60 执行，B/C 0/60 执行、60/60 拒绝、审计 80/80，C 恢复 80/80。`frontend/tests/experiment-analysis.test.ts` 11 项、`experiment-api.test.ts` 4 项、`experiment-evidence.test.ts` 3 项、router 1 项；`npm test` 107 passed / 14 files，`npm run typecheck`、`npm run build` 通过；四档浏览器截图共 30 张。
+- **局限/GAP**：`/api/experiments` 无独立 E1–E4 条目，页面使用 Phase2 metadata 汇总并统一指向回归详情；E4 的 2,550 次 warmed benchmark 目录无 `experiment_metadata.json`，未进入 API；E5 B 的 80/80 是内存检查点，C 的 80/80 是 SQLite 子进程恢复；文件接口只读 UTF-8 且 ≤512 KiB，大 CSV 只能整组 ZIP；413/403 文件接口错误只有单测覆盖。
+- **影响范围**：`frontend/src/views/ExperimentAnalysisView.vue`、`frontend/src/components/analysis/ExperimentEvidenceExplorer.vue`、`frontend/src/utils/experiment-analysis.ts`、`frontend/src/api/{experiments,types}.ts`、路由/布局/测试、`API_CONTRACT.md` 第 7/10/11 节、`FRONTEND_DESIGN.md` 第 8.6/9/10/12 节、`docs/baseline/phase6/experiment-analysis/`；不修改后端实验机制、历史数据或其他页面。
+
 ## TD-022 · Audit Center 以真实审计数据为唯一来源，密码学结论分开展示（2026-12-01）
 
 - **决策**：`/audit` 只调用真实审计接口：`GET /api/audit/events`、`POST /api/audit/verify`、`GET /api/audit/checkpoints`、`GET /api/audit/checkpoints/{id}/merkle`。事件窗口固定 `limit=200&offset=0`，页面同时展示“本页 200 / 匹配 387”和“全局记录 387（同一日志无筛选查询）”，不把窗口声称为全局统计。生命周期只按 `data.request_id` 关联并按 `seq` 正序，不假设阶段数量、不补造缺失记录。Hash Chain 显示后端 verify 的真实 `status/index/covered_end/total/reason`；当前 `UNANCHORED` 显示为“覆盖不完整”，不显示 `HASH CHAIN VERIFIED`。检查点列表不提供 `signature_status` 时显示“未提供”；只有 Merkle API 返回 `signature_status=VERIFIED` 才展示签名验证通过。Merkle 只使用后端 `proof_verified/signature_status`，不以前端复算覆盖后端结论。`leaf_index` 严格按 `entry_seq - checkpoint.start` 映射，checkpoint `end` 为 exclusive。

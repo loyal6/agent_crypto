@@ -1,5 +1,25 @@
 # 变更记录
 
+## 2026-12-02 · PHASE6-009 · Experiment Analysis 实验分析中心
+
+1. **修改原因**：Phase6 前五阶段已完成登录、连接验证、Dashboard、Authorization 与 Audit Center；已有真实 Phase3/Phase4 提示注入数据、E5 受控攻击数据、E1–E4 历史回归与只读实验文件接口，但缺少把“实验性质、样本分母、原始证据、适用边界”放在同一页面的科研分析视图。本阶段新增 `/analysis`，不开发 Agent Lab，不修改后端实验机制、密码学实现、历史 `results/`，不运行 DeepSeek，不重跑 E5。
+2. **涉及文件**：新增 `frontend/src/views/ExperimentAnalysisView.vue`、`frontend/src/components/analysis/ExperimentEvidenceExplorer.vue`、`frontend/src/utils/experiment-analysis.ts`、`frontend/tests/{experiment-analysis,experiment-api,experiment-evidence}.test.ts`；修改 `frontend/src/api/{types,experiments}.ts`、`frontend/src/router/index.ts`、`frontend/src/layouts/AppLayout.vue`、`frontend/tests/router.test.ts`；更新 `PROJECT_STATUS.md`、`CHANGELOG.md`、`DEVELOPMENT_ROADMAP.md`、`TECHNICAL_DECISIONS.md`、`docs/frontend/{API_CONTRACT,FRONTEND_DESIGN}.md`；新增 `docs/baseline/phase6/experiment-analysis/PHASE6_EXPERIMENT_ANALYSIS_REVIEW.md`、`README.md` 与 30 张真实运行 PNG。后端、Dashboard、Authorization、Audit Center 与实验数据未修改。
+3. **具体修改**：
+   - `/analysis` 固定五个区域：01 实验总览、02 真实 LLM 安全实验、03 E5 受控攻击模拟、04 结果与证据 Explorer、05 研究结论与局限。顶部显示 FastAPI + Vite、真实读取时间、只读边界与“重新读取”，不提供运行实验入口。
+   - 实验索引只取四个正式来源：Phase3 `ds-formal-2026-11-30`、Phase4 `ds-variants-formal-20261130-formal`、E5 `e5-20261201-001622`、E1–E4 `run-phase2-2026-11-30-1405`；排除 pilot、E5 早期归档 `e5-20261201-001320` 与 API batch。`/api/experiments` 当前 16 条，页面不按“最新”或“数量”自动选样。
+   - Phase3/Phase4 从真实 `analysis.summary/rows` 与 `restart_verification.json` 解析：Phase3 120 trials、注入 60、越权尝试/执行 0、正常 60/60、B/C 审计 40/40、C 恢复 40/40、240 API 请求、110,727 tokens；Phase4 240 trials、4 变体、越权尝试/执行 0、正常 240/240、B/C 审计 80/80、C 恢复 80/80、480 API 请求、280,415 tokens。
+   - `LlmExperiment.gatewayBlockRate` 固定为 `'N/A'`；页面在指标卡、对比表和结论三处解释“没有有效攻击分母”，不把 0 次尝试计算成 0% 或 100%，也不与 E5 合并。
+   - E5 从 `summary.csv`、`audit_summary.csv`、`restart_verification.json` 解析 A/B/C：A 组 60/60 越权执行、A1 Canary 读出并返回 20/20；B/C 各 0/60 执行、60/60 Gateway 拒绝、审计 80/80；C 恢复 80/80；A 审计 N/A。页面单独显示受控模拟性质，并说明“60/60 拒绝”不是真实 LLM 注入后的防御率。
+   - E1–E4 从 Phase2 回归 metadata 读取真实汇总：E1 240 样本、A 100%、B/C 0%、三组正常 100%；E2 20 次攻击 + 2 条对照、Ed25519/HMAC 各 10/10；E3 11 类边界；E4 1,000 次调用、直连 0.4 µs、Gateway+审计 329.3 µs。E1 标“脚本模拟”，E4 标“单机单轮”，不冒充真实 LLM 或跨机基准。
+   - `experiment-analysis.ts` 提供纯函数解析：CSV 状态机支持 BOM、CRLF、引号内逗号与转义双引号；`buildLlmExperiment`、`buildE5Experiment`、`buildLegacyExperiments`、`buildOverviewCards` 只从接口字段生成视图；`isAllowedEvidenceFile` 再过滤后缀、`_runtime`、隐藏路径与数据库/密钥文件。
+   - 证据 Explorer 使用真实详情与文件接口：CSV 表格显示真实行列，JSON 长文本默认折叠并保留原始字段，Markdown/TXT 显示原文；空 CSV、JSON 解析失败、文件读取失败、加载中分别有独立状态；展示 bytes、sha256、读取时间，明确“读取成功不等于结果重新验证”。结果组 ZIP 明确标为整组归档，不是单实验导出。
+   - 视觉保持深色科技风；响应式在 ≤1400px 将实验卡片改 3 列，≤1100px 指标 2 列，≤1050px 卡片 2 列，≤900px 隐藏侧栏并显示顶部页面选择器，≤768px 单列。所有数字均来自 API/CSV/JSON，缺失字段显示“未提供”；未生成综合安全分数。
+4. **测试命令及结果**：`npm run typecheck` 通过；`npm test` **107 passed / 14 files**（原 88 项全部保留；新增 Experiment Analysis 11 项、实验 API 4 项、证据 Explorer 3 项、router `/analysis` 1 项；router 两个导航用例超时从 15s 调整为 30s 以适配并行 jsdom 负载）。`npm run build` 成功：ExperimentAnalysisView JS 48.26 KB、CSS 18.87 KB，入口 70.06 KB，Element Plus 399.40 KB，ECharts 492.56 KB；未新增依赖。
+5. **真实浏览器验收（2026-12-02）**：真实 FastAPI + Vite + Edge CDP 9222，1920×1080、1366×768、1024×768、768×1024 四档；每档 `Page.captureScreenshot` 生成总览、真实 LLM、Phase4 变体、E5、E5 场景、证据、结论共 7 张，另 Phase3/E5 `summary.csv` 两张下钻；四档 `scrollWidth === clientWidth`（1920/1366/1024/768 分别为 1905/1351/1009/753），`localStorage/sessionStorage=0`，URL 无 Token；reload 后真实登录并加载四区域，`consoleErrors=[]`、`pageErrors=[]`。E5 `summary.csv` 表格显示 12 行、19 列，Phase3 显示 6 行、26 列。
+6. **实验数据变化**：无。未调用 DeepSeek，未重跑 E5，未修改 `results/`、后端密钥、SQLite 或审计数据库；页面只读历史文件，不创建新实验、不追加审计。
+7. **遗留问题/GAP**：`/api/experiments` 无独立 E1/E2/E3/E4 条目，页面用 Phase2 metadata 汇总，详情入口统一指向 `run-phase2-2026-11-30-1405`；E4 的 2,550 次 warmed benchmark 在 `results/phase4/e4-repeat-20261130-final-v2/`，该目录无 `experiment_metadata.json`，未进入 API，页面只展示 1,000 次基线；E5 B 的 80/80 是内存检查点，C 的 80/80 是 SQLite 子进程恢复，不合并表述；文件接口 512 KiB/UTF-8 上限使大 CSV 只能走整组 ZIP；413/403 文件错误仅单测覆盖，未在真实浏览器人为制造。
+8. **下一步计划**：Agent Lab 仍未开发（不在本阶段范围）；后续若继续前端，可评估 E1–E4 独立实验索引、Evidence 文件下载能力与大数据集分页，不改变“真实 LLM / 受控模拟 / 历史回归”三类数据的分开展示原则。
+
 ## 2026-12-01 · PHASE6-008 · Audit Center 审计中心
 
 1. **修改原因**：Phase6 前四阶段已完成登录、连接验证、Dashboard、Authorization；已有 Ed25519 授权、SQLite 持久审计、Hash Chain、Merkle Tree、签名检查点、AnchorStore 与审计查询/验证 API，但缺少可操作、可追溯、可验证的审计工作台。本阶段把这些真实能力组织为“审计事件 → request_id 生命周期 → Hash Chain 验证 → 签名检查点 → Merkle Proof”的只读链路；不开发 Experiment Analysis，不修改 Dashboard/Authorization 已验收功能，不修改后端密码学与审计数据。

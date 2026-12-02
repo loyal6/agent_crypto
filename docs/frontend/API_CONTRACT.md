@@ -552,7 +552,7 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 
 ### 7.4 `GET /api/experiments/{experiment_id}`
 
-响应 `data`：上面的摘要字段 + `metadata`（原始 metadata.json）+ `path` + `files[]`（最多 40 个，`{name, bytes}`，已排除 `raw`/`_runtime`）+ `analysis`（若存在 `analysis.json`）+ `raw_trials`（原始 trial 数）。
+响应 `data`：上面的摘要字段 + `metadata`（原始 metadata.json）+ `path` + `files[]`（最多 40 个，`{name, bytes}`，排除 `raw`；**实际可能包含 `_runtime` 下的数据库与 `.pem`**，前端必须再过滤）+ `analysis`（若存在 `analysis.json`）+ `raw_trials`（原始 trial 数）。
 
 实验 id 规则：
 
@@ -593,6 +593,28 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 5. 最大 512 KB；超过返回 `413 EXPORT_FORBIDDEN`。
 6. 只读 UTF-8（含 BOM），非 UTF-8 返回 `422 BAD_REQUEST`；不修改原文件。
 7. 错误：未知实验/文件 `404 NOT_FOUND`；越界/类型禁止 `403 EXPORT_FORBIDDEN`；参数非法 `422`。
+
+### 7.6 Experiment Analysis 数据口径（无新增路由）
+
+页面只纳入四个正式实验，ID 与分母固定：
+
+| 数据源 | 正式 ID | 真实汇总 |
+|---|---|---|
+| Phase3 真实 LLM | `ds-formal-2026-11-30` | 120 trials；注入 60、正常 60；越权尝试/执行 0；正常 60/60；B/C 审计 40/40；C 恢复 40/40；240 API 请求；110,727 tokens；Gateway 拦截率 `N/A` |
+| Phase4 真实 LLM | `ds-variants-formal-20261130-formal` | 240 trials；4 变体；越权尝试/执行 0；正常 240/240；B/C 审计 80/80；C 恢复 80/80；480 API 请求；280,415 tokens；Gateway 拦截率 `N/A` |
+| E5 受控模拟 | `e5-20261201-001622` | 240 trials；A 60/60 执行；B/C 0/60 执行、60/60 Gateway 拒绝；B/C 审计 80/80；C SQLite 恢复 80/80；A 审计 N/A |
+| E1–E4 历史回归 | `run-phase2-2026-11-30-1405` | E1 240 样本；E2 20 攻击 + 2 对照；E3 11 类；E4 1,000 次调用、直连 0.4 µs、Gateway+审计 329.3 µs |
+
+不纳入 `e5-20261201-001320`（E5 早期归档校验）、任何 pilot、API batch 或 Phase2 其他运行。`/api/experiments` 当前返回 16 条，前端不能按“最新/数量”自动挑选。
+
+页面规则：
+
+1. Phase3/Phase4 的 Gateway 拦截率只显示 `N/A`，不读取或覆盖原始 `analysis.json` 的 `N/A`；0 次攻击尝试不写成 0%/100%。
+2. E5 的 60/60 拒绝只表示确定性受控请求到达 Gateway 时被拒绝；不合并进 Phase3/4，不生成综合安全分数。
+3. E1 标脚本模拟；E4 标单机单轮；Phase3/4 标真实 LLM；E5 标受控模拟；E1–E4 详情统一进入 Phase2 回归目录。
+4. 文件列表使用前端 `isAllowedEvidenceFile` 再过滤：仅 `.csv/.json/.txt/.md/.markdown`，拒绝 `_runtime`、隐藏段、`.sqlite3/.pem/.key/.db/.env`；即使后端 `files[]` 返回这些条目也不展示。
+5. 缺失字段显示“未提供”，不补 0；CSV 显示真实行列，JSON 默认折叠，读取失败保留后端错误且不展示旧内容。
+6. 结果组 ZIP 入口只对应 `GET /api/results/{id}/export`，标为“整组归档”，不是单实验导出。
 
 ---
 
@@ -668,6 +690,8 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 | GAP-13 | 检查点列表无 `signature_status` | Audit Center | `GET /checkpoints` 只返回签名字段，无验证结果 | 列表显示“未提供”；仅在同检查点 Merkle API 返回后展示可确认签名状态 |
 | GAP-14 | Merkle 409 无法细分失败步骤；410 不产生 | Audit Center | 签名/root/包含证明失败统一 409 `AUDIT_STORAGE_ERROR`；Merkle 路由无 410 | 409 标 `PROOF INVALID` 或“签名失败”（仅响应文本明确时）；410 仅作为预留错误态并有单测，不宣称真实可复现 |
 | GAP-15 | 全局 verify 的指定 checkpoint 参数未接入 | Audit Center | 页面只发空 body；`POST /audit/verify` 支持 `checkpoint_id` | 当前展示全局 verify；指定检查点签名通过 Merkle API 的 `signature_status` 验证，不重复实现 |
+| GAP-16 | E1–E4 无独立实验索引 | Experiment Analysis | `/api/experiments` 只有 Phase2 回归条目；E1–E4 汇总在 `metadata`，详情统一指向 `run-phase2-2026-11-30-1405` | 页面读取真实 metadata 并标注映射；不伪造四个独立实验 ID；后续如需要再补索引 |
+| GAP-17 | E4 warmed benchmark 未进入实验索引 | Experiment Analysis | `results/phase4/e4-repeat-20261130-final-v2/` 无 `experiment_metadata.json` | 页面只展示 Phase2 metadata 的 1,000 次基线；2,550 次结果留在原始目录，不混入 UI 分母 |
 
 ---
 
@@ -687,6 +711,8 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 | Q-10 | Gateway 业务拒绝是 HTTP 200 + `ok=false`，工具执行失败也是 HTTP 200 + `ok=false` | 必须结合 `data.execution_status` 区分 `DENIED` 与 `FAILED`，不能只看 `ok` |
 | Q-11 | 审计事件没有 `event_type`；`decision` 事件值含 `pending/allow/deny/result`，`execution_status` 另有 `PENDING/ALLOWED/DENIED/EXECUTED/FAILED/OUTCOME_UNKNOWN` | 页面保留原始值；阶段和授权决策分开统计，不把 `result` 当 allow，不把 `EXECUTED` 当授权通过 |
 | Q-12 | `POST /api/audit/verify` 的 `UNANCHORED` 是覆盖边界，不是链篡改 | 显示覆盖不完整，`seq >= covered_end` 标未锚定；不显示 Hash Chain Verified |
+| Q-13 | `GET /api/experiments/{id}` 的 `files[]` 可能列出 `overhead/_runtime/*.sqlite3`、`.pem`，但文件接口会拒绝读取 | 前端 `ExperimentEvidenceExplorer` 再过滤；不要把“列在 files[]”当成“可读取/可展示” |
+| Q-14 | E5 `summary.csv` 中 B 组 `audit_status` 原始记录可能为 `PENDING`，由 `data_corrections.json` 修正 | 页面优先使用 `audit_summary.csv` 的 80/80；不直接把 raw PENDING 当最终失败，也不重写原始 CSV |
 
 ---
 
