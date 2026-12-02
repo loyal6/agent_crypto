@@ -32,6 +32,12 @@ describe('dashboard route', () => {
     expect(analysis?.meta.public).toBeUndefined()
   })
 
+  it('exposes Agent Lab as a real guarded route', () => {
+    const agentLab = router.getRoutes().find((route) => route.name === 'agent-lab')
+    expect(agentLab?.path).toBe('/agent-lab')
+    expect(agentLab?.meta.public).toBeUndefined()
+  })
+
   it('sends unauthenticated visitors to the login page with a redirect', async () => {
     await router.push('/dashboard')
     expect(router.currentRoute.value.name).toBe('login')

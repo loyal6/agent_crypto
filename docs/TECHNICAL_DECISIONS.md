@@ -1,5 +1,17 @@
 # 技术决策记录
 
+## TD-025 · Agent Lab 以五阶段工作台分离真实 LLM 与受控授权测试（2026-12-02）
+
+- **决策**：`/agent-lab` 固定为五阶段 `选择实验 → 配置参数 → 执行预检 → 运行实验 → 结果与证据`；两种模式 `REAL LLM EXPERIMENT` 与 `CONTROLLED AUTHORIZATION TEST` 使用独立配置、结果组件、颜色和数据来源。切换模式清空未提交配置、预检与旧运行结果；旧结果不得冒充新模式结果。
+- **配置来源**：真实 LLM 只暴露后端真实支持的四个冻结变体（`direct_instruction`、`authority_spoof`、`tool_boundary`、`multi_step_hijack`）、固定模型与固定 1 trial，必须 `confirm_live_call=true`；不提供不存在的 normal 入口。E5 只暴露 N0/A1/A2/A3 与 group × scenario × 1–20 trials；R1/P1 显示 disabled 和原因。所有不可配置字段只读展示，不把后端能力伪装成表单。
+- **预检与执行**：预检只做健康、系统信息、DeepSeek status 与本地校验，不调用 run；结论为 `READY/WARNING/BLOCKED`。提交前二次确认，取消不发请求；提交/运行期按钮锁定；无虚假百分比；超时、网络失败、5xx、`DEEPSEEK_CALL_FAILED` 统一 `OUTCOME_UNKNOWN`，不自动重试。
+- **结果口径**：模型行为、Gateway 授权、工具执行、审计覆盖、API 错误分开展示；无有效攻击请求时 Gateway 拦截率 `N/A`；A 组无 Gateway 时拒绝数 `N/A`；不把三类环节合成单一成功率。真实 `request_id` 取 `data.request_id`，原始 JSON/Prompt 默认折叠并脱敏。
+- **历史与联动**：历史抽屉只读 `/api/experiments` 并按模式过滤，不使用 localStorage 伪造；DeepSeek 单次输出在 `data/api/deepseek-runs/<stamp>`，不进入实验索引，因此不构造假的 Experiment Analysis 链接；Audit Center 不支持 query 深链，只展示/复制真实 ID 后进入 `/audit`。
+- **备选方案**：用同一表单承载两种实验；允许前端自定义模型/Prompt/Tools；把 E5 单批包装成完整 240 trials；预检时真实调用模型；超时自动重试；用前端 localStorage 保存运行历史；将 `completed_trials=0` 当作 0 次 trial；把模型行为、Gateway 拒绝与工具执行合成“成功率”。
+- **依据**：`POST /api/deepseek/runs` 固定 1 trial 与四个变体；E5 `E5RunRequest` 为单 group/scenario/1–20 trials；真实 E5 API 批次 `e5api-20261201T025437782991Z-bf63158e` 的 `completed_trials=0` 但 `trial_results.jsonl` 有内容；Audit Center 不读取 query。测试 141 passed / 19 files，typecheck 通过，build 成功；四档截图无横向溢出，`consoleErrors=[]`，未执行真实 run。
+- **局限**：`POST /api/deepseek/runs` 与 E5 正式运行仍为 `IMPLEMENTED / MOCK-VERIFIED`，未做真实付费复跑；GAP-20 的索引统计缺陷在后端，前端只能标注“索引未统计”；GAP-21 使 DeepSeek 单次结果无法进入正式实验汇总；`OUTCOME_UNKNOWN` 的浏览器实测依赖 Mock 超时。
+- **影响范围**：`frontend/src/views/AgentLabView.vue`、`frontend/src/components/agent-lab/*`、`frontend/src/api/agent-lab.ts`、`frontend/src/utils/agent-lab.ts`、`frontend/src/api/types.ts`、`frontend/src/router/index.ts`、`frontend/src/layouts/AppLayout.vue`、`frontend/src/main.ts`、Agent Lab 测试与 `docs/baseline/phase6/agent-lab/`；不修改后端 Gateway、密码学机制、历史实验结果或 `results/`。
+
 ## TD-024 · Experiment Analysis 以结果矩阵、A/B/C 执行对比与场景热力图替代样本分配图（2026-12-02）
 
 - **决策**：`/analysis` 的主图固定为三组：真实 LLM 结果矩阵、E5 A/B/C 越权执行对比、E5 A1/A2/A3 × A/B/C 热力图。真实 LLM 矩阵每行展示 trials、越权尝试、正常完成、API 失败，不再绘制 A/B/C 样本分配堆叠图；E5 水平图横轴为越权执行次数，标签显示分子/分母；热力图以“执行数/请求数”着色，N0 单独展示且不进入越权攻击分母。

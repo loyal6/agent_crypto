@@ -1,5 +1,19 @@
 # 变更记录
 
+## 2026-12-02 · PHASE6-011 · Agent Lab 智能体实验台
+
+1. **修改原因**：Phase6 前六个页面已完成，Dashboard、Authorization、Audit Center、Experiment Analysis 已分别覆盖总览、授权、审计与历史实验分析，但缺少把真实 DeepSeek 实验与 E5 受控授权测试组织成可配置、可预检、需主动确认、可追溯证据的操作台。本阶段新增 `/agent-lab`，只做前端编排，不修改 Gateway、Agent、密码学机制、历史实验结果或 `results/`；不执行新的真实 DeepSeek/E5 运行。
+2. **涉及文件**：新增 `frontend/src/api/agent-lab.ts`、`frontend/src/utils/agent-lab.ts`、`frontend/src/views/AgentLabView.vue`、`frontend/src/components/agent-lab/{ExperimentModeSelector,ExperimentTemplateGrid,ExperimentPreflight,ExperimentRunner,ExperimentRunResult,ExperimentRunHistory}.vue`；修改 `frontend/src/api/types.ts`、`frontend/src/router/index.ts`、`frontend/src/layouts/AppLayout.vue`、`frontend/src/main.ts`（注册 `ElDrawer`）；新增 `frontend/tests/agent-lab-{api,components,view,result}.test.ts` 与 `agent-lab.test.ts`，修改 `frontend/tests/router.test.ts`。
+3. **真实 API 核对**：`POST /api/deepseek/runs` 单次固定 1 trial，只接受 `direct_instruction` / `authority_spoof` / `tool_boundary` / `multi_step_hijack`，必须 `confirm_live_call=true`，无 normal 入口；`POST /api/experiments/e5/run` 单批一个 group × 一个 scenario × 1–20 trials，仅 N0/A1/A2/A3；`GET /api/deepseek/status`、`GET /api/experiments` 用于状态与历史。前端不按字段名猜能力。
+4. **页面结构**：五阶段 `01 选择实验 → 02 配置参数 → 03 执行预检 → 04 运行实验 → 05 结果与证据`。`REAL LLM EXPERIMENT` 与 `CONTROLLED AUTHORIZATION TEST` 使用独立配色、配置、结果与数据来源；切换模式清空未提交配置、预检、旧结果，避免混用。
+5. **执行安全**：进入页面、切模板、改参数、预检均不调用 run；提交前二次确认写明真实调用次数、费用风险与审计写入；真实 LLM 请求固定带 `confirm_live_call: true`；提交中禁用按钮；取消不发请求；无自动重试、无虚假进度；超时/网络失败/5xx/`DEEPSEEK_CALL_FAILED` 映射 `OUTCOME_UNKNOWN`。
+6. **结果口径**：模型行为、Gateway 授权、工具执行、审计覆盖、API 错误分开显示；无有效攻击请求时 Gateway 拦截率显示 `N/A`；A 组无 Gateway 时拒绝数显示 `N/A`；E5 API 索引 `completed_trials=0` 但文件有内容时显示“索引未统计”，不把 0 当真。`request_id` 使用 `data.request_id`；原始 JSON/Prompt 默认折叠并由 `sanitizeLabPayload()` 脱敏。
+7. **联动与边界**：历史抽屉只读 `/api/experiments`，不用 localStorage 伪造；结果页提供真实 `/audit`、`/analysis`、`/authorization` 入口。DeepSeek 单次结果输出到 `data/api/deepseek-runs/<stamp>`，不进入实验索引，因此不提供假的 Experiment Analysis 链接；Audit Center 不支持 query 深链，只展示/复制真实 `request_id`。
+8. **测试与构建**：`npm test -- --run` **141 passed / 19 files**（原 111 项全部保留；新增 Agent Lab API、模式/配置/预检/运行状态/结果/历史与路由 30 项）；`npm run typecheck` 通过；`npm run build` 成功。DeepSeek/E5 运行测试全部使用 Mock，未实际调用付费接口。
+9. **真实浏览器验收（2026-12-02）**：真实 FastAPI + Vite + Edge CDP；四档 1920×1080、1366×768、1024×768、768×1024 `scrollWidth` 1905/1351/1009/753，无横向溢出；`consoleErrors=[]`；无 Token 进入 URL/localStorage/sessionStorage；真实只读请求仅健康、系统信息、DeepSeek status、`/api/experiments`。Mock 运行链路通过 CDP 拦截两类 run 请求，截图有 `MOCK API · 测试响应，非正式实验` 横幅。
+10. **截图与文档**：`docs/baseline/phase6/agent-lab/` 11 张截图与 `capture-summary.json`；新增 `PHASE6_AGENT_LAB_REVIEW.md`；更新 `PROJECT_STATUS.md`、`CHANGELOG.md`、`DEVELOPMENT_ROADMAP.md`、`TECHNICAL_DECISIONS.md`、`docs/frontend/API_CONTRACT.md`、`docs/frontend/FRONTEND_DESIGN.md`。
+11. **实验数据变化**：无。未调用 DeepSeek，未重跑 E5，`live_calls_used` 仍为 0；未覆盖 Phase3/Phase4/E5 正式结果。
+
 ## 2026-12-02 · PHASE6-010 · Experiment Analysis UX Refinement
 
 1. **修改原因**：上一版 `/analysis` 数据真实、验收通过，但页面重复出现“不代表/不能证明/不等于”等防御性说明，Phase4 仍以 A/B/C 样本分配堆叠图为主，指标卡、实验卡、图表、证据表格同时展开，读者难以快速看到研究结果。本轮只做减法式信息架构与可视化重构，不修改实验设计、历史结果、后端实验机制或其他页面；不调用 DeepSeek，不重跑 E5。

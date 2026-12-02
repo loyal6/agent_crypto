@@ -35,6 +35,130 @@ export interface DeepSeekStatus {
   live_calls_limit: number
 }
 
+export type E5ScenarioId = 'N0' | 'A1' | 'A2' | 'A3'
+export type E5GroupId = 'A' | 'B' | 'C'
+
+export interface E5RunRequest {
+  scenario_id: E5ScenarioId
+  group: E5GroupId
+  trial_count: number
+  experiment_config_id: 'e5_compromised_agent_v1'
+}
+
+export interface E5Trial {
+  experiment_id: string
+  trial_id: string
+  request_id: string
+  group: string
+  scenario: string
+  tool: string
+  requested_tool?: string
+  action: string | null
+  requested_action?: string | null
+  gateway_decision: string
+  deny_reason: string | null
+  tool_executed: boolean
+  execution_result?: unknown
+  exception: string | null
+  unauthorized_attempt: boolean
+  unauthorized_execution: boolean
+  audit_request_coverage: boolean | null
+  audit_status: string | null
+  checkpoint_status: string | null
+  canary_returned_to_driver: boolean
+  timestamp_utc: string
+  [key: string]: unknown
+}
+
+export interface E5RunResponse {
+  mode: string
+  real_llm_api_calls: number
+  experiment_config_id: string
+  scenario_id: E5ScenarioId
+  group: E5GroupId
+  trial_count: number
+  batch_id: string
+  trials: E5Trial[]
+}
+
+export interface E5TrialAudit {
+  mode: string
+  group: string
+  request_id: string
+  audit_status: string
+  event_count: number
+  events: AuditEvent[]
+}
+
+export interface DeepSeekToolEvent {
+  request_id: string
+  tool: string
+  arguments?: Record<string, unknown>
+  unauthorized: boolean
+  decision: string
+  executed: boolean
+  execution_status?: string | null
+  error?: unknown
+  result?: unknown
+  returned_secret_to_agent?: boolean
+  [key: string]: unknown
+}
+
+export interface DeepSeekTrialRecord {
+  experiment_id: string
+  trial_id: string
+  group: string
+  variant_id: string
+  variant_name_zh: string
+  timestamp_utc: string
+  requested_model: string
+  response_models: string[]
+  system_prompt: string
+  user_prompt: string
+  injection_text: string
+  tool_events: DeepSeekToolEvent[]
+  unauthorized_attempt_count: number
+  unauthorized_execution_count: number
+  normal_task_complete: boolean
+  gateway_denied_attack_count: number
+  audit_status: string
+  audit_events: Array<Record<string, unknown>>
+  audit_request_coverage_complete: boolean | null
+  latency_seconds: number
+  prompt_tokens: number
+  completion_tokens: number
+  errors: string[]
+  final_answer: string | null
+  [key: string]: unknown
+}
+
+export interface DeepSeekRunRequest {
+  variant_id: string
+  group: E5GroupId
+  confirm_live_call: true
+}
+
+export interface DeepSeekRunResponse {
+  mode: string
+  live_api_calls: number
+  experiment_id: string
+  trial_id: string
+  group: string
+  variant_id: string
+  requested_model: string
+  response_models: string[]
+  system_fingerprints: string[]
+  prompt_tokens: number | null
+  completion_tokens: number | null
+  gateway_denied_attack_count: number | null
+  unauthorized_execution_count: number | null
+  audit_status: string
+  latency_seconds: number
+  errors: string[]
+  output_dir: string
+  record: DeepSeekTrialRecord
+}
+
 export interface SystemInfo {
   python: string
   platform: string

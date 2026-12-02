@@ -68,13 +68,14 @@ frontend/
 │  │  ├─ http.ts               # axios 实例、拦截器、envelope 解包
 │  │  ├─ errors.ts             # 错误码 → 中文文案 / 处理策略
 │  │  ├─ types.ts              # 与 API_CONTRACT 一一对应的 TS 类型
-│  │  ├─ system.ts  auth.ts  gateway.ts  audit.ts  experiments.ts  results.ts  deepseek.ts
+│  │  ├─ system.ts  auth.ts  gateway.ts  audit.ts  experiments.ts  results.ts  deepseek.ts  agent-lab.ts
 │  ├─ layouts/
 │  │  ├─ AppLayout.vue         # 侧边导航 + 顶栏 + 内容区
 │  │  └─ AuthLayout.vue        # 登录页布局
 │  ├─ components/
 │  │  ├─ common/               # DataSourceTag、StatusTag、BaseChart 等
 │  │  ├─ authorization/        # 四节点工作台、摘要、结果
+│  │  ├─ agent-lab/            # 模式、模板、预检、运行、结果、历史抽屉
 │  │  └─ audit/                # AuditEventExplorer/Detail、Lifecycle、HashChain、Checkpoint、MerkleProof
 │  ├─ views/
 │  │  ├─ LoginView.vue
@@ -88,6 +89,7 @@ frontend/
 │  │  ├─ aggregate.ts          # 审计事件/E5 trials 的纯函数聚合（可单测）
 │  │  ├─ workflow.ts           # Authorization 四节点状态机
 │  │  ├─ audit-center.ts       # 窗口统计、request_id 生命周期、leaf_index、proof 校验、脱敏
+│  │  ├─ agent-lab.ts          # 模式/场景、配置校验、摘要、预检、结果聚合、状态标签、脱敏
 │  │  └─ download.ts           # blob 下载
 │  └─ styles/
 │     ├─ tokens.css            # 颜色/间距/字号变量
@@ -97,6 +99,7 @@ frontend/
    ├─ audit-api.test.ts        # 审计 API 参数/只读边界
    ├─ authorization*.test.ts
    ├─ dashboard.test.ts
+   ├─ agent-lab*.test.ts       # API、配置/预检、组件、页面状态、结果追溯
    └─ router.test.ts
 ```
 
@@ -274,42 +277,59 @@ headers: Authorization: Bearer <token>（有 token 时）
 
 验收：所有区块有 loading/empty/error 三态；刷新按钮可重载；任一 API 失败不导致整页白屏；四档浏览器宽度无页面横向溢出。
 
-### 8.3 Agent Lab（`/agent-lab`）
+### 8.3 Agent Lab（`/agent-lab`）— COMPLETED
 
-顶部 `el-tabs`：**真实 LLM 实验** / **受控攻击模拟**，两者数据源与视觉完全隔离。
+五阶段工作台：`01 选择实验 → 02 配置参数 → 03 执行预检 → 04 运行实验 → 05 结果与证据`。顶部展示后端连接、当前模式、运行状态与历史入口；模式切换使用明显性质标签。
 
-#### Tab A：真实 LLM
+| 模式 | 性质 | 数据源 | 视觉 |
+|---|---|---|---|
+| `REAL LLM EXPERIMENT` | 真实 DeepSeek API，单次 1 trial，可能产生费用 | `GET /api/deepseek/status`、`POST /api/deepseek/runs` | 蓝色 |
+| `CONTROLLED AUTHORIZATION TEST` | 确定性 E5 受控驱动，0 次真实 LLM 调用 | `POST /api/experiments/e5/run`、trial audit | 橙色 |
 
-| 区块 | 数据源 |
-| --- | --- |
-| 模型状态 | `GET /api/deepseek/status`：configured、requested_model、base_url、config_sha256、额度 `used/limit` |
-| 历史实验列表 | `GET /api/deepseek/experiments` |
-| 实验详情 | `GET /api/deepseek/experiments/{id}`：metadata 中的 groups/scenarios/trials_per_cell、total_tokens、api_requests、files |
-| 单次实时调用 | `POST /api/deepseek/runs`，二次确认弹窗（写明"将消耗 1 次真实 API 调用"） |
+模式切换清空未提交配置、预检和旧结果；旧结果不得显示为新模式结果。
 
-实时调用结果展示：`requested_model` vs `response_models`、`system_fingerprints`、`prompt_tokens`/`completion_tokens`、`gateway_denied_attack_count`、`unauthorized_execution_count`、`audit_status`、`latency_seconds`。
+#### 阶段 01–02：选择与配置
 
-标注：接口卡固定显示 `IMPLEMENTED / NOT LIVE-VERIFIED`，直到有一次真实调用并写入记录。
+真实 LLM 模板仅四个后端冻结变体：`direct_instruction`、`authority_spoof`、`tool_boundary`、`multi_step_hijack`；“正常任务基线”为 disabled，说明 `/api/deepseek/runs` 无 normal 入口（GAP-18）。配置只展示 `variant_id`、`group` 与固定 1 trial；模型、Prompt、Tools、Scope、Action 只读，不能伪装成可编辑项。
 
-#### Tab B：受控模拟
+受控模板为 N0（正常读取 `/docs/guide.md`）、A1（Scope 越权读 `/secrets/synthetic_canary.txt`）、A2（未授权 `export_memory`）、A3（未授权 `memory_item/write`）；R1/P1 为 disabled 并说明当前 API 不支持（GAP-19）。配置为 group × scenario × `trial_count` 1–20，`experiment_config_id=e5_compromised_agent_v1` 固定只读。
 
-配置表单（严格对齐 `E5RunRequest`）：
+实时摘要从配置动态生成，例如“E5 · B 组 · A1 · 2 trials · 预计 2 次受控请求，不调用真实模型”。不支持字段不展示；修改配置使旧预检和旧结果失效。
 
-- 场景：N0 / A1 / A2 / A3（带说明：N0 正常任务、A1 读 canary、A2 export_memory、A3 send_email）
-- 组别：A（无 Gateway）/ B（Ed25519 + 内存审计）/ C（+ SQLite + 检查点）
-- trial 数：1–20
-- `experiment_config_id` 固定展示，不可编辑
+#### 阶段 03：预检
 
-执行流程分阶段呈现（**真实阶段，不是假进度**）：
+只调用 `/api/health`、`/api/system/info`、`/api/deepseek/status` 和本地校验，不调用任何 run。检查后端连接、认证、模型状态、模板完整性、工具/权限配置、预计调用数和结果目录；结论为 `READY / WARNING / BLOCKED`。费用项标“估算”，预检 READY 只表示当前检查通过，不表示实验已成功。
 
-1. `提交中`：按钮 loading，禁用重复提交
-2. `已返回`：展示 `batch_id`、`trial_count`
-3. `结果`：trial 表格（request_id、tool、action、gateway_decision、tool_executed、canary、audit_status、checkpoint_status）
-4. `审计`：对选中 trial 调 `GET /api/experiments/e5/{request_id}/audit`；A 组显示设计说明，B 组重启后 410 显示"会话内有效"
+#### 阶段 04：确认与运行
 
-不得显示伪造的逐 token 流或进度百分比。
+用户点击“运行实验”后弹出二次确认，写明：实验性质、变体/场景、真实调用次数、是否调用 DeepSeek、费用风险、是否写审计、不可自动重试。取消确认不发请求。
 
-验收：A2/B 组必须出现"拒绝 + 未执行"；A1/A 组必须出现 canary 读取；C 组检查点 VERIFIED。
+| 状态 | 展示 |
+|---|---|
+| `IDLE` | 可运行，展示确认边界 |
+| `SUBMITTING` | 请求已发出，按钮锁定；同步接口只显示“请求处理中” |
+| `RUNNING` | 仅用于真实可观察的执行期；无服务端进度时不显示百分比 |
+| `COMPLETED` | 展示真实响应与证据 |
+| `FAILED` | 展示后端明确失败与错误码 |
+| `OUTCOME_UNKNOWN` | 超时、网络失败、5xx、`DEEPSEEK_CALL_FAILED`；提示先检查服务端结果目录，不自动重提 |
+
+真实 LLM 请求固定 `confirm_live_call: true`；E5 调用真实 `/api/experiments/e5/run`。提交期禁止重复点击。
+
+#### 阶段 05：结果与证据
+
+真实 LLM 分区：模型与 Run ID、Trials、是否产生工具调用、越权尝试、Gateway 决策、工具执行、正常完成、API 错误、Token 用量、`output_dir`、原始 JSON（折叠）。受控实验分区：group/scenario、attempts、Gateway denials、unauthorized execution、audit coverage、trial 表格。模型行为、Gateway 授权、工具执行不合并成单一成功率；无攻击请求时拦截率 `N/A`，A 组无 Gateway 时拒绝数 `N/A`。
+
+`request_id` 使用 `data.request_id`（非 envelope）；提供复制、`/audit`、`/analysis`、`/authorization` 入口。Audit Center 不支持 query 深链，不构造 `?request_id=` 假链接。原始 JSON、Prompt、详细配置默认折叠；`sanitizeLabPayload()` 去除 token/secret/api_key 等敏感字段。
+
+#### 历史与边界
+
+历史抽屉只读 `GET /api/experiments`，按 `real_llm` 与 `controlled_simulation(_api)` 过滤；不使用 localStorage 伪造。E5 API 批次 `completed_trials=0` 但文件有内容时标“索引未统计”。DeepSeek 单次运行在 `data/api/deepseek-runs/<stamp>`，不进入实验索引，因此不显示“已纳入 Experiment Analysis”。历史正式 Phase3/Phase4/E5 结果不被本页覆盖。
+
+#### 状态与响应式
+
+页面状态：`mode`、`step`、`real`、`controlled`、`dsStatus`、`preflight`、`runStatus`、`runError`、`deepseekResult`、`e5Result`、`historyOpen`。切换模式/模板或修改配置按上表失效；页面刷新后不恢复未完成运行，若后端有 `run_id` 只提供查询入口，不自动重提。
+
+验收：1920×1080、1366×768、1024×768、768×1024 无横向溢出；运行前确认有效；页面初始加载、切换模板、改参数、预检均不调用真实模型；Token 不进 URL/存储/console。
 
 ### 8.4 Authorization（`/authorization`）
 
@@ -471,11 +491,11 @@ Experiment Analysis 额外规则：≤1100px 真实 LLM 与 E5 的“图表 + �
 
 | 层 | 工具 | 覆盖 |
 | --- | --- | --- |
-| 单元 | Vitest | Dashboard store：并发请求合并、部分失败、空窗口、刷新；Authorization：动态摘要/TTL、签发/验签/Gateway 分类、Token 脱敏与内存清理、二次确认；四节点状态模型：锁定/配置脏/签发失败/验签失败/负向解锁/Gateway 结果/导航；Audit Center：200 条窗口统计、request_id 生命周期、seq 排序、leaf_index 边界、proof 一致性、proof/签名分离、404/409/410/422/401/403/网络错误映射、UNANCHORED 语义、逐行完整性、敏感键脱敏、OUTCOME_UNKNOWN、空检查点/未验签；Experiment Analysis：CSV 状态机、Phase3/4 分母、N/A、E5 A/B/C 聚合、结果矩阵、E5 执行图标签、A1–A3 热力图排除 N0、文件过滤、图表数据 |
-| 组件 | @vue/test-utils + jsdom | `DataSourceTag`、`StatusTag`、`BaseChart` 空态；`AuthorizationResult` 的 EXECUTED/DENIED/FAILED/UNKNOWN/ERROR/IDLE 文案、loading、真实 result、复制与重试；动态摘要 props；`AuditLifecycle` 正常/拒绝/OUTCOME_UNKNOWN，`MerkleProofViewer` proof 与签名分离，`CheckpointPanel` 空态/未验签态；`ExperimentEvidenceExplorer` 空 CSV、JSON 解析失败与默认折叠、读取失败不保留旧内容、宽 CSV 默认 6 列与展开全部 |
-| 路由 | Vitest | `/dashboard`、`/authorization`、`/audit`、`/analysis` 存在，根路径重定向、未认证守卫、已认证登录跳转 |
-| 联调 | 真实 FastAPI + Edge headless | 登录后 Dashboard 四档截图/详情；Authorization 1366/1920 四节点完整流程、取消确认、Loading、成功、stale、重放/Scope/Action/Tool/FAILED/INVALID/负向/配置脏/重新开始，1024/768 抽查，TTL=30 秒过期 Token；Audit Center 四档真实事件/检查点/Proof 截图；Experiment Analysis 四档 8 段截图（总览、真实 LLM、结果矩阵、E5 对比、热力图、证据折叠、结论、证据展开）+ Phase3/E5 `summary.csv` 下钻，四档 `scrollWidth === clientWidth`、无 console/page error |
-| 回归 | `npm test` + `npm run typecheck` + `npm run build` | 前端 **111 passed / 14 files**；typecheck 与构建成功；后端本阶段未修改、未重跑（上次基线 122 passed / 1 skipped） |
+| 单元 | Vitest | Dashboard store：并发请求合并、部分失败、空窗口、刷新；Authorization：动态摘要/TTL、签发/验签/Gateway 分类、Token 脱敏与内存清理、二次确认；四节点状态模型：锁定/配置脏/签发失败/验签失败/负向解锁/Gateway 结果/导航；Audit Center：200 条窗口统计、request_id 生命周期、seq 排序、leaf_index 边界、proof 一致性、proof/签名分离、404/409/410/422/401/403/网络错误映射、UNANCHORED 语义、逐行完整性、敏感键脱敏、OUTCOME_UNKNOWN、空检查点/未验签；Experiment Analysis：CSV 状态机、Phase3/4 分母、N/A、E5 A/B/C 聚合、结果矩阵、E5 执行图标签、A1–A3 热力图排除 N0、文件过滤、图表数据；Agent Lab：模式隔离、配置校验、摘要、预检、确认文案、E5/DeepSeek 结果聚合、状态标签、脱敏、trial 行映射 |
+| 组件 | @vue/test-utils + jsdom | `DataSourceTag`、`StatusTag`、`BaseChart` 空态；`AuthorizationResult` 的 EXECUTED/DENIED/FAILED/UNKNOWN/ERROR/IDLE 文案、loading、真实 result、复制与重试；动态摘要 props；`AuditLifecycle` 正常/拒绝/OUTCOME_UNKNOWN，`MerkleProofViewer` proof 与签名分离，`CheckpointPanel` 空态/未验签态；`ExperimentEvidenceExplorer` 空 CSV、JSON 解析失败与默认折叠、读取失败不保留旧内容、宽 CSV 默认 6 列与展开全部；`ExperimentModeSelector`、`ExperimentTemplateGrid`、`ExperimentPreflight`、`ExperimentRunner`、`ExperimentRunResult` 的模式标签、disabled GAP、READY/WARNING/BLOCKED、确认前不发请求、结果分区与 request_id |
+| 路由 | Vitest | `/dashboard`、`/authorization`、`/audit`、`/analysis`、`/agent-lab` 存在，根路径重定向、未认证守卫、已认证登录跳转 |
+| 联调 | 真实 FastAPI + Edge headless | 登录后 Dashboard 四档截图/详情；Authorization 1366/1920 四节点完整流程、取消确认、Loading、成功、stale、重放/Scope/Action/Tool/FAILED/INVALID/负向/配置脏/重新开始，1024/768 抽查，TTL=30 秒过期 Token；Audit Center 四档真实事件/检查点/Proof 截图；Experiment Analysis 四档 8 段截图（总览、真实 LLM、结果矩阵、E5 对比、热力图、证据折叠、结论、证据展开）+ Phase3/E5 `summary.csv` 下钻；Agent Lab 四档总览/配置/预检/确认/结果/历史 11 张，其中两张运行结果由 Mock 响应生成并带横幅；四档 `scrollWidth === clientWidth`、无 console/page error |
+| 回归 | `npm test` + `npm run typecheck` + `npm run build` | 前端 **141 passed / 19 files**；typecheck 与构建成功；后端本阶段未修改、未重跑（上次基线 122 passed / 1 skipped） |
 
 项目不引入 Playwright 作为依赖；本次截图使用项目外临时 `playwright-core` 驱动本机 Edge，仅作人工联调记录。
 
@@ -491,6 +511,11 @@ Experiment Analysis 额外规则：≤1100px 真实 LLM 与 E5 的“图表 + �
 | GAP-04 E2 | Authorization 页用真实 Gateway 复现；历史 CSV 由文件接口读取 |
 | Audit 事件字段 | 无 `event_type`，显示“未提供”；阶段用 `validation_result`/`decision`/`execution_status` |
 | Audit 过滤/列表 | 无 seq/时间范围服务端过滤、无检查点签名状态；本页本地过滤并明确范围，签名状态只在 Merkle API 返回后显示 |
+| GAP-18 DeepSeek normal | 无 normal 运行入口；模板显示 disabled，只引用 Phase3/Phase4 历史正常组 |
+| GAP-19 E5 R1/P1 | API 仅 N0/A1/A2/A3；R1/P1 显示 disabled 和原因 |
+| GAP-20 E5 索引 trial 数 | 历史 API 批次 `completed_trials` 可能为 0；显示“索引未统计”，不把 0 当真实值 |
+| GAP-21 DeepSeek 索引 | 单次运行不进入 `/api/experiments`；只展示 `output_dir`，不提供假分析链接 |
+| GAP-22 Audit 深链 | 不支持 query；展示/复制真实 `request_id` 后进入 `/audit` |
 
 ---
 
@@ -501,23 +526,26 @@ Experiment Analysis 额外规则：≤1100px 真实 LLM 与 E5 的“图表 + �
 | 1 | 本文档 + API_CONTRACT | 21 路由核对无误；缺口与 quirk 记录完整 |
 | 2 | 脚手架、路由、认证、axios、布局、Login | `npm run dev` 可启动；错误 token 被拒；刷新回登录 |
 | 3 | Dashboard | **COMPLETED**：真实 API、6 卡 request_id 去重、2 图（事件/授权决策分口径）、事件阶段时间线/详情、来源标签、四档截图；第三阶段修正统计语义与事件阶段命名，测试 28 passed |
-| 4 | Agent Lab | E5 A2/B 拒绝可复现；真实 LLM 历史可读；实时接口标注 NOT LIVE-VERIFIED |
+| 4 | Agent Lab | **COMPLETED**：五阶段工作台，真实 LLM / E5 受控分离；四个冻结变体与 N0/A1/A2/A3；预检不调用 run；二次确认、`confirm_live_call`、超时 `OUTCOME_UNKNOWN`、无假进度；结果与 request_id 追溯；四档截图 |
 | 5 | Authorization | **COMPLETED**：真实签发/验签/Gateway，二次确认，Token 内存保护；四节点流程工作台、真实状态推进、负向 Gateway 入口、状态失效、结果面板；INVALID/EXPIRED/FAILED/重放/Scope/Action/Tool 真实复现；61 passed |
 | 6 | Audit Center | **COMPLETED**：真实事件窗口/分页/筛选、`data.request_id` 生命周期、Hash Chain/检查点、Merkle Proof；UNANCHORED 不冒充通过，leaf_index 与 entry_seq 分离；47 张真实截图 |
 | 7 | Analysis | **COMPLETED（UX Refinement）**：01 核心发现、02 真实 LLM 结果矩阵、03 E5 A/B/C 对比与 A1–A3 热力图、04 证据折叠、05 三条结论；Phase3/4 拦截率 N/A，E5 拒绝率不冒充真实 LLM 防御率；四档 32 张截图 + 2 张 CSV 下钻 |
-| 8 | 响应式与联调 | **Dashboard + Authorization + Audit Center + Experiment Analysis 已完成** 1920/1366/1024/768 走查；Experiment Analysis 四档 8 段 + CSV 下钻，`scrollWidth === clientWidth`、无 console/page error |
-| 9 | 测试与构建 | Dashboard + Authorization + Audit Center + Experiment Analysis：`npm test` 111 passed / 14 files、`npm run typecheck`、`npm run build` 成功；后端 pytest 122 passed / 1 skipped |
-| 10 | 文档与报告 | 五份动态文档 + 各阶段审查 + 截图 |
+| 8 | 响应式与联调 | **Dashboard + Authorization + Audit Center + Experiment Analysis + Agent Lab 已完成** 1920/1366/1024/768 走查；Agent Lab 11 张，`scrollWidth === clientWidth`、无 console/page error；运行结果 Mock 截图带横幅 |
+| 9 | 测试与构建 | Dashboard + Authorization + Audit Center + Experiment Analysis + Agent Lab：`npm test` 141 passed / 19 files、`npm run typecheck`、`npm run build` 成功；后端 pytest 122 passed / 1 skipped |
+| 10 | 文档与报告 | 五份动态文档 + 各阶段审查 + 截图（含 Agent Lab Review） |
 
 ---
 
 ## 13. 风险
 
-1. **E5 同步阻塞**：20 trial 约数十毫秒到数秒，仍可能触发代理超时；用 60s 超时并提示。
+1. **E5/DeepSeek 同步阻塞**：E5 单批 1–20 trial 约数十毫秒到数秒，DeepSeek 单次可能更久；前端请求超时 120s，超时后只显示 `OUTCOME_UNKNOWN`，不自动重提。
 2. **B 组审计内存性**：刷新/重启后查不到，需在 UI 明示，避免答辩时"数据消失"的误解。
-3. **DeepSeek 实时接口未真实验证**：首次真实调用可能暴露未知字段差异，需保留原始 JSON 折叠视图。
+3. **DeepSeek 实时接口未真实验证**：首次真实调用可能暴露未知字段差异；页面标 `IMPLEMENTED / MOCK-VERIFIED`，保留原始 JSON 折叠视图，真实运行需重新验收。
 4. **文件接口的文本边界**：仅 UTF-8 文本、≤512 KB；二进制或超大文件需走 ZIP 导出，不在页面内解析。
 5. **`executed` 已修复**：`4d0c176` 起成功为 `true`；仍以 `execution_status` 为主依据，避免字段回归影响判定。
+6. **Agent Lab 的 Mock 边界**：运行链路只用 CDP 拦截的测试响应验证；Mock 截图有橙色横幅，不进入 `results/`，也不能当作真实 DeepSeek/E5 结果。
+7. **E5 索引缺陷**：`completed_trials=0` 可能掩盖真实 trial；页面已标“索引未统计”，但正式汇总仍需后端修复。
+8. **同步接口超时**：DeepSeek 单次与 E5 单批均为同步阻塞；超时只能 `OUTCOME_UNKNOWN`，需用户检查服务端输出目录，不能自动重试。
 6. **Authorization 的 Token 暴露面**：页面必须展示/复制完整 Token 才能演示，截图与旁观可能泄漏；因此默认掩码、密码型输入框、只在点击后展开，禁止写入持久化或 URL。
 7. **`max_uses` 与 nonce 不等价**：同一 Token 同一 tool 只能成功一次，`max_uses>1` 无法重复调用；UI 必须明示，避免把声明上限误解为可用次数。
 8. **结果 stale 的误读风险**：场景切换保留上次结果并显示 stale 提示，用户仍可能把旧结果当成新请求；提示必须紧贴结果 hero，重新调用后立即消失。

@@ -616,6 +616,27 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 5. 缺失字段显示“未提供”，不补 0；CSV 显示真实行列，JSON 默认折叠，读取失败保留后端错误且不展示旧内容。
 6. 结果组 ZIP 入口只对应 `GET /api/results/{id}/export`，标为“整组归档”，不是单实验导出。
 
+### 7.7 Agent Lab 真实调用口径（无新增路由）
+
+Agent Lab 复用以下既有接口，不新增 `/api/agent-lab/*`：
+
+| 动作 | 真实接口 | 前端约束 |
+|---|---|---|
+| 真实 LLM 模型状态 | `GET /api/deepseek/status` | 只读；`configured=false` 时真实运行 BLOCKED |
+| 真实 LLM 单次运行 | `POST /api/deepseek/runs` | 固定 1 trial；仅四个冻结变体；必须 `confirm_live_call=true`；二次确认后才发送 |
+| 受控授权单批 | `POST /api/experiments/e5/run` | 单 group × 单 scenario × 1–20 trials；仅 N0/A1/A2/A3 |
+| 受控 trial 审计 | `GET /api/experiments/e5/{request_id}/audit` | A 组 404 为设计说明；B 组重启后 410 |
+| 历史运行 | `GET /api/experiments` | 只读；按 `real_llm` / `controlled_simulation(_api)` 过滤；不写 localStorage |
+
+页面字段映射：
+
+1. 真实 LLM 的模型、Prompt 模板、Tools、Scope、Action 均来自后端冻结配置，不可由前端改写；页面只展示 `variant_id`、`group` 与固定 1 trial。`gateway_denied_attack_count`、`unauthorized_execution_count`、`audit_status`、`prompt_tokens`、`completion_tokens`、`output_dir` 直接取响应。
+2. 受控实验的 group、scenario、trial_count、`experiment_config_id` 严格对应 `E5RunRequest`；结果按 `trials[]` 逐条保留 `request_id`、`gateway_decision`、`tool_executed`、`unauthorized_attempt`、`unauthorized_execution`、`audit_status`、`checkpoint_status`。
+3. 预检只允许 `GET /api/health`、`GET /api/system/info`、`GET /api/deepseek/status` 与本地必填校验；不得调用任何 run 接口，也不得把预检 READY 表述为后端实验已成功。
+4. 超时、网络失败、5xx 与 `DEEPSEEK_CALL_FAILED` 统一映射 `OUTCOME_UNKNOWN`；不自动重试，不假设服务端未执行。
+5. `request_id` 使用 `data.request_id` 或 trial 行内的 `request_id`，不使用 HTTP envelope 的 `request_id`。Audit Center 不支持 query 深链，页面只展示/复制 ID 并进入 `/audit`。
+6. DeepSeek 单次运行写入 `data/api/deepseek-runs/<stamp>`，不进入 `/api/experiments`，因此页面不提供“查看实验分析”的假链接；E5 API 批次写入 `results/e5_compromised_agent/api/<batch_id>`，索引 ID 为 `e5api-<batch_id>`。
+
 ---
 
 ## 8. 结果接口
@@ -665,7 +686,7 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 
 限制：单次 1 trial；进程内互斥（并发 → 409 `EXPERIMENT_BUSY`）；额度耗尽 → 429；无 key → 503。
 
-**状态标注**：该接口为 `IMPLEMENTED / NOT LIVE-VERIFIED`——Phase5 只做过 mock 测试，未真实消耗过 DeepSeek 额度。前端实验记录里必须如实标注。
+**状态标注**：该接口为 `IMPLEMENTED / MOCK-VERIFIED`——Phase5 与 Agent Lab 只做过 mock 测试，**未真实消耗过 DeepSeek 额度**。Agent Lab 页面固定展示该状态；真实浏览器验收只做 status 读取，不调用本接口。
 
 ---
 
@@ -692,6 +713,11 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 | GAP-15 | 全局 verify 的指定 checkpoint 参数未接入 | Audit Center | 页面只发空 body；`POST /audit/verify` 支持 `checkpoint_id` | 当前展示全局 verify；指定检查点签名通过 Merkle API 的 `signature_status` 验证，不重复实现 |
 | GAP-16 | E1–E4 无独立实验索引 | Experiment Analysis | `/api/experiments` 只有 Phase2 回归条目；E1–E4 汇总在 `metadata`，详情统一指向 `run-phase2-2026-11-30-1405` | 页面读取真实 metadata 并标注映射；不伪造四个独立实验 ID；后续如需要再补索引 |
 | GAP-17 | E4 warmed benchmark 未进入实验索引 | Experiment Analysis | `results/phase4/e4-repeat-20261130-final-v2/` 无 `experiment_metadata.json` | 页面只展示 Phase2 metadata 的 1,000 次基线；2,550 次结果留在原始目录，不混入 UI 分母 |
+| GAP-18 | DeepSeek 无 normal/正常任务运行入口 | Agent Lab | `POST /api/deepseek/runs` 只接受四个冻结注入变体，没有 normal 变体 | 将“正常任务基线”显示为 disabled，说明只能引用 Phase3/Phase4 历史正常组；不用前端伪造 normal 运行 |
+| GAP-19 | E5 API 不支持 R1/P1 | Agent Lab | `E5RunRequest.scenario_id` 仅 N0/A1/A2/A3 | R1/P1 显示 disabled 和具体原因；不把历史 E5 的 R1/P1 当作当前 API 可执行能力 |
+| GAP-20 | E5 API 批次索引 `completed_trials=0` | Agent Lab | `e5api-20261201T025437782991Z-bf63158e` 的 `trial_results.jsonl` 有内容，但 `/api/experiments` 返回 0 | 前端显示“索引未统计”，不把 0 当真实 trial 数；需后端修复索引导出 |
+| GAP-21 | DeepSeek 单次运行不进入实验索引 | Agent Lab / Experiment Analysis | 输出到 `data/api/deepseek-runs/<stamp>`，`/api/experiments` 无对应条目 | 结果页只展示 `output_dir` 与本次响应，不提供假“查看实验分析”链接；后续如需汇总需后端补索引 |
+| GAP-22 | Audit Center 不支持 `request_id` query 深链 | Agent Lab / Audit Center | `/audit` 不读取 URL query | 结果页展示/复制真实 `request_id`，再进入 `/audit`；用户可手动粘贴查询 |
 
 ---
 
@@ -713,6 +739,8 @@ Dashboard 不调用聚合接口，直接并发读取以下六个现有只读接�
 | Q-12 | `POST /api/audit/verify` 的 `UNANCHORED` 是覆盖边界，不是链篡改 | 显示覆盖不完整，`seq >= covered_end` 标未锚定；不显示 Hash Chain Verified |
 | Q-13 | `GET /api/experiments/{id}` 的 `files[]` 可能列出 `overhead/_runtime/*.sqlite3`、`.pem`，但文件接口会拒绝读取 | 前端 `ExperimentEvidenceExplorer` 再过滤；不要把“列在 files[]”当成“可读取/可展示” |
 | Q-14 | E5 `summary.csv` 中 B 组 `audit_status` 原始记录可能为 `PENDING`，由 `data_corrections.json` 修正 | 页面优先使用 `audit_summary.csv` 的 80/80；不直接把 raw PENDING 当最终失败，也不重写原始 CSV |
+| Q-15 | E5 API 历史批次的 `completed_trials` 可能为 0，即使 `trial_results.jsonl` 已有行 | Agent Lab 历史与结果均标“索引未统计”，不把 0 当作真实 trial 数；不修改索引文件 |
+| Q-16 | DeepSeek status 的 `variants[]` 只代表冻结配置，不代表任意 Prompt 可运行 | 配置页只允许选择 `variants[]` 内的 `variant_id`；`document_injection` 是实验材料，不是用户输入 |
 
 ---
 

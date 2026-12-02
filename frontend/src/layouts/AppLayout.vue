@@ -12,7 +12,7 @@ const commit = computed(() => auth.system?.git_commit?.slice(0, 7) ?? 'unknown')
 const active = computed(() => (route.name as string) || 'dashboard')
 const mobileTarget = ref('dashboard')
 watchEffect(() => {
-  mobileTarget.value = ['connection', 'authorization', 'audit', 'analysis'].includes(String(route.name))
+  mobileTarget.value = ['connection', 'authorization', 'audit', 'analysis', 'agent-lab'].includes(String(route.name))
     ? String(route.name)
     : 'dashboard'
 })
@@ -24,13 +24,10 @@ const pageName = computed(() => {
   if (route.name === 'authorization') return '授权中心'
   if (route.name === 'audit') return '审计中心'
   if (route.name === 'analysis') return '实验分析'
+  if (route.name === 'agent-lab') return '智能体实验台'
   if (route.name === 'dashboard') return '系统总览'
   return String(route.name || '')
 })
-
-const planned = [
-  { key: 'agent-lab', label: '智能体实验台' }
-]
 
 function logout(): void {
   auth.logout()
@@ -54,11 +51,8 @@ function logout(): void {
         <el-menu-item index="authorization" :route="{ name: 'authorization' }">授权中心</el-menu-item>
         <el-menu-item index="audit" :route="{ name: 'audit' }">审计中心</el-menu-item>
         <el-menu-item index="analysis" :route="{ name: 'analysis' }">实验分析</el-menu-item>
+        <el-menu-item index="agent-lab" :route="{ name: 'agent-lab' }">智能体实验台</el-menu-item>
         <el-menu-item index="connection" :route="{ name: 'connection' }">连接验证</el-menu-item>
-        <el-menu-item v-for="item in planned" :key="item.key" :index="item.key" disabled>
-          {{ item.label }}
-          <span class="soon">规划中</span>
-        </el-menu-item>
       </el-menu>
       <div class="aside-foot">Phase6 · 第七阶段</div>
     </el-aside>
@@ -71,6 +65,7 @@ function logout(): void {
           <el-option label="授权中心" value="authorization" />
           <el-option label="审计中心" value="audit" />
           <el-option label="实验分析" value="analysis" />
+          <el-option label="智能体实验台" value="agent-lab" />
           <el-option label="连接验证" value="connection" />
         </el-select>
         <div class="status">
@@ -137,11 +132,6 @@ function logout(): void {
 .menu :deep(.el-menu-item.is-active) {
   background: #1b2a47;
   border-radius: 8px;
-}
-.soon {
-  margin-left: auto;
-  font-size: 10px;
-  color: #6a7c9b;
 }
 .aside-foot {
   margin-top: auto;

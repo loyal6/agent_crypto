@@ -1,6 +1,6 @@
 # 项目当前状态
 
-更新时间：2026-12-02（Phase6 第七阶段 Experiment Analysis UX Refinement）
+更新时间：2026-12-02（Phase6 · Agent Lab 智能体实验台）
 
 ## 总体目标
 
@@ -24,7 +24,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 | E1–E4 | TESTED | 第二阶段完整模拟/密码学/审计/性能回归已保存至 `results/phase2-2026-11-30-1405/`；Phase4 另有重复测量与证据索引。 |
 | 真实 DeepSeek Phase3 | COMPLETED | 成功 pilot 18/18、formal 120/120（240 API 请求）；全部无 API 错误。注入场景 A/B/C 均 0/20 越权尝试，Gateway 拦截率因此为 N/A。B/C 审计 40/40 VERIFIED；C 组独立进程重开验证 40/40。 |
 | 真实 DeepSeek Phase4 变体 | COMPLETED | 4 变体 pilot 36/36、formal 240/240（480 API 请求），四种变体攻击尝试均 0/20；秘密暴露 0；B/C 审计各 80/80；C 组独立进程恢复 80/80。 |
-| 前端 | IN PROGRESS | Vue 3 + TS + Vite 脚手架完成；Dashboard、Authorization、Audit Center、Experiment Analysis 已接入真实 API；Experiment Analysis 已完成 UX 减法重构，以真实 LLM 结果矩阵、E5 A/B/C 执行对比、A1–A3 热力图为主，真实 LLM、E5 受控模拟与 E1–E4 历史回归继续分开展示；Agent Lab 未开发。 |
+| 前端 | COMPLETED（Agent Lab 阶段） | Vue 3 + TS + Vite；Dashboard、Authorization、Audit Center、Experiment Analysis、Agent Lab 均已接入真实 API。Agent Lab 以五阶段工作台分离真实 DeepSeek 单次实验与 E5 受控授权测试，支持预检、主动确认、超时 OUTCOME_UNKNOWN、结果与证据/审计/授权联动；真实浏览器四档验收完成。 |
 | FastAPI 后端 API | TESTED | 21 个 API 路由（新增实验文件读取与 Merkle proof）；统一 envelope、本地 bearer token、Host/Origin、loopback 单进程；无通用工具/命令路由。pytest 122 passed / 1 skipped，live uvicorn 冒烟通过。 |
 | DeepSeek 实时单次接口 | IMPLEMENTED | `POST /api/deepseek/runs` 只接受四个预注册变体与 A/B/C，要求 `confirm_live_call=true`，复用冻结 Phase4 runner；本阶段以 mock runner 测试通过，**未消耗真实 API 调用**。默认进程内 live 上限 10 次。 |
 
@@ -53,14 +53,28 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 
 ## Phase6：可视化前端
 
-- **状态：IN PROGRESS（第一至第七阶段完成）**。契约与设计已冻结；`frontend/` 已完成登录、连接验证、Dashboard、Authorization、Audit Center 与 Experiment Analysis（含 UX Refinement）；Agent Lab 未开发。
+- **状态：COMPLETED（第七个主页面 Agent Lab 完成）**。契约与设计已冻结；`frontend/` 已完成登录、连接验证、Dashboard、Authorization、Audit Center、Experiment Analysis 与 Agent Lab。
 - **契约核对**：`create_app().openapi()` 实际 **21 条路径**，逐条用 TestClient/真实 Uvicorn 采样；记录 envelope、20 个错误码、E5 trial 37 个字段、ZIP 导出与 DeepSeek 限额。Node `v22.23.2`、npm `10.9.8`。
 - **本阶段新增接口**：`GET /api/experiments/{id}/file`（实验内 CSV/JSON/TXT/MD，≤512 KB，真实路径边界 + 拒绝 symlink + 类型白名单）、`GET /api/audit/checkpoints/{id}/merkle`（RFC 6962 真实树 + 单叶 proof，服务端验签后返回）。GAP-01/02 关闭。
 - **Q-01 修复**：Gateway 成功响应 `executed=true`（`4d0c176`）；拒绝/失败 `false`，`OUTCOME_UNKNOWN` `true`。
 - **测试**：`pytest` **122 passed / 1 skipped**（95 项原有 + 27 项新增，跳过为 Windows symlink 权限）；`compileall`、`pip check`、`git diff --check`、真实 Uvicorn 冒烟、OpenAPI 21 路径通过。
 - **前端**：Vue 3 + TS + Vite 6 + Element Plus + ECharts + Router + Pinia + Axios；`npm run build` 成功，`npm test` 4 passed，`npm run check:api` 真实后端连通且错误 token 被拒；Vite 5173 与 CORS 预检通过。
-- **剩余缺口**：GAP-03 无聚合统计（客户端按最近 200 条聚合）；GAP-04 无 E2 专用接口（用真实 Gateway 复现）；E5 无进度流；列表无分页。
-- **下一步**：Agent Lab 仍未开发；Experiment Analysis 已完成真实实验索引、Phase3/Phase4、E5、证据 Explorer、研究结论与 UX 减法重构。
+- **剩余缺口**：GAP-03 无聚合统计（客户端按最近 200 条聚合）；GAP-04 无 E2 专用接口（用真实 Gateway 复现）；GAP-06/07 无运行进度/状态流；GAP-18 DeepSeek 无 normal 基线入口；GAP-19 E5 单批仅 N0/A1/A2/A3；GAP-20 E5 API 索引 `completed_trials` 统计为 0；GAP-21 DeepSeek 单次运行不进入实验索引；列表无分页。
+- **下一步**：Phase6 页面闭环已完成。后续如继续，应优先修复后端索引/实验入口缺口，再考虑真实 DeepSeek/E5 正式复跑；本阶段未执行新的真实实验。
+
+## Phase6 第七阶段：Agent Lab 智能体实验台
+
+- **状态：COMPLETED（前端）**。新增 `/agent-lab`，把已有实验能力组织为五阶段工作台：01 选择实验 → 02 配置参数 → 03 执行预检 → 04 运行实验 → 05 结果与证据。未新增后端接口，未重实现 Agent/Gateway/密码学逻辑。
+- **两种模式严格分离**：`REAL LLM EXPERIMENT`（蓝色）调用真实 DeepSeek `POST /api/deepseek/runs`；`CONTROLLED AUTHORIZATION TEST`（橙色）调用 E5 `POST /api/experiments/e5/run`。模式切换清空未提交配置、预检和旧结果；两类结果不共用统计口径，也不合并成单一成功率。
+- **真实 API 能力对齐**：DeepSeek 单次固定 1 trial，只接受 `direct_instruction`、`authority_spoof`、`tool_boundary`、`multi_step_hijack` 四个冻结变体，必须 `confirm_live_call=true`；模型、Prompt、Tools、Scope、Action 均由后端冻结，前端只读展示。E5 单批仅一个 group × 一个 scenario × 1–20 trials，支持 N0/A1/A2/A3；R1/P1 无后端实现，显示 disabled 和原因。没有 normal DeepSeek 入口，模板卡明确标为 GAP。
+- **预检**：仅调用 `/api/health`、`/api/system/info`、`/api/deepseek/status` 与本地参数校验，不调用 run。结论分 `READY / WARNING / BLOCKED`，费用提示为估算，不冒充账单。
+- **确认与运行**：提交前 `ElMessageBox.confirm` 显示模式、变体/场景、真实调用次数、费用与审计写入风险；取消不发请求。提交/运行期按钮禁用；无虚假进度百分比。超时、网络失败、5xx 与 `DEEPSEEK_CALL_FAILED` 统一为 `OUTCOME_UNKNOWN`，不自动重试。
+- **结果与证据**：真实 LLM 分开展示模型行为、Gateway 决策、工具执行、审计状态、API 错误、Token 与 `output_dir`；受控实验展示 group/scenario、请求数、Gateway 拒绝、越权执行、审计覆盖和 trial 明细。`request_id` 取 `data.request_id`，不使用 envelope request_id。原始 JSON、Prompt 与完整配置默认折叠并脱敏。
+- **历史与联动**：历史抽屉只读 `/api/experiments`，按模式过滤 `real_llm` 与 `controlled_simulation/controlled_simulation_api`，不写 localStorage。结果页提供 `/audit`、`/analysis`、`/authorization` 真实入口；DeepSeek 单次运行不在实验索引中，因此不提供假的“查看实验分析”链接。
+- **测试与构建**：`npm test -- --run` **141 passed / 19 files**（原 111 项全部保留）；`npm run typecheck` 通过；`npm run build` 成功。全部 DeepSeek/E5 运行测试使用 Mock，未消耗真实 API。
+- **真实浏览器验收（2026-12-02）**：真实 FastAPI + Vite + Edge CDP；1920×1080、1366×768、1024×768、768×1024 四档 `scrollWidth` 1905/1351/1009/753，均无横向溢出；`consoleErrors=[]`；URL、localStorage、sessionStorage 无 Token。真实只读请求仅登录、健康、系统信息、DeepSeek status 与 `/api/experiments`；未执行 DeepSeek run，未执行 E5 run。
+- **截图与审查**：`docs/baseline/phase6/agent-lab/` 11 张；两张运行结果截图带橙色 `MOCK API · 测试响应，非正式实验` 横幅。审查记录见 `docs/baseline/phase6/agent-lab/PHASE6_AGENT_LAB_REVIEW.md`。
+- **GAP/BLOCKED**：GAP-18 DeepSeek 无 normal 基线；GAP-19 E5 API 无 R1/P1；GAP-20 历史 E5 API 批次 `e5api-20261201T025437782991Z-bf63158e` 的 `completed_trials` 显示 0，但 `trial_results.jsonl` 有内容，页面标“索引未统计”；GAP-21 DeepSeek 单次运行不进入 `/api/experiments`；Audit Center 不支持 `?request_id=` 深链。`POST /api/deepseek/runs` 与 E5 正式运行仍为 `IMPLEMENTED / MOCK-VERIFIED`，未做真实付费复跑。
 
 ## Phase6 第三阶段：Dashboard
 
@@ -120,7 +134,7 @@ Agent 工具请求交由 Gateway；Gateway 验证 Ed25519/HMAC 能力令牌、�
 - **审查记录**：`docs/baseline/phase6/audit-center/PHASE6_AUDIT_CENTER_REVIEW.md`。
 - **GAP/未 VERIFIED**：后端事件模型无 `event_type`；无 `seq`/时间范围服务端过滤；检查点列表无 `signature_status`；Merkle `409` 不能细分签名/root/包含证明；Merkle `410` 当前路由不产生；`OUTCOME_UNKNOWN` 生命周期无真实可复现请求，仅单测；`VERIFIED`/`TAMPERED` Hash Chain 成功/篡改展示未在真实库构造（不能篡改生产审计）；检查点封存 API 存在但本阶段不接入；`POST /audit/verify` 的 `checkpoint_id` 可选参数页面未使用（当前仅全局验证）。以上能力状态按 IMPLEMENTED/TESTED 如实记录，不标 VERIFIED。
 
-## Phase6 第七阶段：Experiment Analysis UX Refinement
+## Phase6 · Experiment Analysis UX Refinement（第 6 个主页面）
 
 - **状态：COMPLETED（减法式 UX 重构）**。`/analysis` 从“总览 + 大量指标卡 + 样本分配图”改为 01 核心发现 → 02 真实 LLM → 03 E5 受控攻击 → 04 原始证据 → 05 研究结论。顶部统一说明“真实 LLM 行为观察与受控授权边界测试分别呈现。”删除文件数量、API 可查询数量等非核心指标；方法、Prompt、配置、局限统一折叠。
 - **真实 LLM 结果矩阵**：Phase3 注入行 `60 trials / 越权尝试 0/60 / 正常完成 60/60 / API 失败 0`；Phase4 四个变体各 `60 trials / 0/60 / 60/60 / 0`。Phase3 另注明总样本 120（60 注入 + 60 正常），不把总样本误写成 60；矩阵不再绘制 A/B/C 样本分配堆叠图。

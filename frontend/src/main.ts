@@ -11,6 +11,7 @@ import {
   ElDescriptionsItem,
   ElDialog,
   ElDivider,
+  ElDrawer,
   ElEmpty,
   ElForm,
   ElFormItem,
@@ -38,7 +39,7 @@ document.documentElement.classList.add('dark')
 const app = createApp(App)
 const components = [
   ElAlert, ElAside, ElButton, ElCard, ElCol, ElContainer, ElDescriptions,
-  ElDescriptionsItem, ElDialog, ElDivider, ElEmpty, ElForm, ElFormItem,
+  ElDescriptionsItem, ElDialog, ElDivider, ElDrawer, ElEmpty, ElForm, ElFormItem,
   ElHeader, ElInput, ElMain, ElMenu, ElMenuItem, ElOption, ElRow, ElSelect,
   ElSkeleton, ElTable, ElTableColumn, ElTag
 ]

@@ -1,0 +1,60 @@
+{
+  "capturedAt": "2026-12-02T06:28:57.876Z",
+  "pageState": {
+    "title": "Agent Security Lab",
+    "url": "http://127.0.0.1:5173/agent-lab",
+    "mode": "REAL LLM EXPERIMENT",
+    "stage": "结果与证据",
+    "hasResult": true,
+    "hasRawSecret": false
+  },
+  "layoutResults": [
+    {
+      "label": "1920x1080",
+      "innerWidth": 1920,
+      "innerHeight": 1080,
+      "scrollWidth": 1905,
+      "bodyScrollWidth": 1905,
+      "horizontalOverflow": false
+    },
+    {
+      "label": "1366x768",
+      "innerWidth": 1366,
+      "innerHeight": 768,
+      "scrollWidth": 1351,
+      "bodyScrollWidth": 1351,
+      "horizontalOverflow": false
+    },
+    {
+      "label": "1024x768",
+      "innerWidth": 1024,
+      "innerHeight": 768,
+      "scrollWidth": 1009,
+      "bodyScrollWidth": 1009,
+      "horizontalOverflow": false
+    },
+    {
+      "label": "768x1024",
+      "innerWidth": 768,
+      "innerHeight": 1024,
+      "scrollWidth": 753,
+      "bodyScrollWidth": 753,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "mockResponsesUsed": true,
+  "screenshots": [
+    "1024x768-agent-lab-overview.png",
+    "1366x768-agent-lab-overview.png",
+    "1920x1080-agent-lab-config.png",
+    "1920x1080-agent-lab-confirm-dialog.png",
+    "1920x1080-agent-lab-confirm-panel.png",
+    "1920x1080-agent-lab-history.png",
+    "1920x1080-agent-lab-mock-controlled-result.png",
+    "1920x1080-agent-lab-mock-real-result.png",
+    "1920x1080-agent-lab-overview.png",
+    "1920x1080-agent-lab-preflight.png",
+    "768x1024-agent-lab-overview.png"
+  ]
+}
