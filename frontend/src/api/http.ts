@@ -23,7 +23,10 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler
 }
 
-const client = axios.create({ timeout: 15000 })
+const client = axios.create({
+  timeout: 60000,
+  headers: { 'X-Pinggy-No-Screen': '1' }
+})
 
 function isEnvelope(value: unknown): value is Envelope<unknown> {
   return !!value && typeof value === 'object' && 'ok' in value && 'request_id' in value
@@ -89,7 +92,7 @@ export function get<T>(url: string, params?: Record<string, unknown>): Promise<T
   return request<T>({ method: 'GET', url, params })
 }
 
-export function post<T>(url: string, data?: unknown, timeout = 15000): Promise<T> {
+export function post<T>(url: string, data?: unknown, timeout = 60000): Promise<T> {
   return request<T>({ method: 'POST', url, data, timeout })
 }
 
@@ -97,7 +100,7 @@ export function post<T>(url: string, data?: unknown, timeout = 15000): Promise<T
 export async function postEnvelope<T>(
   url: string,
   data?: unknown,
-  timeout = 15000
+  timeout = 60000
 ): Promise<Envelope<T>> {
   const { body } = await requestEnvelope<T>({ method: 'POST', url, data, timeout })
   return body
