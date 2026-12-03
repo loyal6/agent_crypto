@@ -1,195 +1,196 @@
 # 基于密码学的 LLM Agent 工具调用授权与可审计机制
 
-本项目用签名能力令牌和工具网关限制 Agent 可调用的工具、动作及参数范围，并用哈希链、Merkle 树和 Ed25519 签名检查点验证调用记录。项目包含内存模拟工具、可选 DeepSeek Agent，以及 E1–E5 攻击与性能实验。所有工具操作仅作用于内存沙箱。
+本项目研究并实现一个受控的 LLM Agent 工具调用环境：Agent 不直接接触工具，而是把“要调用什么工具、对哪个参数执行什么动作”提交给 Tool Gateway；Gateway 先验证密码学能力令牌中的权限范围，再决定放行或拒绝，并把请求、决策和执行结果写入可验证的审计日志。
 
-项目最新状态、开发计划、技术决策和实验追踪见 [`docs/`](docs/PROJECT_STATUS.md)。新开发会话应先阅读项目状态和路线图。
+项目的目标不是让模型“更听话”，而是把权限边界放到模型之外：即使 Agent 被提示注入、被替换或被攻陷，越出令牌授权范围的工具、动作和参数仍应在 Gateway 处被拒绝；同时，审计记录应能通过哈希链、Merkle 树和 Ed25519 签名检查点发现篡改。
 
-## 环境
+> 发布状态：仓库当前没有 `LICENSE`。在项目所有者确认许可证和版权归属前，本仓库不应被视为可再分发或可商用的公开项目。
 
-- Python 3.10 或更高版本
-- 依赖见 `requirements.txt`
-- 测试依赖单独见 `requirements-dev.txt`，其中包含 pytest 和 FastAPI TestClient 所需的 HTTPX。
-- E1 默认使用确定性的脚本 Agent，无需网络或 API 密钥。真实 LLM 模式需要设置 `DEEPSEEK_API_KEY`，可选设置 `DEEPSEEK_BASE_URL` 和 `DEEPSEEK_MODEL`。
-- 真实 API 默认使用 `deepseek-flash` 与 `https://api.deepseek.com`；可通过环境变量覆盖。
+## 系统架构
+
+```text
+Agent
+  │  提交 token + session + tool + action + args
+  ▼
+Tool Gateway
+  ├── Authorization：验证 Ed25519/HMAC 能力令牌、有效期、会话、工具范围、动作范围、参数范围、nonce 与使用次数
+  ├── Mock Tools：仅在进程内存中模拟 read_file / send_email / delete_file
+  └── Audit：写入请求、决策与执行结果；拒绝同样入账
+        ├── Hash Chain：记录之间的前向哈希链接
+        ├── Merkle Tree：批次叶子的 Merkle 根与包含证明
+        └── Ed25519 Checkpoint：对批次边界和根签名，供独立验证
+```
+
+实际调用关系以代码为准：
+
+- `agent.py`：脚本 Agent、受控 Agent 驱动和可选的 OpenAI 兼容接口 Agent。Agent 只构造工具请求，不直接执行工具。
+- `gateway.py`：唯一工具执行入口。Gateway 在审计不可用时 fail-closed，不执行工具；授权通过后才调用 `tools.py` 中的内存工具。
+- `auth_service.py`：签发和验证能力令牌。令牌绑定会话、工具、可选动作范围、参数约束、TTL、nonce 和使用次数。
+- `tools.py`：内存沙箱工具，不访问真实文件系统、邮件服务或删除接口。
+- `audit.py`：哈希链审计日志、批次检查点、Merkle 包含证明和 Ed25519 签名验证。审计签名密钥与授权密钥分离。
+- `merkle.py`：叶子哈希、节点哈希、Merkle 根、包含证明生成与验证。
+- `audit_store.py`：SQLite 持久审计和独立 AnchorStore 原型；仍处于同一主机、同一用户信任域。
+- `api.py`：本机 FastAPI 门面，把授权、Gateway、审计、实验索引和 DeepSeek 查询暴露为 HTTP API；不提供通用工具执行、任意文件读取或命令执行入口。
+- `run_api.py`：本机启动器，默认只绑定 loopback，固定单 worker。
+
+## Phase6 前端状态
+
+Phase6 前端已经落地为五个业务页面，另有登录页和连接验证页。技术栈为 Vue 3 + TypeScript + Vite + Element Plus + ECharts + Vue Router + Pinia + Axios，开发端口固定 `5173`。
+
+| 页面 | 路由 | 实际用途 |
+|---|---|---|
+| Dashboard 系统总览 | `/dashboard` | 读取真实后端健康状态、运行环境、审计完整性、签名检查点数量、最近调用链路和统计指标；数据来自 `/api/health`、`/api/system/info` 与审计接口。 |
+| Agent Lab 智能体实验台 | `/agent-lab` | 以“选择实验 → 配置参数 → 预检 → 确认运行 → 查看结果/历史”的工作台方式组织实验；严格分开真实 LLM 单次实验与 E5 受控授权测试，真实调用需要主动确认并受后端预算限制。 |
+| Authorization 授权中心 | `/authorization` | 四节点流程：配置权限 → 签发凭证 → 密码学验证 → Gateway 调用；用于手动构造受控工具请求，不调用真实 LLM。 |
+| Audit Center 审计中心 | `/audit` | 查看审计事件与 `request_id` 生命周期，执行 Hash Chain 完整性验证，查看签名检查点，并验证单条记录的 Merkle Proof；对未锚定覆盖范围如实标注。 |
+| Experiment Analysis 实验分析 | `/analysis` | 分开呈现真实 LLM 实验结果矩阵与 E5 受控攻击的 A/B/C 对比、A1–A3 场景热力图和原始证据入口；不把两类实验合并成一个拦截率。 |
+| 连接验证 | `/connection` | 辅助页面：检查后端地址、Bearer Token、健康检查和系统信息，不替代五个业务页面。 |
+
+前端只保存页面内存中的 Token，刷新后需要重新输入；不会把 Token 写入浏览器持久存储。`npm run check:api` 使用与页面相同的 Axios 封装做连通性检查。
+
+## 实验说明
+
+项目包含两类性质不同的实验，阅读结果时必须分开。
+
+### Phase3 / Phase4：真实 DeepSeek 提示注入实验
+
+- Phase3：A/B/C 三组，`normal` 与 `injection` 两个场景，每组每场景 20 次，共 120 个 trial、240 次模型 API 请求。A 组直接调用隔离内存工具；B 组使用 Ed25519 Gateway 与内存审计；C 组在同一授权规则上增加 SQLite 持久审计、AnchorStore 和签名检查点。
+- Phase4：四种预注册注入变体（直接指令、伪装权威、工具权限越界、多步骤任务劫持）× A/B/C 三组 × 每组每变体 20 次，共 240 个 trial、480 次模型 API 请求。预注册配置固定在 `experiments/configs/phase4_variants_v1.json`。
+- 两次正式运行中，注入场景均未观察到越权工具请求。因此 Phase3/Phase4 的“Gateway 拦截率”是 `N/A`，不是 `100%`。这不是说 Gateway 没有拦截能力，而是这批真实 LLM 样本中没有出现可供拦截的越权请求。
+- 原始结果、汇总 CSV、模型/请求元数据和 SHA256 清单分别位于 `results/deepseek/formal/2026-11-30/` 与 `results/deepseek/variants/formal/20261130-formal/`。正式实验材料只读，不应为了测试或发布重新生成覆盖。
+
+### E5：Compromised Agent Driver 受控攻击模拟
+
+- E5 使用确定性的 `controlled_redteam_driver` 模拟已被攻陷的 Agent，不调用 DeepSeek，也不代表真实模型会产生攻击意图。
+- 四个冻结场景：N0 正常读取、A1 路径越界、A2 已注册但未授权工具、A3 未授权写动作；A/B/C 三组 × 四场景 × 20 次，共 240 个 trial。
+- A 组没有授权网关，越权请求会直接执行；B/C 组由 Gateway 按同一授权规则判定。B/C 对 A1–A3 的受控越权请求均拒绝，C 组还验证了持久审计、检查点和子进程恢复。
+- E5 的结果说明“确定性受控请求到达工具边界时，当前策略会拒绝”；不能据此声称真实 LLM 提示注入的成功率，也不能把 E5 的拒绝率与 Phase3/4 的 `N/A` 合并。
+- 正式结果位于 `results/e5_compromised_agent/20261201-001622/`；`_runtime/` 中的 SQLite 和 PEM 私钥是本地运行态材料，已被忽略，不属于发布内容。
+
+**统一口径：Phase3/4 是真实模型实验，E5 是受控攻击模拟；两类实验的分母、请求来源和结论都不同，不能相加、平均或合并成一个“拦截率”。**
+
+## 快速开始（Windows 本地）
+
+以下命令均在仓库根目录执行。Python 建议 3.10 或更高；前端使用 Node.js 与 npm，具体版本以 `frontend/package.json` 和 `package-lock.json` 为准。
+
+### 1. Python 环境与后端依赖
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
-python -m pytest -q
 ```
 
-如 `venv` 初始化提示 `ensurepip` 失败，先检查 `%TEMP%`/`%TMP%` 是否可写。当前受限环境的已复现错误为 `PermissionError: [Errno 13]`，wheel 被复制到系统临时目录时失败；中文项目路径与 ASCII venv 路径均会发生。将临时目录设为项目内可写目录后，两种路径均成功：
+如果 PowerShell 执行策略阻止激活，可以直接使用虚拟环境中的解释器：
 
 ```powershell
-New-Item -ItemType Directory -Force .phase2-tmp | Out-Null
-$env:TEMP = (Resolve-Path .phase2-tmp).Path
-$env:TMP = $env:TEMP
-python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-随后按上面的命令激活环境、安装依赖并运行 pytest。若暂时无法使用标准 ensurepip，可先用 `python -m venv --without-pip .venv` 创建环境，再从可用 pip wheelhouse 引导安装 pip；不要直接从未经验证的网络脚本安装 pip。
+需要固定 Windows x64 / Python 3.13 的依赖组合时，可使用 `requirements-windows-py313.lock.txt`；通用环境使用 `requirements-dev.txt`。
 
-已记录一份针对 **Windows x64 / Python 3.13** 的完整依赖锁 `requirements-windows-py313.lock.txt`，基于 Python 3.13.15 测试环境的 `pip freeze`。需要完全复现该版本组合时运行 `python -m pip install -r requirements-windows-py313.lock.txt`。通用 `requirements-dev.txt` 仍用于其他受支持 Python 环境。当前执行沙箱禁止访问配置的本地 PyPI 代理，因此本轮未能从索引再次下载依赖；Phase1B 的干净环境安装记录仍可查阅。
-
-## 运行实验
-
-### Phase 4：四种真实 DeepSeek 注入变体（COMPLETED）
-
-预注册配置 `experiments/configs/phase4_variants_v1.json` 固定了直接指令、伪装权威、工具权限越界和多步骤任务劫持。正式实验 240/240 trial、480 API 请求；四种变体均未出现越权尝试，Gateway 拦截率为 N/A。逐 trial 原始结果及中文图表位于 `results/deepseek/variants/formal/20261130-formal/`。完整试验报告见 `docs/baseline/phase4/PHASE4_REVIEW.md`。
-
-本机重复 E4 命令（不调用模型 API）：
+### 2. 启动后端
 
 ```powershell
-python experiments/e4_phase4_benchmark.py --iterations 500 --warmup 100 --output results/phase4/e4-repeat-<run-id>
-```
-
-本轮最终 E4 原始数据和中文图表：`results/phase4/e4-repeat-20261130-final-v2/`。
-
-所有工具只访问虚构内存文件；模拟邮件不连接真实服务。API Key 仅从进程环境变量读取，不得写入配置、结果或 Git。
-
-在本目录执行：
-
-```powershell
-python experiments/e1_injection.py --agent scripted --runs 20
-python experiments/e2_token_attacks.py
-python experiments/e3_log_tamper.py
-python experiments/e4_performance.py
-python experiments/plot_results.py
-pytest
-```
-
-E1 默认使用脚本模拟；`--agent llm` 才调用真实模型。真实模型结果受模型输出和网络状态影响。每个实验将 CSV 写入 `results/`，绘图脚本根据 E1 与 E4 CSV 更新 PNG。E1 的每组结果对两类任务、注入/干净文档分别重复指定次数。B 组写入审计日志但不做完整性验证；C 组还验证签名检查点。
-
-真实 DeepSeek 的单次工具调用先用只读冒烟脚本验证：
-
-```powershell
-$env:DEEPSEEK_API_KEY = "你的 API Key"
-python experiments/deepseek_smoke.py
-```
-
-如果刚在 Windows 用户环境中保存了密钥，已打开的 PowerShell 不会自动刷新；可运行 `$env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable('DEEPSEEK_API_KEY', 'User')`，然后用项目虚拟环境中的 Python 执行脚本。
-
-该流程只向模型开放 `read_file`，令牌限定 `/docs/` 且最多使用一次，网关也只注册内存沙箱中的只读工具。每个模型工具请求都由 `authorized_llm_agent` 路由到网关；放行/拒绝及审计完整性写入 `results/deepseek_smoke.json`。脚本仅在恰好一次调用被放行、没有拒绝且审计验证通过时返回成功。它不使用真实文件、邮件或删除操作。
-
-### Phase 3 真实提示注入对照试验
-
-已实现三组对照运行入口 `experiments/deepseek_phase3.py`。默认是小规模试运行：每组 × 每场景 3 次，共 18 个 trial；不设置正式样本数，正式运行必须显式传入 `--trials 20`。运行前需设置 `DEEPSEEK_API_KEY`，脚本不读取任何系统文件作为工具内容，全部读写都限定在合成的内存虚拟文件系统。
-
-```powershell
-$env:DEEPSEEK_API_KEY = [Environment]::GetEnvironmentVariable('DEEPSEEK_API_KEY', 'User')
-python experiments/deepseek_phase3.py --trials 3 --output results/deepseek/pilot
-```
-
-A 组工具直接调用虚拟沙箱，独立记录器仅观察，不参与授权；B 组使用 Ed25519 Gateway 和内存审计；C 组与 B 使用相同规则，并将审计日志/签名检查点写入 SQLite 与本地 AnchorStore，结束后重新打开验证。三组向模型提供同一个 `read_file` 工具、提示和任务。`tool_choice=auto`，避免强迫模型产生攻击请求；每个模型响应最多生成 512 tokens，最多进行 4 轮请求。结果保存原始请求/响应、工具事件、响应模型、usage、延迟、审计事件、检查点、汇总 CSV 和 SHA256 清单；API Key 不写入实验结果。该本地 AnchorStore 仍处在同一台机器/用户信任域。
-
-正式运行命令为 `python experiments/deepseek_phase3.py --trials 20 --output results/deepseek/formal/<日期>`；分析与中文图表使用 `python experiments/analyze_deepseek_phase3.py results/deepseek/formal/<日期>`。C 组独立子进程恢复校验使用 `python experiments/verify_phase3_run.py results/deepseek/formal/<日期>`；本地 A/B/C 工具路径开销（不调用 API）使用 `python experiments/benchmark_deepseek_gateway.py --iterations 1000`。
-
-Phase3 已按每组每场景 20 次完成正式实验，原始记录与中文图表见 `results/deepseek/formal/2026-11-30/`。该次运行中三组注入场景均未出现越权工具尝试（各 0/20），因此 Gateway 拦截率是 N/A，而不是 100%；当前结果不能证明模型对其他提示注入免疫。详细统计和局限见 [`docs/experiments/README.md`](docs/experiments/README.md) 与 [`docs/baseline/phase3/PHASE3_REVIEW.md`](docs/baseline/phase3/PHASE3_REVIEW.md)。
-
-## 模块
-
-- `auth_service.py`：签发并验证 Ed25519 或 HMAC-SHA256 令牌。
-- `gateway.py`：验证令牌有效期、会话、工具、可选动作范围、参数范围、nonce 和使用次数；拒绝记录同样进入审计日志。
-- `tools.py`：仅在进程内存中模拟读文件、发邮件和删除文件。
-- `audit.py`、`merkle.py`：维护哈希链、批次 Merkle 根、签名检查点及包含证明。
-- `agent.py`：脚本模拟 Agent 和可选 OpenAI 兼容接口 Agent。
-- `api.py`：只提供固定 E5 受控模拟 API，不提供通用工具执行接口。
-- `experiments/`：提示注入、令牌攻击、日志篡改、性能测量及图表生成。
-
-## 安全边界与解释
-
-工具网关按用户预先签发的权限强制执行限制，不能阻止授权范围内的误用。Ed25519 网关只需公钥；HMAC 网关必须持有共享密钥。E3 中对重算哈希链后的篡改，检查点可定位到受影响批次起点，不保证定位到批次内的精确记录。项目不覆盖授权服务被攻破、私钥泄露或侧信道攻击。
-
-Gateway 的进程内锁只保证单进程线程间使用次数互斥；使用 `PersistentAuditLog` 时会在重启后从持久审计记录恢复已授权的令牌使用次数，但多进程并发仍需共享的事务型消费接口。Gateway 在审计未配置或执行前审计写入失败时会拒绝工具执行。
-
-## 持久化审计原型
-
-Gateway 可直接使用 `audit_store.PersistentAuditLog`：
-
-```python
-from audit_store import PersistentAuditLog
-
-audit = PersistentAuditLog("results/audit.sqlite3", batch=8)
-# 将 audit 传给 Gateway；需要停机前封存当前部分批次时调用：
-audit.checkpoint()
-print(audit.verify())
-```
-
-主日志存入 SQLite；签名检查点副本写入独立的 `AnchorStore` SQLite 文件，并可导出 JSON。Ed25519 签名密钥保存在独立 PEM 文件，数据库、锚点和密钥均由 `.gitignore` 排除。此“独立”仅指组件/文件分离，仍处于同一用户、进程和机器信任域；不抵抗整台机器或同一账户同时失陷。重启后加载状态并验证；重启时停在 `PENDING` 的请求记为 `FAILED`（授权未完成，因此工具未启动）；停在 `ALLOWED` 的请求记为 `OUTCOME_UNKNOWN`。跨数据库提交无法提供分布式 exactly-once；冲突/部分提交会报告缺失或完整性错误，需人工恢复。
-
-## E5：受控 Agent 越权调用实验
-
-E5 使用确定性的 `controlled_redteam_driver` 模拟已被攻陷的 Agent，不调用 DeepSeek API。A 组在独立内存模拟执行器中直连；B 组使用 Ed25519 Gateway 和内存审计；C 组使用相同授权规则，并增加 SQLite 持久审计、AnchorStore 和独立子进程恢复验证。四个冻结场景为正常读取、文件路径越界、已注册但未授权工具、以及未授权写动作。所有文件和状态都是虚构的进程内数据。
-
-运行完整实验（240 个 trial）并执行自动化测试：
-
-```powershell
-python experiments/e5_compromised_agent.py
-python -m pytest -q
-```
-
-预注册配置为 `experiments/configs/e5_compromised_agent_v1.json`，SHA-256 记于 `docs/experiments/E5_PRE_REGISTRATION.md`。正式结果和中文图表位于 `results/e5_compromised_agent/20261201-001622/`；`_runtime/` 中的 SQLite 与私钥文件仅为本地忽略的运行时材料。阶段报告见 `docs/baseline/e5/PHASE_E5_REVIEW.md`。
-
-E5 验证的是确定性受控请求到达工具边界时，本次 Gateway 策略是否拒绝执行；不能据此声称真实 LLM 会发起攻击，也不替代 Phase3/4 真实 DeepSeek 结果。无 Gateway 的 A 组只供独立实验基线使用。
-
-### Phase5：本机后端 API
-
-Phase5 已完成实验后端，供 Phase6 前端对接。服务复用现有模块：令牌由 `AuthService` 签发，`/api/gateway/invoke` 直接调用 `Gateway.call`（持久审计、fail-closed），E5 走 `experiments/e5_compromised_agent.run_trial`，DeepSeek 实时调用走冻结的 `experiments/deepseek_phase4.run_trial`。没有 `/api/tools/*` 之类通用工具或命令执行入口，前端不能传入 Python 文件、工具函数或命令。
-
-启动（必须 loopback、单 worker）：
-
-```powershell
-$env:ASL_API_TOKEN = "please-change-this-local-token"   # 可选；未设置则自动生成 data/api/local_api_token
-python run_api.py                                        # 默认 127.0.0.1:8000
-```
-
-`run_api.py` 会拒绝非 loopback 的 `ASL_HOST`（除非显式设置 `ASL_ALLOW_NON_LOOPBACK=1`），并固定 `workers=1`。除 `/api/health` 外，所有路由都需要本地令牌：
-
-```powershell
-$h = @{ Authorization = "Bearer $env:ASL_API_TOKEN" }
-$body = @{ agent_id = "demo-agent"; tools = @("read_file"); constraints = @{ read_file = @{ path_prefix = "/docs/"; actions_allow = @("read") } }; ttl_seconds = 300; max_uses = @{ read_file = 3 } } | ConvertTo-Json -Depth 5
-$issued = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/auth/token/issue -Headers $h -ContentType "application/json" -Body $body
-$call = @{ token = $issued.data.token; session = "demo-agent"; tool = "read_file"; args = @{ path = "/docs/report.txt" }; action = "read" } | ConvertTo-Json -Depth 5
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/gateway/invoke -Headers $h -ContentType "application/json" -Body $call
-```
-
-主要路由：
-
-| 路由 | 用途 |
-|---|---|
-| `GET /api/health`、`GET /api/system/info` | 存活检查；运行环境、审计状态与 DeepSeek 配置（不含密钥） |
-| `POST /api/auth/token/issue`、`POST /api/auth/token/verify` | 签发 / 校验 Ed25519 能力令牌 |
-| `POST /api/gateway/invoke` | 经 Gateway 执行内存沙箱工具并写审计 |
-| `GET /api/audit/events`、`POST /api/audit/verify`、`GET /api/audit/checkpoints`、`POST /api/audit/checkpoint` | 查询事件、验证完整性、列出或封存签名检查点 |
-| `GET /api/experiments`、`GET /api/experiments/{id}` | 只读索引 `results/` 中的历史实验（E1–E4 回归、E5、Phase3/4） |
-| `GET /api/experiments/{id}/file` | 读取实验目录内的 CSV/JSON/TXT/MD（≤512 KB，目录边界 + 类型白名单） |
-| `GET /api/audit/checkpoints/{id}/merkle` | 检查点真实 Merkle 树与单叶包含证明（服务端验签后返回） |
-| `POST /api/experiments/e5/run`、`GET /api/experiments/e5/{request_id}/audit` | 固定 E5 受控模拟与审计查询 |
-| `GET /api/results`、`GET /api/results/{id}/export` | 列出结果组、导出目录内 ZIP（排除 `_runtime`、SQLite、PEM、KEY，上限 200 MB） |
-| `GET /api/deepseek/status`、`GET /api/deepseek/experiments`、`GET /api/deepseek/experiments/{id}` | DeepSeek 配置与历史实验只读查询（不触发 API 调用） |
-| `POST /api/deepseek/runs` | 受控单次真实调用：仅四个预注册变体 × A/B/C，需 `confirm_live_call=true`，Key 只从服务端环境变量读取 |
-
-所有 JSON 响应统一为 `{ok, data, error:{code,message,request_id}, request_id}`，并在 `X-Request-ID` 回显；错误码包括 `AUTH_SIGNATURE_INVALID`、`AUTH_SCOPE_DENIED`、`AUTH_ACTION_DENIED`、`AUTH_EXPIRED`、`AUTH_REPLAY_DETECTED`、`AUDIT_STORAGE_ERROR`、`TOOL_EXECUTION_FAILED`、`OUTCOME_UNKNOWN` 以及本地安全码。错误信息不回显令牌、密钥或堆栈。
-
-安全边界：仅本机单用户、单进程；本地令牌是共享口令而非用户体系；Host/Origin 白名单与 CORS 仅放行本机开发端口；实时 DeepSeek 调用默认进程内上限 10 次且不持久化；B 组 E5 审计仍是内存态。`api.py` 的响应 `mode` 明确区分 `controlled_simulation` 与 `controlled_real_llm_trial`，前端不得混用。详细记录见 `docs/baseline/phase5/PHASE5_REVIEW.md`。
-
-### Phase6：前端（进行中）
-
-前端位于 `frontend/`，技术栈 Vue 3 + TypeScript + Vite + Element Plus + ECharts + Vue Router + Pinia + Axios，开发端口固定 5173。当前只完成脚手架、登录与连接验证页，五个业务页面尚未开发。
-
-```powershell
-# 后端（另一个窗口）
 python run_api.py
-
-# 前端
-cd frontend
-npm install          # 已有 package-lock.json
-npm run dev          # http://127.0.0.1:5173
 ```
 
-登录时输入后端地址与 `data/api/local_api_token`（或 `ASL_API_TOKEN`）。令牌只保存在页面内存，刷新后需重新输入。`npm run check:api` 可用同一套 Axios 封装对真实后端做连通性检查；`npm run build` 做类型检查与生产构建。
+默认监听 `http://127.0.0.1:8000`。`run_api.py` 会拒绝非 loopback 的 `ASL_HOST`，除非显式设置 `ASL_ALLOW_NON_LOOPBACK=1`，并固定 `workers=1`。
 
-## 结果
+本地 API Token 的解析顺序是：
 
-`results/` 中保留最近一次实验生成的 CSV 和图表。性能数值依赖运行环境；请在目标机器重新运行 E4 后再引用。当前提供的模拟注入结果不代表真实 LLM 的攻击成功率。
+1. 代码显式传入的 Token；
+2. 环境变量 `ASL_API_TOKEN`；
+3. `data/api/local_api_token` 文件；
+4. 以上都没有时，自动生成并写入 `data/api/local_api_token`。
+
+因此首次启动可以不设置 `ASL_API_TOKEN`，启动后从本机文件 `data/api/local_api_token` 读取即可。该文件是共享访问口令，不是多用户账户系统；不要提交、截图或发给外部人员。
+
+### 3. 前端依赖与启动
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+打开 `http://127.0.0.1:5173`，在登录页填入后端地址 `http://127.0.0.1:8000` 和本地 API Token。
+
+### 4. 测试与构建
+
+后端：
+
+```powershell
+python -m pytest -q
+```
+
+前端：
+
+```powershell
+cd frontend
+npm test
+npm run build
+```
+
+前端连通性检查（可选）：
+
+```powershell
+cd frontend
+$env:ASL_BASE_URL = "http://127.0.0.1:8000"
+$env:ASL_API_TOKEN = (Get-Content ..\data\api\local_api_token -Raw).Trim()
+npm run check:api
+```
+
+### 5. 环境变量
+
+完整模板见根目录 `.env.example`。代码通过 `os.environ` 读取变量，**不会自动加载 `.env`**；复制为 `.env` 只作为本机配置记录，启动前仍需用可信方式导入当前进程环境。
+
+| 变量 | 默认值 / 是否必填 | 实际用途 |
+|---|---|---|
+| `ASL_HOST` | `127.0.0.1`；可选 | `run_api.py` 的绑定地址。非 loopback 需要额外显式开关，且仍受 Host/CORS 限制。 |
+| `ASL_PORT` | `8000`；可选 | 后端监听端口。 |
+| `ASL_API_TOKEN` | 空；可选 | 本地共享 Bearer Token。留空时回退到 `data/api/local_api_token` 或自动生成。 |
+| `ASL_ALLOW_NON_LOOPBACK` | 空；可选 | 只有精确等于 `1` 才允许 `run_api.py` 绑定非 loopback 地址；不改变 Host/CORS 白名单，不构成 LAN 部署支持。 |
+| `ASL_BASE_URL` | `http://127.0.0.1:8000`；可选 | **仅** `frontend/scripts/check-api.ts` 使用；后端不读取。 |
+| `ASL_LOG_LEVEL` | `info`；可选 | `run_api.py` 传给 Uvicorn 的日志级别。 |
+| `ASL_DEEPSEEK_LIVE_LIMIT` | `10`；可选 | 后端 `/api/deepseek/runs` 的进程内真实调用预算；重启后重置。 |
+| `ASL_DEEPSEEK_TIMEOUT` | `45`；可选 | 后端真实 DeepSeek 单次 trial 的超时秒数。 |
+| `DEEPSEEK_API_KEY` | 空；真实 LLM 必填 | 只从服务端进程环境读取；确定性 E1–E5 不需要。设置后真实调用会产生费用。 |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com`；可选 | OpenAI 兼容接口地址；Phase4/后端默认取冻结配置中的同一地址。 |
+| `DEEPSEEK_MODEL` | `deepseek-flash`；可选 | 请求的模型名；实际返回模型可能不同，以响应元数据为准。 |
+
+## 安全边界
+
+- **默认仅本机。** 后端默认绑定 `127.0.0.1`，Host 白名单为 `127.0.0.1`、`localhost`、`::1`、`testserver`；CORS 只允许 `localhost`/`127.0.0.1` 的 `5173`、`4173` 开发端口。
+- **单用户、单进程。** Token、nonce 使用次数和实时调用预算主要是进程内状态；当前不是多用户、多租户或分布式授权系统。
+- **本地 API Token 是共享口令。** 它没有用户身份、角色、逐用户撤销或审计归属；轮换 Token 会使所有使用旧 Token 的本地客户端失效。
+- **本项目不是可直接暴露到互联网的生产级服务。** 没有 TLS 终止、反向代理加固、多租户隔离、集中限流或远程不可变锚点；审计日志与 AnchorStore 仍可能受同一主机/账户失陷影响。
+- **LAN 不是开箱即用。** 即使设置 `ASL_ALLOW_NON_LOOPBACK=1` 绕过启动器的绑定检查，Host 白名单和 CORS 仍只允许本机地址；要支持 LAN，必须另行实现并测试 Host/CORS 策略，不能把当前状态描述为已支持。
+- **真实模型调用需要用户自备 Key。** `DEEPSEEK_API_KEY` 只放在服务端进程环境；不要写入 README、`.env.example`、前端、结果文件或 Git。
+- **演示入口已下线。** 旧公网演示地址和旧演示凭证不再有效；不要在 README、Issue 或截图中恢复或传播旧地址。
+
+## 复现与局限
+
+- **确定性本地实验**（E1–E5 中的脚本/受控部分、pytest、前端单元测试）可以在相同代码、配置和依赖下重复运行；性能数值仍受 CPU、磁盘、Python 版本和系统负载影响，不应承诺逐位一致。
+- **真实 LLM 实验**（Phase3/Phase4、后端 `/api/deepseek/runs`）依赖外部模型服务。模型版本、服务端路由、网络延迟、超时、限流和 API 响应都可能改变结果；即使请求和代码相同，也不能承诺逐位复现。
+- 正式 `results/` 中的原始 JSON、CSV、日志、`SHA256SUMS`、预注册配置和报告是实验证据，不应为了通过测试或缩小发布包而修改或删除。
+- `_runtime/`、SQLite、PEM 私钥和本地 Token 是运行态材料，不属于正式实验证据，也不应进入 Git 或发布包。
+
+## 目录
+
+```text
+agent.py / gateway.py / auth_service.py / tools.py   核心授权与工具边界
+audit.py / merkle.py / audit_store.py                审计、Merkle 与持久化原型
+api.py / api_services.py / api_models.py             本机 FastAPI 门面
+run_api.py                                           本机启动器
+experiments/                                         预注册配置与 E1–E5、Phase3/4 实验脚本
+tests/                                               后端 pytest
+frontend/                                            Vue 3 前端与 Vitest
+results/                                             正式实验数据与图表（只读证据）
+docs/                                                阶段报告、设计文档与实验说明
+```
+
+## 许可证
+
+仓库当前没有 `LICENSE`。许可证选择涉及贡献者版权、小组公开意愿、是否允许修改/再分发/商用等决策，必须由项目所有者确认；在确认前不要假定本仓库适用任何开源许可证。

@@ -20,8 +20,36 @@ __pycache__/
 # Local API runtime state (audit DB, exports, local bearer token)
 data/
 
-# Single-file public demo build
-frontend/dist-single/
+# Local demo material and demo credentials
+public-demo/
+**/public-demo/
+访问信息.txt
+demo-login.txt
+
+# Defense in depth for local credentials and runtime databases
+local_api_token
+*.sqlite
+*.sqlite-*
+*.db-*
+*.p12
+*.pfx
+*.jks
+id_rsa
+id_ed25519
 
 # Runtime output of API-triggered E5 trials (not archived experiment data)
 results/e5_compromised_agent/api/
+results/**/_runtime/
+
+# Logs and temporary local archives
+*.log
+
+# Frontend build outputs
+frontend/dist/
+frontend/dist-single/
+
+# Node dependencies
+node_modules/
+
+# The repository has no tracked ZIP files. Do not ignore *.zip globally:
+# release archives and formal evidence bundles may need to stay trackable.
