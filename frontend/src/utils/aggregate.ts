@@ -4,12 +4,13 @@ export type DenyClass =
   | 'replay'
   | 'scope'
   | 'action'
+  | 'tool'
   | 'signature'
   | 'expired'
   | 'audit'
   | 'other'
 
-/** Map the Gateway rejection text onto the categories shown on the dashboard. */
+/** Map the Gateway rejection text onto mutually exclusive dashboard categories. */
 export function classifyDeny(reason: string | null | undefined): DenyClass {
   const text = (reason || '').toLowerCase()
   if (!text) return 'other'
@@ -17,17 +18,33 @@ export function classifyDeny(reason: string | null | undefined): DenyClass {
   if (text.includes('audit')) return 'audit'
   if (text.includes('signature') || text.includes('malformed')) return 'signature'
   if (text.includes('expired')) return 'expired'
-  if (text.includes('out of scope') || text.includes('scope')) return 'scope'
-  if (text.includes('not allowed') || text.includes('action')) return 'action'
+  if (text.includes('tool not allowed')) return 'tool'
+  if (text.includes('action')) return 'action'
+  if (text.includes('out of scope') || text.includes('scope')
+      || text.includes('recipient')) return 'scope'
   return 'other'
+}
+
+export interface DenyBreakdown {
+  scope: number
+  action: number
+  tool: number
+  replay: number
+  signature: number
+  expired: number
+  audit: number
+  other: number
 }
 
 export interface DashboardMetrics {
   requestCount: number
   executedCount: number
+  deniedCount: number
   unauthorizedBlocked: number
   replayBlocked: number
+  signatureBlocked: number
   otherDenied: number
+  denyBreakdown: DenyBreakdown
 }
 
 export type EventStage =
@@ -97,25 +114,71 @@ export function groupByRequest(events: AuditEvent[]): Map<string, AuditEvent[]> 
 
 export function computeMetrics(events: AuditEvent[]): DashboardMetrics {
   const groups = groupByRequest(events)
+  const denyBreakdown: DenyBreakdown = {
+    scope: 0, action: 0, tool: 0, replay: 0,
+    signature: 0, expired: 0, audit: 0, other: 0
+  }
   let executedCount = 0
-  let unauthorizedBlocked = 0
-  let replayBlocked = 0
-  let otherDenied = 0
+  let deniedCount = 0
   for (const group of groups.values()) {
     if (group.some((event) => event.execution_status === 'EXECUTED')) executedCount += 1
-    const denyClasses = group
-      .filter((event) => event.decision === 'deny')
-      .map((event) => classifyDeny(event.reason))
-    if (denyClasses.includes('replay')) replayBlocked += 1
-    if (denyClasses.includes('scope') || denyClasses.includes('action')) unauthorizedBlocked += 1
-    if (denyClasses.some((value) => !['replay', 'scope', 'action'].includes(value))) otherDenied += 1
   }
+  // Denials are decision records: count each persisted deny event exactly once so
+  // the category total always reconciles with "拒绝决策".
+  for (const event of events) {
+    if (event.decision !== 'deny') continue
+    deniedCount += 1
+    denyBreakdown[classifyDeny(event.reason)] += 1
+  }
+  const unauthorizedBlocked =
+    denyBreakdown.scope + denyBreakdown.action + denyBreakdown.tool
   return {
     requestCount: groups.size,
     executedCount,
+    deniedCount,
     unauthorizedBlocked,
-    replayBlocked,
-    otherDenied
+    replayBlocked: denyBreakdown.replay,
+    signatureBlocked: denyBreakdown.signature,
+    otherDenied: denyBreakdown.expired + denyBreakdown.audit + denyBreakdown.other,
+    denyBreakdown
+  }
+}
+
+export interface RequestFlow {
+  requestId: string
+  gateway: 'pass' | 'deny' | 'pending'
+  tool: 'executed' | 'blocked' | 'failed' | 'unknown' | 'pending'
+  audit: 'recorded'
+  reason: string | null
+}
+
+/** Derive the four-node strip from the newest real request in the current window. */
+export function latestRequestFlow(events: AuditEvent[]): RequestFlow | null {
+  if (!events.length) return null
+  const latest = events.reduce((top, event) => (event.seq > top.seq ? event : top), events[0])
+  if (!latest.request_id) return null
+  const group = events
+    .filter((event) => event.request_id === latest.request_id)
+    .sort((a, b) => a.seq - b.seq)
+  const deny = group.find((event) => event.decision === 'deny')
+  const allow = group.find((event) => event.decision === 'allow')
+  const executed = group.find((event) => event.execution_status === 'EXECUTED')
+  const failed = group.find((event) => event.execution_status === 'FAILED')
+  const unknown = group.find((event) => event.execution_status === 'OUTCOME_UNKNOWN')
+  let gateway: RequestFlow['gateway'] = 'pending'
+  if (deny) gateway = 'deny'
+  else if (allow) gateway = 'pass'
+  let tool: RequestFlow['tool'] = 'pending'
+  if (executed) tool = 'executed'
+  else if (failed) tool = 'failed'
+  else if (unknown) tool = 'unknown'
+  else if (deny) tool = 'blocked'
+  return {
+    requestId: latest.request_id,
+    gateway,
+    tool,
+    audit: 'recorded',
+    reason: deny?.reason || failed?.reason || null
   }
 }
 

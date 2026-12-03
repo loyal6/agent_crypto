@@ -3,12 +3,14 @@ import { computed, ref, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import { APP_COMMIT } from '@/utils/build'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const commit = computed(() => auth.system?.git_commit?.slice(0, 7) ?? 'unknown')
+const frontendCommit = APP_COMMIT
+const backendCommit = computed(() => auth.system?.git_commit?.slice(0, 7) ?? '未知')
 const active = computed(() => (route.name as string) || 'dashboard')
 const mobileTarget = ref('dashboard')
 watchEffect(() => {
@@ -72,7 +74,7 @@ function logout(): void {
           <span class="dot" :class="{ ok: auth.connected }" />
           <span>{{ auth.connected ? 'Bearer 已加载' : '未认证' }}</span>
           <el-divider direction="vertical" />
-          <span class="mono">{{ commit }}</span>
+          <span class="mono" title="前端构建提交 / 后端运行提交">FE {{ frontendCommit }} · BE {{ backendCommit }}</span>
           <el-button link type="primary" @click="logout">退出</el-button>
         </div>
       </el-header>

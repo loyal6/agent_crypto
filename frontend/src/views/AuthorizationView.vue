@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElCollapse, ElCollapseItem, ElMessage, ElTooltip } from 'element-plus'
 import DataSourceTag from '@/components/common/DataSourceTag.vue'
 import AuthorizationResult from '@/components/authorization/AuthorizationResult.vue'
@@ -538,6 +539,15 @@ function applyScenario(key: ScenarioKey): void {
   }
   gatewayFormError.value = ''
 }
+
+const route = useRoute()
+
+onMounted(() => {
+  const preset = route.query.preset
+  if (preset !== 'allow' && preset !== 'deny') return
+  applyScenario(preset === 'allow' ? 'normal' : 'scope')
+  ElMessage.info('已加载演示预设；仍需签发、验签并二次确认后才会调用 Gateway')
+})
 
 function openConfirm(): void {
   gatewayFormError.value = ''

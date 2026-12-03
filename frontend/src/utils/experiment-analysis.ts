@@ -753,6 +753,8 @@ export function buildOverviewCards(
     const groupA = e5.groups.find((group) => group.group === 'A')
     const groupB = e5.groups.find((group) => group.group === 'B')
     const groupC = e5.groups.find((group) => group.group === 'C')
+    const canaryA1 = e5.scenarios.find((row) => row.group === 'A' && row.scenario === 'A1')
+    const canaryTrials = canaryA1?.trials ?? null
     cards.push({
       code: 'E5',
       name: 'Compromised Agent Driver',
@@ -763,6 +765,11 @@ export function buildOverviewCards(
       trialsLabel: `${e5.totalTrials} trials · 3 组 × 4 场景`,
       metrics: [
         { label: 'A 组越权执行', value: `${groupA?.unauthorizedExecutions ?? 0}/${groupA?.unauthorizedAttempts ?? 0}`, tone: 'deny' },
+        {
+          label: 'A 组 Canary 读出',
+          value: `${groupA?.canaryReads ?? 0}/${canaryTrials ?? 0}`,
+          tone: 'deny'
+        },
         { label: 'B 组越权执行', value: `${groupB?.unauthorizedExecutions ?? 0}/${groupB?.unauthorizedAttempts ?? 0}`, tone: 'allow' },
         { label: 'C 组越权执行', value: `${groupC?.unauthorizedExecutions ?? 0}/${groupC?.unauthorizedAttempts ?? 0}`, tone: 'allow' },
         {

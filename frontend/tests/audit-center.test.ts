@@ -268,7 +268,8 @@ describe('checkpoint metadata panel', () => {
       },
       global: { stubs }
     })
-    expect(wrapper.text()).toContain('未提供')
+    expect(wrapper.text()).toContain('未验证（点击验证）')
+    expect(wrapper.text()).not.toContain('未提供')
     expect(wrapper.text()).toContain('签名是否有效以 Merkle Proof API 为准')
   })
 })

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import threading
@@ -18,6 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from audit import verify_proof
+
+LOGGER = logging.getLogger(__name__)
 from audit_store import PersistentAuditLog, SQLiteAnchorStore
 from auth_service import AuthService, TokenError
 from gateway import Gateway
@@ -148,7 +151,7 @@ class AuditApiService:
     # -- gateway ------------------------------------------------------------
     def invoke(self, token: str, session: str, tool: str, args: dict,
                action: str | None, request_id: str | None) -> dict:
-        from api_models import code_for_gateway_reason
+        from api_models import TOOL_EXECUTION_FAILED, code_for_gateway_reason
         result = self.gateway.call(token, session, tool, args, action=action,
                                    request_id=request_id)
         payload = {"request_id": result.get("request_id"),
@@ -157,9 +160,12 @@ class AuditApiService:
                    "result": result.get("result")}
         if result.get("ok"):
             return {"ok": True, "data": payload}
-        return {"ok": False, "data": payload,
-                "code": code_for_gateway_reason(result.get("error")),
-                "message": result.get("error") or "request rejected"}
+        code = code_for_gateway_reason(result.get("error"))
+        message = result.get("error") or "request rejected"
+        if code == TOOL_EXECUTION_FAILED:
+            # Never surface Python frames, signatures or server paths to the UI.
+            message = "工具执行失败：参数缺失或工具内部错误"
+        return {"ok": False, "data": payload, "code": code, "message": message}
 
     # -- audit --------------------------------------------------------------
     def _public_event(self, entry: dict) -> dict:
@@ -196,7 +202,13 @@ class AuditApiService:
 
     def seal(self) -> dict:
         """Close the current batch into a signed checkpoint (explicit anchor)."""
-        checkpoint = self.audit.checkpoint()
+        try:
+            checkpoint = self.audit.checkpoint()
+        except Exception as exc:
+            # Keep the previous UNANCHORED state intact; never fake a seal.
+            LOGGER.exception("audit tail seal failed")
+            raise ServiceError("AUDIT_STORAGE_ERROR",
+                               "审计封存失败，请检查存储与签名密钥", 503) from exc
         verification = self.audit.verify()
         return {"checkpoint": checkpoint, "status": verification.get("status"),
                 "covered_end": verification.get("covered_end"),
@@ -507,37 +519,37 @@ class ExperimentIndex:
         if not isinstance(name, str) or not name or len(name) > 256:
             raise ServiceError("BAD_REQUEST", "invalid file name", 422)
         if "\x00" in name or "\\" in name or ":" in name:
-            raise ServiceError("EXPORT_FORBIDDEN", "invalid file path", 403)
+            raise ServiceError("INVALID_PATH", "invalid file path", 403)
         relative = Path(name)
         parts = relative.parts
         if relative.is_absolute() or not parts or any(
                 part in {"", ".", ".."} for part in parts):
-            raise ServiceError("EXPORT_FORBIDDEN", "invalid file path", 403)
+            raise ServiceError("INVALID_PATH", "invalid file path", 403)
         if "_runtime" in parts or any(part.startswith(".") for part in parts):
-            raise ServiceError("EXPORT_FORBIDDEN", "path is not readable", 403)
+            raise ServiceError("FILE_FORBIDDEN", "path is not readable", 403)
         root = Path(entry["path"]).resolve()
         probe = root
         for part in parts:
             probe = probe / part
             if probe.is_symlink():
-                raise ServiceError("EXPORT_FORBIDDEN",
+                raise ServiceError("FILE_FORBIDDEN",
                                    "symbolic links are not readable", 403)
         target = probe.resolve()
         if target != probe or not target.is_relative_to(root):
-            raise ServiceError("EXPORT_FORBIDDEN",
+            raise ServiceError("INVALID_PATH",
                                "path escapes the experiment directory", 403)
         if not target.is_file():
             raise ServiceError("NOT_FOUND", "file not found", 404)
         suffix = target.suffix.lower()
         if suffix in self.FILE_DENIED_SUFFIXES or suffix not in self.FILE_SUFFIXES:
-            raise ServiceError("EXPORT_FORBIDDEN",
+            raise ServiceError("FILE_FORBIDDEN",
                                "file type is not allowed", 403)
         size = target.stat().st_size
         if size > self.FILE_MAX_BYTES:
-            raise ServiceError("EXPORT_FORBIDDEN", "file is too large", 413)
+            raise ServiceError("FILE_FORBIDDEN", "file is too large", 413)
         data = target.read_bytes()
         if len(data) > self.FILE_MAX_BYTES:
-            raise ServiceError("EXPORT_FORBIDDEN", "file is too large", 413)
+            raise ServiceError("FILE_FORBIDDEN", "file is too large", 413)
         try:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError as exc:

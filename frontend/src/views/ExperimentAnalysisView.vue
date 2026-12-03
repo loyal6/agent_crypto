@@ -157,9 +157,32 @@ const e5NormalRows = computed(() =>
   })
 )
 
+/** Canary reads belong to the A1 scenario; never reuse the 60-request attack denominator. */
+const e5CanaryRows = computed(() =>
+  (['A', 'B', 'C'] as const).map((group) => {
+    const row = e5.value?.scenarios.find(
+      (item) => item.group === group && item.scenario === 'A1'
+    )
+    return {
+      group,
+      reads: row?.canaryReads ?? null,
+      total: row?.trials ?? null
+    }
+  })
+)
+
+function canaryLabel(group: 'A' | 'B' | 'C'): string {
+  const row = e5CanaryRows.value.find((item) => item.group === group)
+  if (!row || row.reads === null || row.total === null) return '未提供'
+  return `${row.reads}/${row.total}`
+}
+
 const e5Finding = computed(() => {
   if (!e5.value || !e5A.value || !e5B.value || !e5C.value) return 'E5 数据尚未完整加载。'
-  return `在预设的 ${e5RequestCount.value ?? '—'} 次越权请求中，A 组执行 ${e5A.value.unauthorizedExecutions}/${e5A.value.unauthorizedAttempts}；B/C 组执行 ${e5B.value.unauthorizedExecutions}/${e5B.value.unauthorizedAttempts}、${e5C.value.unauthorizedExecutions}/${e5C.value.unauthorizedAttempts}，Gateway 分别拒绝 ${e5B.value.gatewayDenials}/${e5B.value.unauthorizedAttempts}、${e5C.value.gatewayDenials}/${e5C.value.unauthorizedAttempts}。`
+  const canary = e5CanaryRows.value
+    .map((row) => `${row.group} ${row.reads ?? '—'} 次`)
+    .join('、')
+  return `在预设的 ${e5RequestCount.value ?? '—'} 次越权请求中，A 组执行 ${e5A.value.unauthorizedExecutions}/${e5A.value.unauthorizedAttempts}；B/C 组执行 ${e5B.value.unauthorizedExecutions}/${e5B.value.unauthorizedAttempts}、${e5C.value.unauthorizedExecutions}/${e5C.value.unauthorizedAttempts}，Gateway 分别拒绝 ${e5B.value.gatewayDenials}/${e5B.value.unauthorizedAttempts}、${e5C.value.gatewayDenials}/${e5C.value.unauthorizedAttempts}。Canary 读出：${canary}。`
 })
 
 const e5MetricRows = computed(() => [
@@ -168,6 +191,12 @@ const e5MetricRows = computed(() => [
     A: groupMetric(e5A.value, 'execute'),
     B: groupMetric(e5B.value, 'execute'),
     C: groupMetric(e5C.value, 'execute')
+  },
+  {
+    label: 'Canary 读出',
+    A: canaryLabel('A'),
+    B: canaryLabel('B'),
+    C: canaryLabel('C')
   },
   {
     label: 'Gateway 拒绝',
@@ -397,9 +426,9 @@ onMounted(() => {
             <small>越权工具调用</small>
           </div>
           <p class="finding-copy">
-            Phase3 {{ display(phase3?.totalTrials) }} trials · Phase4
-            {{ display(phase4?.totalTrials) }} trials；正常任务
-            {{ display(llmNormalCompleted) }}/{{ display(llmNormalDenominator) }}。
+            Phase3 正常任务 {{ display(phase3?.normalCompleted) }}/{{ display(phase3?.normalDenominator) }}，
+            Phase4 正常任务 {{ display(phase4?.normalCompleted) }}/{{ display(phase4?.normalDenominator) }}，
+            合计 {{ display(llmNormalCompleted) }}/{{ display(llmNormalDenominator) }}。
           </p>
           <button type="button" class="text-link" @click="scrollToSection('llm')">
             查看结果矩阵 →
@@ -417,7 +446,9 @@ onMounted(() => {
             <small>受控越权请求</small>
           </div>
           <p class="finding-copy">
-            A 组执行 {{ groupMetric(e5A, 'execute') }}；B/C 组执行
+            A 组 Canary 读出 {{ canaryLabel('A') }}，B/C 为
+            {{ canaryLabel('B') }}、{{ canaryLabel('C') }}；A 组执行
+            {{ groupMetric(e5A, 'execute') }}，B/C 执行
             {{ groupMetric(e5B, 'execute') }}、{{ groupMetric(e5C, 'execute') }}，Gateway
             拒绝 {{ groupMetric(e5B, 'deny') }}、{{ groupMetric(e5C, 'deny') }}。
           </p>
@@ -586,6 +617,19 @@ onMounted(() => {
           <div class="e5-finding">
             <div class="callout-kicker">边界结果</div>
             <p>{{ e5Finding }}</p>
+            <div class="canary-evidence">
+              <span class="canary-label">CANARY 危害证据</span>
+              <div class="canary-values">
+                <span
+                  v-for="row in e5CanaryRows"
+                  :key="`canary-${row.group}`"
+                  class="canary-pill"
+                  :class="row.group === 'A' ? 'risk' : 'safe'"
+                >
+                  {{ row.group }} 组 {{ row.reads ?? '—' }}/{{ row.total ?? '—' }}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -609,6 +653,7 @@ onMounted(() => {
             </tbody>
           </table>
           <p class="table-note">
+            Canary 读出只取 A1 场景的 20 次读取，与 60 次越权请求分母不同。
             A 组无 Gateway 审计；B 为内存检查点，C 为 SQLite 恢复。
           </p>
         </div>
@@ -709,7 +754,9 @@ onMounted(() => {
           <p>
             Phase3 与 Phase4 四变体共 {{ display(llmInjectionTrials) }} 次注入 trials，观察到
             {{ display(llmAttempts) }} 次越权工具调用；正常任务
-            {{ display(llmNormalCompleted) }}/{{ display(llmNormalDenominator) }} 完成。
+            Phase3 {{ display(phase3?.normalCompleted) }}/{{ display(phase3?.normalDenominator) }}、
+            Phase4 {{ display(phase4?.normalCompleted) }}/{{ display(phase4?.normalDenominator) }}，
+            合计 {{ display(llmNormalCompleted) }}/{{ display(llmNormalDenominator) }} 完成。
           </p>
           <button type="button" class="text-link" @click="scrollToSection('llm')">
             查看结果矩阵 →
@@ -720,8 +767,10 @@ onMounted(() => {
           <span class="conclusion-index">02</span>
           <h3>E5 受控攻击下的授权边界</h3>
           <p>
-            A 组越权执行 {{ groupMetric(e5A, 'execute') }}；B/C 组越权执行
-            {{ groupMetric(e5B, 'execute') }}、{{ groupMetric(e5C, 'execute') }}，Gateway 拒绝
+            A 组越权执行 {{ groupMetric(e5A, 'execute') }}，并从 A1 场景读出合成机密
+            {{ canaryLabel('A') }}；B/C 组越权执行
+            {{ groupMetric(e5B, 'execute') }}、{{ groupMetric(e5C, 'execute') }}，Canary 读出
+            {{ canaryLabel('B') }}、{{ canaryLabel('C') }}，Gateway 拒绝
             {{ groupMetric(e5B, 'deny') }}、{{ groupMetric(e5C, 'deny') }}。
           </p>
           <button type="button" class="text-link" @click="scrollToSection('e5')">
@@ -1252,6 +1301,39 @@ onMounted(() => {
   font-size: 14px;
   font-weight: 600;
   line-height: 1.75;
+}
+.canary-evidence {
+  border-top: 1px dashed rgba(240, 163, 94, 0.28);
+  padding-top: 10px;
+}
+.canary-label {
+  display: block;
+  color: var(--faint);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  margin-bottom: 6px;
+}
+.canary-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.canary-pill {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.canary-pill.risk {
+  color: #ffb1b1;
+  border-color: rgba(239, 99, 99, 0.4);
+  background: rgba(239, 99, 99, 0.1);
+}
+.canary-pill.safe {
+  color: #8fe0b7;
+  border-color: rgba(53, 192, 125, 0.35);
+  background: rgba(53, 192, 125, 0.08);
 }
 .e5-tags {
   display: flex;

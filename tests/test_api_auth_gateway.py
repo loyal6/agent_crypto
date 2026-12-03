@@ -74,7 +74,7 @@ def test_gateway_denies_action_outside_allowlist(client):
     token = _issue(client)["token"]
     body = _invoke(client, token, tool="delete_file",
                    args={"path": "/docs/report.txt"}, action="delete").json()
-    assert body["error"]["code"] == "AUTH_SCOPE_DENIED"  # tool itself is not granted
+    assert body["error"]["code"] == "AUTH_TOOL_DENIED"  # tool itself is not granted
     token = _issue(client, tools=["read_file", "delete_file"],
                    constraints={"read_file": {"path_prefix": "/docs/",
                                               "actions_allow": ["read"]}},
@@ -115,3 +115,17 @@ def test_gateway_rejects_session_mismatch(client):
     token = _issue(client)["token"]
     body = _invoke(client, token, session="someone-else").json()
     assert body["error"]["code"] == "AUTH_SCOPE_DENIED"
+
+
+def test_tool_failure_is_audited_but_not_leaked(client):
+    token = _issue(client, tools=["send_email"],
+                   constraints={"send_email": {"to_allow": ["me@school.edu"],
+                                               "actions_allow": ["send"]}},
+                   max_uses={"send_email": 1})["token"]
+    body = _invoke(client, token, tool="send_email",
+                   args={"to": "me@school.edu"}, action="send").json()
+    assert body["ok"] is False
+    assert body["data"]["execution_status"] == "FAILED"
+    assert body["error"]["code"] == "TOOL_EXECUTION_FAILED"
+    assert "Sandbox" not in body["error"]["message"]
+    assert "positional" not in body["error"]["message"]

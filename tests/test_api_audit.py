@@ -45,6 +45,24 @@ def test_audit_verify_and_sealed_checkpoint(client):
     assert listing["checkpoints"][-1]["end"] == verification["total"]
 
 
+def test_seal_failure_keeps_the_previous_state(client, app, monkeypatch):
+    before = client.post("/api/audit/verify", json={}).json()["data"]
+
+    def boom():
+        raise RuntimeError("disk full at /private/audit.sqlite3")
+
+    monkeypatch.setattr(app.state.audit_service.audit, "checkpoint", boom)
+    response = client.post("/api/audit/checkpoint")
+    assert response.status_code == 503
+    body = response.json()
+    assert body["error"]["code"] == "AUDIT_STORAGE_ERROR"
+    assert "disk full" not in response.text
+
+    after = client.post("/api/audit/verify", json={}).json()["data"]
+    assert after["status"] == before["status"]
+    assert after["covered_end"] == before["covered_end"]
+
+
 def test_audit_verify_reports_unanchored_tail(client):
     for _ in range(3):
         _issue_and_invoke(client)

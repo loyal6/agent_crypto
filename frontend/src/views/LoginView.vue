@@ -38,18 +38,18 @@ async function submit(): Promise<void> {
       <p>签名能力令牌 · Gateway 强制授权 · 可验证审计</p>
       <ul>
         <li>令牌仅保存在当前页面内存，刷新后需重新输入</li>
-        <li>演示后端通过同源代理访问</li>
-        <li>受保护接口全部走 Bearer Token</li>
+        <li>当前连接：{{ baseUrl }}</li>
+        <li>登录后进入系统总览，可从侧边导航进入 Agent Lab、授权中心、审计中心和实验分析</li>
       </ul>
     </div>
 
     <el-card class="login-card" shadow="never">
       <template #header>
-        <div class="card-title">连接演示后端</div>
+        <div class="card-title">连接本地后端</div>
       </template>
       <el-form label-position="top" @submit.prevent="submit">
         <el-form-item label="API Base URL">
-          <el-input v-model="baseUrl" placeholder="https://当前访问域名" />
+          <el-input v-model="baseUrl" placeholder="http://127.0.0.1:8000" />
         </el-form-item>
         <el-form-item label="API Token">
           <el-input
@@ -66,7 +66,8 @@ async function submit(): Promise<void> {
         </el-button>
       </el-form>
       <p class="hint">
-        Token 由管理员私下提供，只保存在当前页面内存，不会写入 localStorage 或构建变量。
+        Token 由管理员私下提供，只保存在当前页面内存，不会写入 localStorage 或构建变量；
+        刷新页面后需要重新认证。
       </p>
     </el-card>
   </div>

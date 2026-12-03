@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 AUTH_SIGNATURE_INVALID = "AUTH_SIGNATURE_INVALID"
 AUTH_SCOPE_DENIED = "AUTH_SCOPE_DENIED"
 AUTH_ACTION_DENIED = "AUTH_ACTION_DENIED"
+AUTH_TOOL_DENIED = "AUTH_TOOL_DENIED"
 AUTH_EXPIRED = "AUTH_EXPIRED"
 AUTH_REPLAY_DETECTED = "AUTH_REPLAY_DETECTED"
 AUDIT_STORAGE_ERROR = "AUDIT_STORAGE_ERROR"
@@ -26,6 +27,8 @@ LOCAL_AUTH_INVALID = "LOCAL_AUTH_INVALID"
 HOST_REJECTED = "HOST_REJECTED"
 ORIGIN_REJECTED = "ORIGIN_REJECTED"
 EXPORT_FORBIDDEN = "EXPORT_FORBIDDEN"
+INVALID_PATH = "INVALID_PATH"
+FILE_FORBIDDEN = "FILE_FORBIDDEN"
 CONFIGURATION_ERROR = "CONFIGURATION_ERROR"
 DEEPSEEK_NOT_CONFIGURED = "DEEPSEEK_NOT_CONFIGURED"
 DEEPSEEK_CALL_FAILED = "DEEPSEEK_CALL_FAILED"
@@ -44,10 +47,14 @@ def code_for_gateway_reason(reason: str | None) -> str:
         return AUTH_EXPIRED
     if "replay" in text or "max_uses" in text:
         return AUTH_REPLAY_DETECTED
-    if "action" in text:
-        return AUTH_ACTION_DENIED
     if "tool error" in text:
         return TOOL_EXECUTION_FAILED
+    # Must run before the generic action/scope checks: "tool not allowed" is a
+    # tool-grant failure, not a path-scope or action failure.
+    if "tool not allowed" in text:
+        return AUTH_TOOL_DENIED
+    if "action" in text:
+        return AUTH_ACTION_DENIED
     return AUTH_SCOPE_DENIED
 
 

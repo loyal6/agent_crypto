@@ -16,6 +16,17 @@ const experiments = ref<ExperimentSummary[]>([])
 const selected = ref<ExperimentDetail | null>(null)
 const detailLoading = ref(false)
 const detailError = ref('')
+const showEmpty = ref(false)
+
+function isEmptyBatch(item: ExperimentSummary): boolean {
+  return item.kind === 'controlled_simulation_api' && item.completed_trials === 0
+}
+
+const visibleItems = computed(() => experiments.value.filter((item) => !isEmptyBatch(item)))
+const emptyItems = computed(() => experiments.value.filter((item) => isEmptyBatch(item)))
+const listItems = computed(() =>
+  showEmpty.value ? [...visibleItems.value, ...emptyItems.value] : visibleItems.value
+)
 
 const kinds = computed(() =>
   props.mode === 'real-llm'
@@ -47,6 +58,7 @@ async function load(): Promise<void> {
   error.value = ''
   selected.value = null
   detailError.value = ''
+  showEmpty.value = false
   try {
     const groups = await Promise.all(kinds.value.map((kind) => fetchExperiments(kind)))
     const merged = groups.flatMap((group) => group.experiments)
@@ -119,11 +131,11 @@ watch(
 
       <div v-if="loading" class="state-line">读取实验索引…</div>
       <div v-else-if="error" class="state-line error">{{ error }}</div>
-      <div v-else-if="!experiments.length" class="state-line">暂无该类历史实验。</div>
+      <div v-else-if="!visibleItems.length && !emptyItems.length" class="state-line">暂无该类历史实验。</div>
 
       <div v-else class="history-list">
         <button
-          v-for="item in experiments"
+          v-for="item in listItems"
           :key="item.experiment_id"
           type="button"
           class="history-row"
@@ -147,6 +159,14 @@ watch(
 
       <p v-if="mode === 'controlled'" class="gap-note">
         `completed_trials=0` 表示索引未统计，不代表批次没有 trial。
+        <button
+          v-if="emptyItems.length"
+          type="button"
+          class="text-button inline-toggle"
+          @click="showEmpty = !showEmpty"
+        >
+          {{ showEmpty ? '收起空批次' : `显示空批次（${emptyItems.length}）` }}
+        </button>
       </p>
 
       <div v-if="detailLoading" class="state-line">读取实验详情…</div>
@@ -307,6 +327,10 @@ p {
 }
 .gap-note {
   color: #e2bd7a;
+  font-size: 10px;
+}
+.inline-toggle {
+  margin-left: 8px;
   font-size: 10px;
 }
 .detail-panel {

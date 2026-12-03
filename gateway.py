@@ -1,4 +1,5 @@
 """Fail-closed tool gateway with process-local atomic use limits and audit trail."""
+import logging
 import math
 import posixpath
 import threading
@@ -7,6 +8,8 @@ import uuid
 
 from auth_service import TokenError
 from common import canon, sha256
+
+LOGGER = logging.getLogger(__name__)
 
 
 class AuditUnavailable(RuntimeError):
@@ -239,9 +242,13 @@ class Gateway:
             try:
                 result = self.tools[tool](**args)
             except Exception as exc:
+                # Full diagnostics stay in the server log; the audit record and
+                # API response only carry a stable, non-implementation reason.
+                LOGGER.exception("tool %s failed", tool)
+                public_reason = f"tool execution failed ({type(exc).__name__})"
                 try:
                     self._record(session, tool, action, args, token, request_id,
-                             "error", str(exc), jti, execution_status="FAILED",
+                             "error", public_reason, jti, execution_status="FAILED",
                              validation_result="ALLOWED", requested_at=requested_at,
                              nonce=nonce)
                 except AuditUnavailable:
@@ -250,7 +257,7 @@ class Gateway:
                                                  "failure outcome write failed", nonce)
                     return {"ok": False, "error": "audit unavailable after tool error",
                             "request_id": request_id, "execution_status": "OUTCOME_UNKNOWN"}
-                return {"ok": False, "error": f"tool error: {exc}",
+                return {"ok": False, "error": "tool error: tool execution failed",
                         "request_id": request_id, "execution_status": "FAILED"}
 
             try:

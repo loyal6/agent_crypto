@@ -1,14 +1,20 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { fetchHealth, fetchSystemInfo } from '@/api/system'
-import { fetchAuditEvents, fetchCheckpoints, verifyAudit } from '@/api/audit'
+import { fetchAuditEvents, fetchCheckpoints, sealAuditCheckpoint, verifyAudit } from '@/api/audit'
 import { fetchExperiments } from '@/api/experiments'
 import { ApiError } from '@/api/http'
-import { computeMetrics, statusDistribution, timelineBuckets } from '@/utils/aggregate'
+import {
+  computeMetrics,
+  latestRequestFlow,
+  statusDistribution,
+  timelineBuckets
+} from '@/utils/aggregate'
 import type {
   AuditCheckpoint,
   AuditEvent,
   AuditEventsPage,
+  AuditSealResult,
   AuditVerifyResult,
   ExperimentSummary,
   HealthInfo,
@@ -26,6 +32,8 @@ export const useDashboardStore = defineStore('dashboard', () => {
 
   const loading = ref(false)
   const refreshing = ref(false)
+  const sealing = ref(false)
+  const sealError = ref('')
   const failures = ref<string[]>([])
   const lastUpdated = ref<Date | null>(null)
   const latencyMs = ref<number | null>(null)
@@ -35,7 +43,12 @@ export const useDashboardStore = defineStore('dashboard', () => {
   const metrics = computed(() => computeMetrics(events.value))
   const distribution = computed(() => statusDistribution(events.value))
   const timeline = computed(() => timelineBuckets(events.value))
-  const recentExperiments = computed(() => experiments.value.slice(0, 6))
+  const flow = computed(() => latestRequestFlow(events.value))
+  const recentExperiments = computed(() =>
+    experiments.value
+      .filter((item) => !(item.kind === 'controlled_simulation_api' && item.completed_trials === 0))
+      .slice(0, 6)
+  )
 
   async function load(): Promise<void> {
     if (inFlight) return inFlight
@@ -85,9 +98,25 @@ export const useDashboardStore = defineStore('dashboard', () => {
     return `${label}: 请求失败`
   }
 
+  /** Seal the uncovered tail, then re-read verification instead of assuming success. */
+  async function sealTail(): Promise<AuditSealResult> {
+    sealing.value = true
+    sealError.value = ''
+    try {
+      const result = await sealAuditCheckpoint()
+      await load()
+      return result
+    } catch (failure) {
+      sealError.value = describe('audit/checkpoint', failure)
+      throw failure
+    } finally {
+      sealing.value = false
+    }
+  }
+
   return {
     health, system, eventPage, events, checkpoints, verification, experiments,
-    loading, refreshing, failures, lastUpdated, latencyMs,
-    metrics, distribution, timeline, recentExperiments, load
+    loading, refreshing, sealing, sealError, failures, lastUpdated, latencyMs,
+    metrics, distribution, timeline, flow, recentExperiments, load, sealTail
   }
 })

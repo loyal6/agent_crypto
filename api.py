@@ -84,9 +84,11 @@ def _body(request: Request, data=None, *, ok=True, code=None, message=None):
 
 
 def _error(request: Request, status: int, code: str, message: str, data=None):
+    request_id = getattr(request.state, "request_id", uuid.uuid4().hex)
     return JSONResponse(status_code=status,
                         content=_body(request, data, ok=False, code=code,
-                                      message=message))
+                                      message=message),
+                        headers={"X-Request-ID": request_id})
 
 
 def _host_of(value: str) -> str:
@@ -145,7 +147,8 @@ def create_app(e5_output_root=None, *, data_dir=None, results_dir=None,
                 return _error(request, 401, LOCAL_AUTH_REQUIRED,
                               "local API token required (Authorization: Bearer ...)")
             if not hmac.compare_digest(supplied.encode(), token.encode()):
-                return _error(request, 401, LOCAL_AUTH_INVALID, "local API token is invalid")
+                return _error(request, 401, LOCAL_AUTH_INVALID,
+                              "本地 API Token 无效，请检查后重新输入。")
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
         response.headers["X-Content-Type-Options"] = "nosniff"

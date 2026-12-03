@@ -110,7 +110,7 @@ async function copyJson(): Promise<void> {
               <dt>Signature Status</dt>
               <dd>
                 <StatusTag v-if="signatureStatus" :status="signatureStatus" />
-                <span v-else class="not-provided">未提供</span>
+                <span v-else class="not-provided">未验证（点击验证）</span>
                 <small v-if="signatureStatus" class="sig-source">来自 Merkle Proof API</small>
               </dd>
             </div>

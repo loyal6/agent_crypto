@@ -47,7 +47,7 @@ def test_unregistered_file_outside_experiment_is_rejected(client, results_dir):
     body = client.get(f"/api/experiments/{_e5_id(results_dir)}/file",
                       params={"path": "../loose.csv"}).json()
     assert body["ok"] is False
-    assert body["error"]["code"] == "EXPORT_FORBIDDEN"
+    assert body["error"]["code"] == "INVALID_PATH"
 
 
 def test_path_traversal_is_rejected(client, results_dir):
@@ -56,14 +56,14 @@ def test_path_traversal_is_rejected(client, results_dir):
         body = client.get(f"/api/experiments/{_e5_id(results_dir)}/file",
                           params={"path": name}).json()
         assert body["ok"] is False, name
-        assert body["error"]["code"] == "EXPORT_FORBIDDEN", name
+        assert body["error"]["code"] == "INVALID_PATH", name
 
 
 def test_absolute_path_is_rejected(client, results_dir):
     body = client.get(f"/api/experiments/{_e5_id(results_dir)}/file",
                       params={"path": "C:/Windows/win.ini"}).json()
     assert body["ok"] is False
-    assert body["error"]["code"] == "EXPORT_FORBIDDEN"
+    assert body["error"]["code"] == "INVALID_PATH"
 
 
 def test_symlink_escape_is_rejected(client, results_dir):
@@ -77,7 +77,7 @@ def test_symlink_escape_is_rejected(client, results_dir):
     body = client.get(f"/api/experiments/{_e5_id(results_dir)}/file",
                       params={"path": "link.txt"}).json()
     assert body["ok"] is False
-    assert body["error"]["code"] == "EXPORT_FORBIDDEN"
+    assert body["error"]["code"] == "FILE_FORBIDDEN"
 
 
 def test_oversized_file_is_rejected(client, results_dir):
@@ -86,7 +86,7 @@ def test_oversized_file_is_rejected(client, results_dir):
     body = client.get(f"/api/experiments/{_e5_id(results_dir)}/file",
                       params={"path": "big.txt"}).json()
     assert body["ok"] is False
-    assert body["error"]["code"] == "EXPORT_FORBIDDEN"
+    assert body["error"]["code"] == "FILE_FORBIDDEN"
     assert body["error"]["message"] == "file is too large"
 
 
@@ -95,7 +95,7 @@ def test_sqlite_and_pem_are_rejected(client, results_dir):
         body = client.get(f"/api/experiments/{_e5_id(results_dir)}/file",
                           params={"path": name}).json()
         assert body["ok"] is False, name
-        assert body["error"]["code"] == "EXPORT_FORBIDDEN", name
+        assert body["error"]["code"] == "FILE_FORBIDDEN", name
 
 
 def test_env_and_unknown_extension_are_rejected(client, results_dir):
@@ -106,7 +106,7 @@ def test_env_and_unknown_extension_are_rejected(client, results_dir):
         body = client.get(f"/api/experiments/{_e5_id(results_dir)}/file",
                           params={"path": name}).json()
         assert body["ok"] is False, name
-        assert body["error"]["code"] == "EXPORT_FORBIDDEN", name
+        assert body["error"]["code"] == "FILE_FORBIDDEN", name
 
 
 def test_requires_auth(anon_client):

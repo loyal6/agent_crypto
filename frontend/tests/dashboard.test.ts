@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   fetchAuditEvents: vi.fn(),
   fetchCheckpoints: vi.fn(),
   verifyAudit: vi.fn(),
+  sealAuditCheckpoint: vi.fn(),
   fetchExperiments: vi.fn()
 }))
 
@@ -27,7 +28,8 @@ vi.mock('@/api/system', () => ({
 vi.mock('@/api/audit', () => ({
   fetchAuditEvents: mocks.fetchAuditEvents,
   fetchCheckpoints: mocks.fetchCheckpoints,
-  verifyAudit: mocks.verifyAudit
+  verifyAudit: mocks.verifyAudit,
+  sealAuditCheckpoint: mocks.sealAuditCheckpoint
 }))
 vi.mock('@/api/experiments', () => ({
   fetchExperiments: mocks.fetchExperiments
@@ -104,8 +106,10 @@ describe('dashboard store', () => {
     expect(store.system?.git_commit).toBe('90c5a85abcdef')
     expect(store.metrics.requestCount).toBe(2)
     expect(store.metrics.executedCount).toBe(1)
+    expect(store.metrics.deniedCount).toBe(1)
     expect(store.metrics.replayBlocked).toBe(1)
     expect(store.metrics.otherDenied).toBe(0)
+    expect(store.flow?.gateway).toBe('deny')
     expect(store.verification?.status).toBe('VERIFIED')
     expect(store.failures).toEqual([])
     expect(store.loading).toBe(false)
@@ -130,6 +134,37 @@ describe('dashboard store', () => {
     expect(store.failures[0]).toContain('audit/verify')
     expect(store.failures[0]).toContain('AUDIT_UNAVAILABLE')
     expect(store.loading).toBe(false)
+  })
+
+  it('seals the tail and re-reads the backend verification', async () => {
+    mocks.sealAuditCheckpoint.mockResolvedValue({
+      checkpoint: null, status: 'VERIFIED', covered_end: 3, total: 3
+    })
+    const store = useDashboardStore()
+    await store.load()
+    const result = await store.sealTail()
+
+    expect(result.status).toBe('VERIFIED')
+    expect(mocks.sealAuditCheckpoint).toHaveBeenCalledTimes(1)
+    expect(mocks.verifyAudit).toHaveBeenCalledTimes(2)
+    expect(store.sealing).toBe(false)
+  })
+
+  it('excludes index-only empty API batches from recent experiments', async () => {
+    mocks.fetchExperiments.mockResolvedValue({
+      experiments: [
+        ...experiments,
+        {
+          experiment_id: 'e5api-empty', kind: 'controlled_simulation_api', title: 'empty',
+          stage: 'api', completed_trials: 0, model: null, git_commit: null,
+          created_utc: '2026-01-02T00:00:00Z'
+        }
+      ]
+    })
+    const store = useDashboardStore()
+    await store.load()
+
+    expect(store.recentExperiments.map((item) => item.experiment_id)).toEqual(['E5-001'])
   })
 
   it('records an empty window without inventing statistics', async () => {

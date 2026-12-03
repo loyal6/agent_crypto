@@ -26,6 +26,9 @@ def test_system_info_requires_the_local_token(anon_client):
     assert body["ok"] is False
     assert body["error"]["code"] == "LOCAL_AUTH_REQUIRED"
     assert body["request_id"]
+    # Authentication failures must be traceable with the same id in body and header.
+    assert response.headers["X-Request-ID"] == body["request_id"]
+    assert body["error"]["request_id"] == body["request_id"]
 
 
 def test_invalid_local_token_is_rejected(app):
@@ -33,6 +36,7 @@ def test_invalid_local_token_is_rejected(app):
     response = client.get("/api/system/info")
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "LOCAL_AUTH_INVALID"
+    assert response.headers["X-Request-ID"] == response.json()["request_id"]
 
 
 def test_system_info_reports_runtime_without_secrets(client):
@@ -53,6 +57,7 @@ def test_untrusted_host_header_is_rejected(app):
     response = client.get("/api/health")
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "HOST_REJECTED"
+    assert response.headers["X-Request-ID"] == response.json()["request_id"]
 
 
 def test_untrusted_origin_is_rejected(app):
@@ -61,6 +66,7 @@ def test_untrusted_origin_is_rejected(app):
     response = client.get("/api/audit/events")
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "ORIGIN_REJECTED"
+    assert response.headers["X-Request-ID"] == response.json()["request_id"]
 
 
 def test_cors_preflight_is_allowed_without_token(anon_client):

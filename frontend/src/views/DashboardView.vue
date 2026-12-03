@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { EChartsCoreOption } from 'echarts/core'
 import { useDashboardStore } from '@/stores/dashboard'
@@ -8,6 +9,8 @@ import DataSourceTag from '@/components/common/DataSourceTag.vue'
 import StatusTag from '@/components/common/StatusTag.vue'
 import BaseChart from '@/components/charts/BaseChart.vue'
 import { formatEpoch, formatIso, shortHash } from '@/utils/format'
+import { APP_COMMIT } from '@/utils/build'
+import { describeIntegrity } from '@/utils/integrity'
 import {
   authorizationStats,
   eventStage,
@@ -15,11 +18,13 @@ import {
 } from '@/utils/aggregate'
 import type { AuditEvent, ExperimentKind } from '@/api/types'
 
+const router = useRouter()
+const appCommit = APP_COMMIT
 const store = useDashboardStore()
 const {
   health, system, eventPage, events, checkpoints, verification,
-  loading, refreshing, failures, lastUpdated, latencyMs, metrics, distribution,
-  timeline, recentExperiments
+  loading, refreshing, sealing, sealError, failures, lastUpdated, latencyMs,
+  metrics, distribution, timeline, flow, recentExperiments
 } = storeToRefs(store)
 
 const filter = ref('all')
@@ -57,10 +62,94 @@ const windowLabel = computed(() => {
 const decisionStats = computed(() => authorizationStats(events.value))
 const decisionCount = computed(() => decisionStats.value.allowed + decisionStats.value.denied)
 
-const auditStatus = computed(() => system.value?.audit.status || verification.value?.status || null)
-const checkpointStatus = computed(() => verification.value?.status || null)
 const backendUp = computed(() => health.value?.status === 'ok')
 const networkDown = computed(() => failures.value.some((item) => item.includes('NETWORK') || item.includes('无法连接')))
+
+const uncovered = computed(() => {
+  const result = verification.value
+  if (!result) return 0
+  return Math.max(0, result.total - result.covered_end)
+})
+
+/** Only the documented tail-coverage state is described as "待封存"; other states stay literal. */
+const integrity = computed(() => describeIntegrity(verification.value))
+
+const flowNodes = computed(() => {
+  const current = flow.value
+  const gateway = !current
+    ? { text: '等待验证', tone: 'idle' }
+    : current.gateway === 'pass'
+      ? { text: '授权通过', tone: 'ok' }
+      : current.gateway === 'deny'
+        ? { text: '拒绝', tone: 'deny' }
+        : { text: '验证中', tone: 'idle' }
+  const tool = !current
+    ? { text: '等待执行', tone: 'idle' }
+    : current.tool === 'executed'
+      ? { text: '执行成功', tone: 'ok' }
+      : current.tool === 'failed'
+        ? { text: '执行失败', tone: 'warn' }
+        : current.tool === 'unknown'
+          ? { text: '结果未知', tone: 'warn' }
+          : current.tool === 'blocked'
+            ? { text: '未执行', tone: 'deny' }
+            : { text: '等待执行', tone: 'idle' }
+  const audit = !current
+    ? { text: '等待记录', tone: 'idle' }
+    : { text: '已记录', tone: 'ok' }
+  return [
+    { key: 'agent', title: 'Agent', desc: '发起工具调用请求', state: current ? '已请求' : '待发起', tone: current ? 'ok' : 'idle' },
+    { key: 'gateway', title: 'Gateway', desc: '验证密码学授权并执行权限检查', state: gateway.text, tone: gateway.tone },
+    { key: 'tool', title: 'Tool', desc: '执行获准的工具操作', state: tool.text, tone: tool.tone },
+    { key: 'audit', title: 'Audit', desc: '记录调用过程并提供完整性验证', state: audit.text, tone: audit.tone }
+  ]
+})
+
+const flowSummary = computed(() => {
+  const current = flow.value
+  if (!current) return '当前窗口没有真实请求；下方为静态流程。'
+  if (current.gateway === 'deny') return `最近一次 request ${shortHash(current.requestId, 6, 6)}：Gateway 拒绝，Tool 未执行，Audit 已记录拒绝。`
+  if (current.tool === 'failed') return `最近一次 request ${shortHash(current.requestId, 6, 6)}：Gateway 通过，Tool 执行失败，Audit 已记录 FAILED。`
+  if (current.tool === 'unknown') return `最近一次 request ${shortHash(current.requestId, 6, 6)}：执行结果未知，Audit 已记录 OUTCOME_UNKNOWN。`
+  if (current.gateway === 'pass') return `最近一次 request ${shortHash(current.requestId, 6, 6)}：Gateway 通过，Tool 已执行，Audit 已记录。`
+  return `最近一次 request ${shortHash(current.requestId, 6, 6)}：授权处理中。`
+})
+
+const denyChips = computed(() => {
+  const breakdown = metrics.value.denyBreakdown
+  const items = [
+    { key: 'scope', label: 'Scope 越权', value: breakdown.scope },
+    { key: 'action', label: 'Action 越权', value: breakdown.action },
+    { key: 'tool', label: '未授权工具', value: breakdown.tool },
+    { key: 'replay', label: '重放', value: breakdown.replay },
+    { key: 'signature', label: '签名无效', value: breakdown.signature },
+    { key: 'other', label: '其他', value: breakdown.expired + breakdown.audit + breakdown.other }
+  ]
+  return items
+})
+
+const denySum = computed(() => denyChips.value.reduce((total, item) => total + item.value, 0))
+
+function openDemo(kind: 'allow' | 'deny'): void {
+  void router.push({ name: 'authorization', query: { preset: kind } })
+}
+
+function openAudit(): void {
+  void router.push({ name: 'audit' })
+}
+
+async function sealTail(): Promise<void> {
+  try {
+    const result = await store.sealTail()
+    if (result.status === 'VERIFIED') {
+      ElMessage.success(`已封存至 seq ${result.covered_end}，完整性验证通过`)
+    } else {
+      ElMessage.warning(`封存完成，但后端状态仍为 ${result.status}；请检查未覆盖原因`)
+    }
+  } catch {
+    ElMessage.error(sealError.value || '封存失败，已保留原审计状态')
+  }
+}
 
 const kindMeta: Record<ExperimentKind, { label: string; tag: 'real-llm' | 'simulated' | 'history'; note: string }> = {
   real_llm: { label: '真实 LLM', tag: 'real-llm', note: 'DeepSeek 真实调用' },
@@ -211,14 +300,14 @@ onUnmounted(() => {
           <span class="meta">浏览器侧并发耗时</span>
         </div>
         <div class="status-item">
-          <span class="label">审计存储</span>
-          <span class="value">{{ auditStatus || '不可用' }}</span>
+          <span class="label">审计完整性</span>
+          <span class="value" :class="`tone-${integrity.tone}`">{{ integrity.label }}</span>
           <span class="meta">{{ system ? `${system.audit.entries} 条记录` : '—' }}</span>
         </div>
         <div class="status-item">
-          <span class="label">检查点状态</span>
-          <span class="value">{{ checkpointStatus || '不可用' }}</span>
-          <span class="meta">{{ checkpoints.length }} 个签名检查点</span>
+          <span class="label">签名检查点</span>
+          <span class="value">{{ checkpoints.length }}</span>
+          <span class="meta">Ed25519 签名锚点</span>
         </div>
         <div class="status-item">
           <span class="label">运行环境</span>
@@ -226,10 +315,36 @@ onUnmounted(() => {
           <span class="meta">{{ system ? `Python ${system.python}` : '—' }}</span>
         </div>
         <div class="status-item">
-          <span class="label">代码版本</span>
-          <span class="value mono">{{ system?.git_commit?.slice(0, 10) || '不可用' }}</span>
-          <span class="meta">{{ system?.platform || '—' }}</span>
+          <span class="label">后端版本</span>
+          <span class="value mono">{{ system?.git_commit?.slice(0, 7) || '未知' }}</span>
+          <span class="meta">前端 {{ appCommit }}</span>
         </div>
+      </section>
+
+      <section class="flow-panel">
+        <header class="flow-head">
+          <div>
+            <span class="flow-kicker">CALL PATH · 最近一次请求</span>
+            <h2>Agent → Gateway → Tool → Audit</h2>
+          </div>
+          <div class="flow-actions">
+            <el-button size="small" @click="openDemo('allow')">演示放行</el-button>
+            <el-button size="small" @click="openDemo('deny')">演示拒绝</el-button>
+            <el-button size="small" type="primary" plain @click="openAudit">查看审计</el-button>
+          </div>
+        </header>
+        <div class="flow-track">
+          <template v-for="(node, index) in flowNodes" :key="node.key">
+            <div class="flow-node" :class="`tone-${node.tone}`">
+              <span class="flow-index">0{{ index + 1 }}</span>
+              <strong>{{ node.title }}</strong>
+              <p>{{ node.desc }}</p>
+              <span class="flow-state">{{ node.state }}</span>
+            </div>
+            <span v-if="index < flowNodes.length - 1" class="flow-arrow">→</span>
+          </template>
+        </div>
+        <p class="flow-summary">{{ flowSummary }}</p>
       </section>
 
       <section class="cards">
@@ -244,23 +359,55 @@ onUnmounted(() => {
         <article class="metric">
           <header><span>越权拦截</span><DataSourceTag kind="api" /></header>
           <strong>{{ metrics.unauthorizedBlocked }}</strong>
+          <p>Scope + Action + 未授权工具</p>
         </article>
         <article class="metric">
           <header><span>重放拦截</span><DataSourceTag kind="api" /></header>
           <strong>{{ metrics.replayBlocked }}</strong>
         </article>
         <article class="metric">
-          <header><span>审计完整性</span><DataSourceTag kind="api" /></header>
-          <strong class="status-text">{{ auditStatus || '不可用' }}</strong>
-          <p v-if="verification">覆盖 {{ verification.covered_end }} / {{ verification.total }} 条</p>
+          <header><span>签名无效</span><DataSourceTag kind="api" /></header>
+          <strong>{{ metrics.signatureBlocked }}</strong>
         </article>
-        <article class="metric">
-          <header><span>签名检查点</span><DataSourceTag kind="api" /></header>
-          <strong>{{ checkpoints.length }}</strong>
+        <article class="metric integrity" :class="`tone-${integrity.tone}`">
+          <header><span>审计完整性</span><DataSourceTag kind="api" /></header>
+          <strong class="status-text">{{ integrity.label }}</strong>
+          <p>{{ integrity.detail }}</p>
+          <el-button
+            v-if="integrity.tail"
+            size="small"
+            type="warning"
+            plain
+            :loading="sealing"
+            @click="sealTail"
+          >
+            封存剩余 {{ uncovered }} 条
+          </el-button>
         </article>
       </section>
+
+      <section class="deny-strip">
+        <div class="deny-total">
+          <span>拒绝决策</span>
+          <strong>{{ decisionStats.denied }}</strong>
+        </div>
+        <div class="deny-chips">
+          <span
+            v-for="chip in denyChips"
+            :key="chip.key"
+            class="deny-chip"
+            :class="{ zero: chip.value === 0 }"
+          >
+            {{ chip.label }} <b>{{ chip.value }}</b>
+          </span>
+        </div>
+        <div class="deny-check" :class="{ ok: denySum === decisionStats.denied }">
+          {{ denySum }} / {{ decisionStats.denied }} 已归类
+        </div>
+      </section>
       <p class="section-note">
-        请求按 request_id 去重；“越权拦截”只统计 scope / action 拒绝，重放单独计数。
+        请求按 request_id 去重；越权拦截 = Scope + Action + 未授权工具，重放与签名无效单独计数，
+        分类合计与拒绝决策一致。窗口按事件数截断，边界请求可能只显示部分生命周期。
       </p>
 
       <section class="charts">
@@ -543,6 +690,150 @@ h1 {
 .dot.ok {
   background: var(--allow);
 }
+.status-item .value.tone-ok { color: #6fe0aa; }
+.status-item .value.tone-warn { color: #f3bd69; }
+.status-item .value.tone-danger { color: #ff9696; }
+.flow-panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  padding: 14px 16px 12px;
+  margin-bottom: 14px;
+}
+.flow-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.flow-kicker {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+.flow-head h2 {
+  margin: 3px 0 0;
+  font-size: 15px;
+  letter-spacing: 0.2px;
+}
+.flow-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.flow-track {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 12px;
+}
+.flow-node {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 11px;
+  background: #0e1726;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.flow-node strong {
+  font-size: 13px;
+}
+.flow-node p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.flow-index {
+  color: #5c7293;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+.flow-state {
+  margin-top: 4px;
+  align-self: flex-start;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 10.5px;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.flow-node.tone-ok { border-color: rgba(53, 192, 125, 0.4); }
+.flow-node.tone-ok .flow-state { color: #8fe0b7; border-color: rgba(53, 192, 125, 0.4); background: rgba(53, 192, 125, 0.08); }
+.flow-node.tone-deny { border-color: rgba(239, 99, 99, 0.42); }
+.flow-node.tone-deny .flow-state { color: #ffb1b1; border-color: rgba(239, 99, 99, 0.4); background: rgba(239, 99, 99, 0.1); }
+.flow-node.tone-warn { border-color: rgba(224, 163, 58, 0.4); }
+.flow-node.tone-warn .flow-state { color: #f3bd69; border-color: rgba(224, 163, 58, 0.4); background: rgba(224, 163, 58, 0.08); }
+.flow-arrow {
+  align-self: center;
+  color: #5c7293;
+  font-size: 14px;
+}
+.flow-summary {
+  margin: 10px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.deny-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}
+.deny-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.deny-total strong {
+  font-size: 22px;
+  color: #ff9696;
+  font-variant-numeric: tabular-nums;
+}
+.deny-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.deny-chip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.deny-chip b {
+  color: #e6edf9;
+  font-variant-numeric: tabular-nums;
+}
+.deny-chip.zero {
+  opacity: 0.55;
+}
+.deny-check {
+  color: #f3bd69;
+  font-size: 11px;
+}
+.deny-check.ok {
+  color: #8fe0b7;
+}
+.metric.tone-ok strong.status-text { color: #6fe0aa; }
+.metric.tone-warn strong.status-text { color: #f3bd69; }
+.metric.tone-danger strong.status-text { color: #ff9696; }
+.metric :deep(.el-button) {
+  margin-top: 8px;
+}
 .cards {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -741,6 +1032,15 @@ h1 {
   }
 }
 @media (max-width: 1100px) {
+  .flow-track {
+    flex-wrap: wrap;
+  }
+  .flow-arrow {
+    display: none;
+  }
+  .flow-node {
+    flex: 1 1 44%;
+  }
   .charts,
   .bottom {
     grid-template-columns: 1fr;
