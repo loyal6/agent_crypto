@@ -1,0 +1,840 @@
+/* Login cover visual system. Scoped by asl- prefixes; no global component overrides. */
+
+.asl-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: #040a14;
+  pointer-events: none;
+}
+
+.asl-backdrop-base {
+  position: absolute;
+  inset: -12%;
+  background:
+    radial-gradient(circle at 17% 16%, rgba(22, 66, 118, 0.5), transparent 35%),
+    radial-gradient(circle at 72% 8%, rgba(36, 42, 112, 0.3), transparent 33%),
+    radial-gradient(circle at 55% 86%, rgba(14, 87, 105, 0.14), transparent 42%),
+    linear-gradient(135deg, #071426 0%, #050b16 48%, #03060d 100%);
+}
+
+.asl-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(38px);
+  opacity: 0.72;
+  animation: asl-glow-breathe 7s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+.asl-glow-a {
+  top: -18%;
+  left: 3%;
+  width: 54vw;
+  height: 54vw;
+  background: radial-gradient(circle, rgba(39, 125, 225, 0.24), rgba(18, 55, 132, 0.08) 45%, transparent 70%);
+}
+
+.asl-glow-b {
+  right: -12%;
+  bottom: -20%;
+  width: 48vw;
+  height: 48vw;
+  background: radial-gradient(circle, rgba(50, 84, 194, 0.17), rgba(19, 37, 105, 0.06) 48%, transparent 72%);
+  animation-delay: -2.8s;
+}
+
+.asl-glow-c {
+  top: 38%;
+  left: 38%;
+  width: 26vw;
+  height: 26vw;
+  background: radial-gradient(circle, rgba(29, 170, 180, 0.08), transparent 68%);
+  animation-delay: -5.1s;
+}
+
+.asl-circuit {
+  position: absolute;
+  inset: 0;
+  opacity: 0.68;
+  background-image:
+    linear-gradient(rgba(101, 168, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(101, 168, 255, 0.04) 1px, transparent 1px),
+    repeating-linear-gradient(90deg, transparent 0 72px, rgba(121, 185, 255, 0.035) 73px 74px, transparent 75px 148px);
+  background-size: 76px 76px, 76px 76px, 152px 152px;
+  mask-image: radial-gradient(ellipse at 33% 40%, #000 0%, rgba(0, 0, 0, 0.62) 42%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse at 33% 40%, #000 0%, rgba(0, 0, 0, 0.62) 42%, transparent 78%);
+}
+
+.asl-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(2, 6, 13, 0.52) 0%, transparent 26%, transparent 66%, rgba(2, 6, 13, 0.4) 100%),
+    radial-gradient(ellipse at center, transparent 28%, rgba(2, 5, 10, 0.46) 100%);
+}
+
+.asl-particles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.asl-particle {
+  position: absolute;
+  border-radius: 50%;
+  background: #aad9ff;
+  box-shadow: 0 0 8px rgba(111, 186, 255, 0.8);
+  animation-name: asl-particle-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform;
+}
+
+.asl-cover {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.asl-cover-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(105, 154, 210, 0.14);
+}
+
+.asl-brand-mark {
+  display: grid;
+  flex: 0 0 auto;
+  width: 43px;
+  height: 43px;
+  place-items: center;
+  border: 1px solid rgba(119, 190, 255, 0.3);
+  border-radius: 13px;
+  background: linear-gradient(145deg, rgba(34, 95, 173, 0.42), rgba(20, 31, 74, 0.46));
+  box-shadow: inset 0 1px 0 rgba(192, 226, 255, 0.18), 0 0 22px rgba(60, 139, 238, 0.12);
+}
+
+.asl-brand-mark svg {
+  width: 29px;
+  height: 29px;
+}
+
+.asl-brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.asl-brand-name,
+.asl-brand-meta,
+.asl-brand-status,
+.asl-eyebrow,
+.asl-flow-kicker,
+.asl-flow-note,
+.asl-edge-label,
+.asl-flow-caption,
+.asl-feature-index,
+.asl-cover-footnote {
+  font-family: 'Cascadia Code', Consolas, 'SFMono-Regular', monospace;
+}
+
+.asl-brand-name {
+  overflow: hidden;
+  color: #c7ddf5;
+  font-size: 10px;
+  letter-spacing: 1.45px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asl-brand-meta {
+  color: #5d7d9f;
+  font-size: 8px;
+  letter-spacing: 0.9px;
+}
+
+.asl-brand-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  padding: 6px 9px;
+  border: 1px solid rgba(105, 216, 184, 0.22);
+  border-radius: 999px;
+  color: #85d9c0;
+  font-size: 8px;
+  letter-spacing: 1.2px;
+}
+
+.asl-status-dot,
+.asl-flow-live {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #62d8b4;
+  box-shadow: 0 0 8px rgba(98, 216, 180, 0.85);
+  animation: asl-led-breathe 4.5s ease-in-out infinite;
+}
+
+.asl-cover-copy {
+  padding-top: 4px;
+}
+
+.asl-eyebrow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #6ea5d8;
+  font-size: 10px;
+  letter-spacing: 2.8px;
+}
+
+.asl-eyebrow-sep {
+  color: #3d6b99;
+}
+
+.asl-cover-copy h1 {
+  display: flex;
+  flex-direction: column;
+  margin: 12px 0 0;
+  color: #f2f8ff;
+  font-size: clamp(46px, 5vw, 70px);
+  font-weight: 650;
+  letter-spacing: -2.4px;
+  line-height: 0.92;
+}
+
+.asl-cover-copy h1 span:last-child {
+  color: transparent;
+  background: linear-gradient(94deg, #d8edff 4%, #82c2ff 48%, #a09bff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.asl-cover-lead {
+  max-width: 520px;
+  margin: 14px 0 0;
+  color: #a8bdd4;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.asl-cover-lead span {
+  display: block;
+  color: #6f8ba8;
+}
+
+.asl-flow {
+  position: relative;
+  margin-top: 0;
+  padding: 10px 12px 7px;
+  overflow: hidden;
+  border: 1px solid rgba(93, 153, 220, 0.19);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(11, 30, 54, 0.5), rgba(5, 13, 26, 0.42));
+  box-shadow: inset 0 1px 0 rgba(170, 217, 255, 0.05);
+}
+
+.asl-flow::after {
+  position: absolute;
+  top: 0;
+  left: 8%;
+  width: 58%;
+  height: 1px;
+  content: '';
+  background: linear-gradient(90deg, transparent, rgba(109, 180, 255, 0.48), transparent);
+}
+
+.asl-flow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 3px 3px;
+}
+
+.asl-flow-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #85acd3;
+  font-size: 9px;
+  letter-spacing: 1.6px;
+}
+
+.asl-flow-note {
+  color: #55718e;
+  font-size: 8px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.asl-flow-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-color: rgba(96, 157, 222, 0.42) transparent;
+  scrollbar-width: thin;
+}
+
+.asl-flow-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+
+.asl-flow-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(96, 157, 222, 0.42);
+}
+
+.asl-flow-scroll:focus-visible {
+  border-radius: 8px;
+  outline: 1px solid rgba(117, 191, 255, 0.65);
+  outline-offset: 3px;
+}
+
+.asl-flow-swipe {
+  display: none;
+}
+
+.asl-flow-svg {
+  display: block;
+  width: 100%;
+  min-width: min(640px, 100%);
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+  text-rendering: geometricPrecision;
+}
+
+.asl-flow-halo,
+.asl-orbit-ring {
+  pointer-events: none;
+}
+
+.asl-orbit-ring {
+  fill: none;
+  stroke: rgba(99, 157, 219, 0.16);
+  stroke-dasharray: 2 12;
+  stroke-width: 1;
+}
+
+.asl-orbit-ring--wide {
+  stroke: rgba(94, 132, 205, 0.12);
+  stroke-dasharray: 1 18;
+}
+
+.asl-orbit-ring--faint {
+  stroke: rgba(122, 121, 220, 0.1);
+  stroke-dasharray: 1 26;
+}
+
+.asl-node-card {
+  fill: rgba(8, 20, 38, 0.86);
+  stroke: rgba(105, 172, 247, 0.28);
+  stroke-width: 1;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.2));
+}
+
+.asl-node-card--gateway {
+  fill: rgba(10, 27, 50, 0.9);
+  stroke: rgba(118, 189, 255, 0.4);
+}
+
+.asl-node-card--ecosystem {
+  fill: rgba(8, 28, 38, 0.9);
+  stroke: rgba(100, 218, 189, 0.34);
+}
+
+.asl-node-title {
+  fill: #e5f3ff;
+  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  text-anchor: middle;
+}
+
+.asl-node-title--small {
+  font-size: 10.5px;
+}
+
+.asl-node-title--ecosystem {
+  fill: #d9fff5;
+  font-size: 12px;
+}
+
+.asl-node-sub {
+  fill: #7895b5;
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 8px;
+  letter-spacing: 0.45px;
+  text-anchor: middle;
+}
+
+.asl-icon-stroke,
+.asl-icon-ring {
+  fill: none;
+  stroke: #8ec8ff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.asl-icon-stroke--thin {
+  stroke-width: 1.3;
+}
+
+.asl-icon-stroke--thick {
+  stroke-width: 2.3;
+}
+
+.asl-icon-panel {
+  fill: rgba(74, 145, 231, 0.12);
+  stroke: #77baf4;
+  stroke-width: 1.5;
+}
+
+.asl-icon-dot {
+  fill: #a8d9ff;
+}
+
+.asl-icon-cut {
+  fill: #071426;
+}
+
+.asl-icon-ring {
+  fill: rgba(51, 128, 219, 0.08);
+  stroke-width: 1.5;
+}
+
+.asl-agent-float {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: asl-agent-float 4s ease-in-out infinite;
+}
+
+.asl-agent-led {
+  animation: asl-led-breathe 4.5s ease-in-out infinite;
+}
+
+.asl-gateway-ring {
+  fill: none;
+  stroke: rgba(122, 196, 255, 0.36);
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: asl-gateway-breathe 4s ease-in-out infinite;
+}
+
+.asl-shield {
+  fill: rgba(47, 112, 206, 0.16);
+  stroke: #85c9ff;
+  stroke-width: 1.7;
+}
+
+.asl-shield-highlight {
+  fill: rgba(178, 224, 255, 0.07);
+  stroke: none;
+}
+
+.asl-shield--ecosystem {
+  fill: rgba(52, 203, 167, 0.1);
+  stroke: #79dfc3;
+}
+
+.asl-check {
+  fill: none;
+  stroke: #a5e9ff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+.asl-check--ecosystem {
+  stroke: #9cffe3;
+}
+
+.asl-tool-float {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: asl-tool-float 5.5s ease-in-out infinite;
+}
+
+.asl-gear-teeth rect {
+  fill: #6fb9f7;
+  opacity: 0.78;
+}
+
+.asl-scan-line {
+  fill: #93d8ff;
+  opacity: 0.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: asl-scan 5s ease-in-out infinite;
+}
+
+.asl-security-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: asl-security-breathe 6s ease-in-out infinite;
+}
+
+.asl-chain-links rect {
+  fill: rgba(134, 199, 255, 0.12);
+  stroke: rgba(134, 199, 255, 0.6);
+  stroke-width: 1;
+}
+
+.asl-hash-node {
+  fill: #91c9ff;
+  filter: drop-shadow(0 0 4px rgba(111, 186, 255, 0.7));
+}
+
+.asl-ecosystem-orbit {
+  fill: none;
+  stroke: rgba(114, 224, 201, 0.45);
+  stroke-dasharray: 2 7;
+  stroke-width: 1.2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: asl-orbit-spin 26s linear infinite;
+}
+
+.asl-connector-halo {
+  fill: none;
+  opacity: 0.12;
+  stroke-width: 7;
+  filter: blur(4px);
+}
+
+.asl-connector-line {
+  fill: none;
+  opacity: 0.7;
+  stroke-dasharray: 2 10;
+  stroke-linecap: round;
+  stroke-width: 1.35;
+  animation-name: asl-flow-dash;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.asl-flow-dot {
+  opacity: 0.9;
+  filter: drop-shadow(0 0 6px rgba(112, 192, 255, 0.9));
+}
+
+.asl-edge-label {
+  fill: #5d80a3;
+  font-size: 7.5px;
+  letter-spacing: 1.25px;
+  paint-order: stroke;
+  stroke: #071426;
+  stroke-linejoin: round;
+  stroke-width: 2.4px;
+  text-anchor: middle;
+}
+
+.asl-edge-label--merge {
+  fill: #6eae9e;
+}
+
+.asl-flow-caption text {
+  fill: #41617f;
+  font-size: 7px;
+  letter-spacing: 1.35px;
+  text-anchor: middle;
+}
+
+.asl-cover-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(108, 158, 213, 0.13);
+}
+
+.asl-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.asl-feature {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1px 7px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.asl-feature-index {
+  color: #557694;
+  font-size: 8px;
+}
+
+.asl-feature-label {
+  overflow: hidden;
+  color: #a8c3dd;
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.25px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asl-feature-cn {
+  grid-column: 2;
+  color: #56718d;
+  font-size: 9px;
+}
+
+.asl-cover-footnote {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #456481;
+  font-size: 8px;
+  letter-spacing: 0.55px;
+}
+
+.asl-footnote-line {
+  width: 20px;
+  height: 1px;
+  background: #4a7398;
+}
+
+@keyframes asl-agent-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes asl-led-breathe {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes asl-gateway-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes asl-tool-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(1.5deg);
+  }
+}
+
+@keyframes asl-scan {
+  0% {
+    opacity: 0.1;
+    transform: translateY(0);
+  }
+  22% {
+    opacity: 0.72;
+  }
+  72% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(38px);
+  }
+}
+
+@keyframes asl-security-breathe {
+  0%,
+  100% {
+    opacity: 0.82;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes asl-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes asl-flow-dash {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+
+@keyframes asl-glow-breathe {
+  0%,
+  100% {
+    opacity: 0.58;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.86;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes asl-particle-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(var(--asl-drift-x), var(--asl-drift-y), 0);
+  }
+}
+
+@media (max-width: 1180px) {
+  .asl-cover-copy h1 {
+    font-size: clamp(44px, 5.4vw, 66px);
+  }
+
+  .asl-flow-svg {
+    min-width: min(600px, 100%);
+  }
+}
+
+@media (max-width: 900px) {
+  .asl-cover {
+    gap: 15px;
+  }
+
+  .asl-cover-copy h1 {
+    font-size: clamp(42px, 9vw, 58px);
+    letter-spacing: -2px;
+  }
+
+  .asl-cover-lead {
+    max-width: 560px;
+  }
+
+  .asl-feature-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .asl-flow-svg {
+    min-width: 620px;
+  }
+
+  .asl-flow-swipe {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 5px 4px 0;
+    color: #5d81a5;
+    font-family: 'Cascadia Code', Consolas, monospace;
+    font-size: 8px;
+    letter-spacing: 0.7px;
+  }
+}
+
+@media (max-width: 560px) {
+  .asl-cover-brand {
+    gap: 9px;
+  }
+
+  .asl-brand-name {
+    font-size: 9px;
+    letter-spacing: 1.1px;
+  }
+
+  .asl-brand-meta {
+    display: none;
+  }
+
+  .asl-brand-status {
+    padding: 5px 7px;
+    font-size: 7px;
+  }
+
+  .asl-cover-copy h1 {
+    font-size: clamp(39px, 12vw, 52px);
+  }
+
+  .asl-cover-lead {
+    font-size: 12px;
+  }
+
+  .asl-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
+  }
+
+  .asl-flow {
+    padding: 10px 10px 7px;
+    border-radius: 15px;
+  }
+
+  .asl-flow-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .asl-flow-note {
+    font-size: 7px;
+  }
+
+  .asl-cover-footnote {
+    align-items: flex-start;
+    font-size: 7px;
+    line-height: 1.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asl-glow,
+  .asl-particle,
+  .asl-agent-float,
+  .asl-agent-led,
+  .asl-gateway-ring,
+  .asl-tool-float,
+  .asl-scan-line,
+  .asl-security-pulse,
+  .asl-ecosystem-orbit,
+  .asl-connector-line,
+  .asl-status-dot,
+  .asl-flow-live {
+    animation: none !important;
+  }
+
+  .asl-scan-line {
+    opacity: 0.22;
+  }
+
+  .asl-flow-dot {
+    display: none;
+  }
+}
