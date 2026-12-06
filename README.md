@@ -1,5 +1,9 @@
 # Agent Security Lab：基于密码学的 LLM Agent 工具调用授权与审计
 
+<p align="center">
+  <img src="docs/assets/login-cover.gif" alt="Agent Security Lab 登录页动态封面：Agent → Tool Gateway → Mock Tools，分支到 Audit Center 与 Security Mechanisms，最终汇聚到 Verifiable Security Ecosystem" width="100%" />
+</p>
+
 Agent Security Lab 是一个可本地运行的研究型原型，研究的问题是：当 LLM Agent 被提示注入、被替换或被攻陷时，如何把工具权限边界放在模型之外，并对每一次工具调用留下可验证的记录。
 
 项目不试图让模型“更听话”。它假设模型可能提出越权请求，然后把真正的控制点放在 Agent 与工具之间：
