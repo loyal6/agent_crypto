@@ -143,7 +143,7 @@ async function copyJson(): Promise<void> {
 .panel {
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(17, 26, 41, 0.96), rgba(12, 20, 33, 0.96));
+  background: linear-gradient(180deg, rgba(230, 235, 245, 0.55), rgba(228, 235, 245, 0.55));
   padding: 20px;
   min-width: 0;
 }
@@ -157,23 +157,23 @@ async function copyJson(): Promise<void> {
 .eyebrow {
   margin: 0 0 6px;
   color: var(--brand);
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 0.18em;
   font-weight: 700;
 }
 h2 {
   margin: 0;
-  font-size: 21px;
+  font-size: 24px;
 }
 .panel-sub {
   margin: 7px 0 0;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .panel-sub code {
-  color: #9fc2ff;
-  font-size: 10.5px;
+  color: #113c88;
+  font-size: 12px;
 }
 .cp-alert {
   margin-top: 14px;
@@ -186,7 +186,7 @@ h2 {
 .cp-skeleton {
   height: 28px;
   border-radius: 6px;
-  background: linear-gradient(90deg, rgba(20, 32, 51, 0.8), rgba(34, 48, 74, 0.45), rgba(20, 32, 51, 0.8));
+  background: linear-gradient(90deg, rgba(230, 236, 245, 0.55), rgba(232, 236, 244, 0.55), rgba(230, 236, 245, 0.55));
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite;
 }
@@ -200,23 +200,23 @@ h2 {
   border: 1px dashed var(--border);
   border-radius: 8px;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
 }
 .empty-state strong {
   display: block;
   color: var(--text-primary);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .empty-state p {
   margin: 4px 0 0;
   line-height: 1.55;
 }
 .empty-code {
-  color: #6f8db9;
+  color: #2c3f5a;
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 7px 6px;
-  font-size: 9px;
+  font-size: 12px;
 }
 .checkpoint-grid {
   display: grid;
@@ -233,10 +233,10 @@ h2 {
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(8, 14, 24, 0.5);
+  background: rgba(228, 234, 245, 0.55);
 }
 .cp-list li + li {
-  border-top: 1px solid rgba(34, 48, 74, 0.65);
+  border-top: 1px solid rgba(130, 153, 197, 0.65);
 }
 .cp-row {
   display: grid;
@@ -254,22 +254,22 @@ h2 {
   cursor: pointer;
 }
 .cp-row:hover {
-  background: rgba(76, 141, 255, 0.07);
+  background: rgba(238, 242, 249, 0.09);
 }
 .cp-row.selected {
-  background: rgba(76, 141, 255, 0.14);
-  box-shadow: inset 2px 0 0 var(--brand);
+  background: rgba(238, 242, 249, 0.19);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10);
 }
 .cp-range {
   grid-area: range;
-  color: #a9c9ff;
-  font-size: 10px;
+  color: #113e8a;
+  font-size: 12px;
   align-self: center;
 }
 .cp-id {
   grid-area: id;
-  font-size: 9.5px;
-  color: #c4d8f7;
+  font-size: 12px;
+  color: #13428b;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -277,18 +277,18 @@ h2 {
 .cp-count {
   grid-area: count;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
 }
 .cp-time {
   grid-area: time;
-  color: #687b96;
-  font-size: 9px;
+  color: #343e4b;
+  font-size: 12px;
 }
 .cp-detail {
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(8, 14, 24, 0.36);
+  background: rgba(228, 234, 245, 0.49);
   padding: 11px 12px;
 }
 .detail-title {
@@ -297,9 +297,9 @@ h2 {
   gap: 8px;
   flex-wrap: wrap;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.12em;
-  border-bottom: 1px solid rgba(34, 48, 74, 0.65);
+  border-bottom: 1px solid rgba(130, 153, 197, 0.65);
   padding-bottom: 8px;
   margin-bottom: 9px;
 }
@@ -314,57 +314,57 @@ h2 {
 }
 .cp-fields dt {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   margin-bottom: 2px;
 }
 .cp-fields dd {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 .cp-fields dd small {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 .break {
   word-break: break-all;
 }
 .not-provided {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
 }
 .sig-source {
   display: block;
-  color: #6f8099;
+  color: #353e4b;
   margin-top: 3px;
 }
 .sig-value {
-  color: #a9c0e2;
+  color: #264470;
 }
 .cp-note,
 .read-only-note {
   margin: 9px 0 0;
-  color: #6f8099;
-  font-size: 9.5px;
+  color: #353e4b;
+  font-size: 12px;
   line-height: 1.55;
 }
 .raw-json {
   margin-top: 9px;
-  border-top: 1px solid rgba(34, 48, 74, 0.65);
+  border-top: 1px solid rgba(130, 153, 197, 0.65);
   padding-top: 7px;
 }
 .raw-json summary {
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 12px;
   cursor: pointer;
 }
 .raw-json pre {
   margin: 7px 0 0;
   max-height: 180px;
   overflow: auto;
-  color: #a9c0e2;
-  font-size: 9px;
+  color: #264470;
+  font-size: 12px;
   line-height: 1.5;
 }
 .copy {
@@ -372,8 +372,8 @@ h2 {
   border: 1px solid var(--border);
   border-radius: 4px;
   background: transparent;
-  color: #8ab8ff;
-  font-size: 9px;
+  color: #103e85;
+  font-size: 12px;
   padding: 1px 6px;
   cursor: pointer;
 }
@@ -382,19 +382,19 @@ h2 {
   align-content: center;
   min-height: 180px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 13px;
 }
 .empty-detail strong {
   color: var(--text-primary);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .empty-detail p {
   margin: 5px 0 0;
   line-height: 1.55;
 }
 .read-only-note code {
-  color: #9fc2ff;
-  font-size: 9px;
+  color: #113c88;
+  font-size: 12px;
 }
 @media (max-width: 1180px) {
   .checkpoint-grid {

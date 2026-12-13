@@ -1,17 +1,42 @@
 :root {
-  color-scheme: dark;
-  --bg-page: #0a111d;
-  --bg-card: #111a29;
-  --sidebar-bg: #070c15;
-  --text-primary: #e6edf9;
-  --text-secondary: #93a4bf;
-  --border: #22304a;
-  --brand: #4c8dff;
-  --allow: #35c07d;
-  --deny: #ef6363;
-  --warn: #e0a33a;
-  --unknown: #a189ff;
-  --muted: #7d8ca4;
+  color-scheme: light;
+  --bg-page: #f4f7fb;
+  --bg-card: #ffffff;
+  --sidebar-bg: #e9eff7;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --border: #b8c4d4;
+  --brand: #1d4ed8;
+  --allow: #0f6b46;
+  --deny: #b91c1c;
+  --warn: #92400e;
+  --unknown: #6d28d9;
+  --muted: #475569;
+
+  --el-color-primary: #1d4ed8;
+  --el-color-primary-light-3: #4f7fe8;
+  --el-color-primary-light-5: #7fa2ef;
+  --el-color-primary-light-7: #b3c8f7;
+  --el-color-primary-light-8: #d0ddfb;
+  --el-color-primary-light-9: #e8efff;
+  --el-color-success: #0f6b46;
+  --el-color-warning: #b45309;
+  --el-color-danger: #b91c1c;
+  --el-color-info: #475569;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f4f7fb;
+  --el-bg-color-overlay: #ffffff;
+  --el-text-color-primary: #0f172a;
+  --el-text-color-regular: #334155;
+  --el-text-color-secondary: #475569;
+  --el-text-color-placeholder: #64748b;
+  --el-border-color: #b8c4d4;
+  --el-border-color-light: #cbd5e1;
+  --el-border-color-lighter: #dbe3ed;
+  --el-fill-color: #f1f5f9;
+  --el-fill-color-light: #f8fafc;
+  --el-fill-color-blank: #ffffff;
+  --el-font-size-base: 16px;
 }
 
 * {
@@ -24,12 +49,24 @@ body {
   background: var(--bg-page);
   color: var(--text-primary);
   font-family: Inter, 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
-  font-size: 14px;
+  font-size: 17px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 #app {
   min-height: 100vh;
+}
+
+a {
+  color: #1d4ed8;
+  text-underline-offset: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
 }
 
 code,
@@ -37,19 +74,240 @@ code,
   font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
 }
 
+code {
+  color: #1e3a8a;
+  background: #e8efff;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
 .el-card {
   border-radius: 10px;
-  border-color: var(--border);
+  border: 1px solid var(--border);
   background: var(--bg-card);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+}
+
+.el-card__header {
+  border-bottom-color: var(--border);
+  color: var(--text-primary);
 }
 
 .el-table {
-  --el-table-bg-color: transparent;
-  --el-table-tr-bg-color: transparent;
-  --el-table-header-bg-color: #0f1826;
+  --el-table-bg-color: #ffffff;
+  --el-table-tr-bg-color: #ffffff;
+  --el-table-header-bg-color: #e8eef7;
+  --el-table-header-text-color: #0f172a;
+  --el-table-text-color: #1f2937;
   --el-table-border-color: var(--border);
+  --el-table-row-hover-bg-color: #eef4ff;
+  font-size: 15px;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 700;
 }
 
 .el-empty {
   --el-empty-description-color: var(--text-secondary);
+}
+
+.el-alert {
+  border: 1px solid currentColor;
+  font-size: 15px;
+}
+
+.el-button {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.el-button--primary {
+  --el-button-text-color: #ffffff;
+  --el-button-bg-color: #1d4ed8;
+  --el-button-border-color: #1d4ed8;
+  --el-button-hover-bg-color: #1e40af;
+  --el-button-hover-border-color: #1e40af;
+}
+
+.el-button--primary.is-disabled,
+.el-button--primary.is-disabled:hover,
+.el-button--primary.is-disabled:focus {
+  --el-button-disabled-text-color: #334155;
+  --el-button-disabled-bg-color: #e2e8f0;
+  --el-button-disabled-border-color: #94a3b8;
+}
+
+.el-tag {
+  font-size: 13px;
+  font-weight: 600;
+  border-width: 1px;
+}
+
+.el-input__wrapper,
+.el-select__wrapper {
+  background: #ffffff;
+  box-shadow: 0 0 0 1px #94a3b8 inset;
+}
+
+.el-input__inner {
+  color: #0f172a;
+  font-size: 15px;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11.5pt !important;
+    line-height: 1.45 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .aside,
+  .topbar,
+  .mobile-nav,
+  .print-button,
+  .no-print,
+  .print-hide,
+  .el-message,
+  .el-notification,
+  .el-backtop,
+  .el-dialog__headerbtn {
+    display: none !important;
+  }
+
+  .bottom {
+    display: block !important;
+  }
+
+  .explorer .event-table,
+  .explorer .filter-bar,
+  .explorer .pager,
+  .explorer .table-loading {
+    display: none !important;
+  }
+
+  .shell,
+  .el-container,
+  .el-main,
+  .main {
+    display: block !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  .main {
+    padding: 0 !important;
+  }
+
+  h1 {
+    font-size: 20pt !important;
+    color: #000000 !important;
+  }
+
+  h2 {
+    font-size: 15pt !important;
+    color: #000000 !important;
+  }
+
+  h3,
+  h4 {
+    font-size: 13pt !important;
+    color: #000000 !important;
+  }
+
+  p,
+  span,
+  div,
+  li,
+  label,
+  td,
+  th,
+  strong,
+  b {
+    color: #000000 !important;
+  }
+
+  .el-card,
+  .flow-panel,
+  .status-strip,
+  .deny-strip,
+  .metric,
+  .panel,
+  [class*='card'],
+  [class*='panel'] {
+    background: #ffffff !important;
+    border: 1px solid #64748b !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .el-card__header {
+    background: #e5e7eb !important;
+    border-bottom: 1px solid #64748b !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .el-card__body {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  .el-table,
+  .el-table__inner-wrapper,
+  .el-table__body-wrapper,
+  .el-scrollbar__wrap {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    font-size: 10pt !important;
+  }
+
+  .el-table th.el-table__cell {
+    background: #e5e7eb !important;
+    color: #000000 !important;
+  }
+
+  .el-table td.el-table__cell,
+  .el-table th.el-table__cell {
+    border-color: #94a3b8 !important;
+  }
+
+  .el-button {
+    display: none !important;
+  }
+
+  .el-tag {
+    color: #000000 !important;
+    background: #f1f5f9 !important;
+    border: 1px solid #64748b !important;
+  }
+
+  .chart-wrap,
+  .chart-host,
+  canvas {
+    max-width: 100% !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  a {
+    color: #000000 !important;
+    text-decoration: underline;
+  }
 }

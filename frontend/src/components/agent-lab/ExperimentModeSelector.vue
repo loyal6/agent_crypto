@@ -51,7 +51,7 @@ function choose(value: LabMode): void {
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #0b1421;
+  background: #e4ebf6;
 }
 .mode-option {
   display: flex;
@@ -67,43 +67,43 @@ function choose(value: LabMode): void {
   text-align: left;
 }
 .mode-option:hover:not(:disabled) {
-  background: #111e31;
+  background: #e5ecf6;
 }
 .mode-option:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 .mode-option.active.real {
-  border-color: rgba(76, 141, 255, 0.5);
-  background: rgba(76, 141, 255, 0.12);
-  color: #dce9ff;
+  border-color: rgba(125, 161, 224, 0.50);
+  background: rgba(238, 242, 249, 0.16);
+  color: #124191;
 }
 .mode-option.active.controlled {
-  border-color: rgba(224, 163, 58, 0.5);
-  background: rgba(224, 163, 58, 0.12);
-  color: #ffebc8;
+  border-color: rgba(224, 186, 121, 0.50);
+  background: rgba(248, 244, 236, 0.16);
+  color: #8e6112;
 }
 .mode-code {
   font-family: ui-monospace, Consolas, monospace;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.04em;
 }
 .mode-option.active.real .mode-code {
-  color: #78adff;
+  color: #103d83;
 }
 .mode-option.active.controlled .mode-code {
-  color: #e9b55c;
+  color: #7a5310;
 }
 .mode-copy {
   display: grid;
   gap: 2px;
 }
 .mode-copy b {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 .mode-copy small {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 @media (max-width: 620px) {

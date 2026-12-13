@@ -23,34 +23,34 @@ const labels: Record<string, string> = {
   height: 20px;
   padding: 0 7px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1;
   white-space: nowrap;
   border: 1px solid transparent;
 }
 .source-api {
-  color: #7db3ff;
-  border-color: rgba(47, 111, 237, 0.45);
-  background: rgba(47, 111, 237, 0.12);
+  color: #104083;
+  border-color: rgba(121, 156, 224, 0.48);
+  background: rgba(236, 240, 248, 0.16);
 }
 .source-history {
-  color: #a7b4c9;
-  border-color: rgba(139, 154, 178, 0.35);
-  background: rgba(139, 154, 178, 0.1);
+  color: #37455a;
+  border-color: rgba(158, 170, 190, 0.48);
+  background: rgba(241, 242, 245, 0.14);
 }
 .source-simulated {
-  color: #f0b45a;
-  border-color: rgba(201, 138, 18, 0.4);
-  background: rgba(201, 138, 18, 0.12);
+  color: #7c510f;
+  border-color: rgba(222, 186, 116, 0.48);
+  background: rgba(248, 243, 234, 0.16);
 }
 .source-real-llm {
-  color: #63d39a;
-  border-color: rgba(31, 157, 85, 0.4);
-  background: rgba(31, 157, 85, 0.12);
+  color: #1e6a43;
+  border-color: rgba(113, 222, 160, 0.48);
+  background: rgba(233, 247, 239, 0.16);
 }
 .source-not-verified {
-  color: #e3c04f;
-  border-color: rgba(227, 192, 79, 0.4);
-  background: rgba(227, 192, 79, 0.12);
+  color: #755e13;
+  border-color: rgba(224, 200, 123, 0.48);
+  background: rgba(249, 246, 237, 0.16);
 }
 </style>

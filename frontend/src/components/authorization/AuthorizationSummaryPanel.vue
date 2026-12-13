@@ -27,18 +27,18 @@ const summary = computed(() =>
 .summary-box {
   margin: 4px 0 14px;
   padding: 13px 15px;
-  border-left: 2px solid rgba(74, 144, 241, 0.7);
-  background: rgba(38, 84, 146, 0.1);
+  border-left: 2px solid rgba(124, 166, 224, 0.70);
+  background: rgba(233, 239, 247, 0.14);
 }
 .summary-kicker {
-  color: #7faeee;
-  font-size: 12px;
+  color: #114080;
+  font-size: 14px;
   letter-spacing: 0.04em;
 }
 .summary-box p {
   margin: 5px 0 0;
-  color: #dceaff;
-  font-size: 14px;
+  color: #124591;
+  font-size: 16px;
   line-height: 1.7;
 }
 </style>

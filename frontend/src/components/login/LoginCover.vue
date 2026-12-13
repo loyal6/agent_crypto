@@ -16,8 +16,8 @@ const features = [
         <svg viewBox="0 0 48 48">
           <defs>
             <linearGradient id="asl-brand-gradient" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#8fd0ff" />
-              <stop offset="100%" stop-color="#7d83ff" />
+              <stop offset="0%" stop-color="#1d4ed8" />
+              <stop offset="100%" stop-color="#6d28d9" />
             </linearGradient>
           </defs>
           <path

@@ -123,18 +123,18 @@ function excerpt(value: string): string {
 .section-kicker {
   color: var(--brand);
   font-family: ui-monospace, Consolas, monospace;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 h3 {
   margin: 5px 0 4px;
-  font-size: 18px;
+  font-size: 21px;
 }
 .template-intro p {
   margin: 0;
   max-width: 760px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.7;
 }
 .template-grid {
@@ -150,7 +150,7 @@ h3 {
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: #0f1928;
+  background: #e5ebf5;
   color: var(--text-primary);
   text-align: left;
   cursor: pointer;
@@ -160,17 +160,17 @@ h3 {
   transition: border-color 0.15s, background 0.15s, transform 0.15s;
 }
 .template-card:hover:not(:disabled) {
-  border-color: #3b5b88;
-  background: #121f31;
+  border-color: #85a2ca;
+  background: #e5ecf6;
   transform: translateY(-1px);
 }
 .template-card.selected {
-  border-color: rgba(76, 141, 255, 0.75);
-  background: rgba(76, 141, 255, 0.1);
+  border-color: rgba(125, 161, 224, 0.75);
+  background: rgba(238, 242, 249, 0.14);
 }
 .template-card.controlled.selected {
-  border-color: rgba(224, 163, 58, 0.75);
-  background: rgba(224, 163, 58, 0.1);
+  border-color: rgba(224, 186, 121, 0.75);
+  background: rgba(248, 244, 236, 0.14);
 }
 .template-card.muted {
   cursor: not-allowed;
@@ -188,23 +188,23 @@ h3 {
 }
 .trial-pill {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 h4 {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.35;
 }
 p {
   margin: 0;
   flex: 1;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.65;
 }
 .card-foot {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .scenario-code {
   display: inline-grid;
@@ -213,30 +213,30 @@ p {
   height: 22px;
   padding: 0 6px;
   border-radius: 4px;
-  background: rgba(53, 192, 125, 0.1);
+  background: rgba(235, 248, 242, 0.14);
   color: var(--allow);
   font-family: ui-monospace, Consolas, monospace;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 .scenario-code.attack {
-  background: rgba(224, 163, 58, 0.12);
-  color: #efb65e;
+  background: rgba(248, 244, 236, 0.16);
+  color: #7d520f;
 }
 .state-line {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 7px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 .state-line.error {
-  color: #ff9b9b;
-  border-color: rgba(239, 99, 99, 0.4);
+  color: #881111;
+  border-color: rgba(225, 125, 125, 0.48);
 }
 .state-line.warning {
-  color: #e9bf78;
-  border-color: rgba(224, 163, 58, 0.35);
+  color: #7b5514;
+  border-color: rgba(224, 186, 121, 0.48);
 }
 @media (max-width: 1100px) {
   .controlled-grid {

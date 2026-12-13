@@ -7,6 +7,7 @@ import type { AuditEventQuery } from '@/api/audit'
 import { useAuthStore } from '@/stores/auth'
 import DataSourceTag from '@/components/common/DataSourceTag.vue'
 import StatusTag from '@/components/common/StatusTag.vue'
+import PrintDataTable from '@/components/common/PrintDataTable.vue'
 import AuditEventExplorer from '@/components/audit/AuditEventExplorer.vue'
 import AuditEventDetail from '@/components/audit/AuditEventDetail.vue'
 import AuditLifecycle from '@/components/audit/AuditLifecycle.vue'
@@ -19,6 +20,7 @@ import {
   checkpointLeafIndex,
   checkpointRangeEvents,
   classifyProofError,
+  decisionLabel,
   describeApiError,
   EMPTY_AUDIT_QUERY,
   lifecycleForRequest,
@@ -85,6 +87,19 @@ const visibleEvents = computed(() => {
     return true
   })
 })
+
+const printAuditRows = computed(() =>
+  visibleEvents.value.map((event) => ({
+    seq: event.seq,
+    time: auditTime(event.requested_at),
+    request: event.request_id || '—',
+    tool: event.tool,
+    validation: event.validation_result,
+    decision: decisionLabel(event.decision),
+    execution: event.execution_status,
+    reason: event.reason ?? '—'
+  }))
+)
 
 const stats = computed(() =>
   auditWindowStats(rawEvents.value, eventTotal.value, eventOffset.value, eventLimit.value)
@@ -424,6 +439,24 @@ onMounted(async () => {
           @select="selectEvent"
           @refresh="loadEvents(eventOffset)"
         />
+
+        <PrintDataTable
+          title="审计事件"
+          :meta="`当前窗口 ${rawEvents.length} 条 / 匹配 ${eventTotal} 条，按时间倒序。`"
+          :columns="[
+            { key: 'seq', label: 'Seq', width: '6%' },
+            { key: 'time', label: 'Time', width: '10%' },
+            { key: 'request', label: 'Request ID', width: '18%' },
+            { key: 'tool', label: 'Tool', width: '9%' },
+            { key: 'validation', label: 'Validation', width: '10%' },
+            { key: 'decision', label: 'Decision', width: '9%' },
+            { key: 'execution', label: 'Execution', width: '12%' },
+            { key: 'reason', label: 'Reason', width: '26%' }
+          ]"
+          :rows="printAuditRows"
+          :total="rawEvents.length"
+          :max-rows="12"
+        />
       </section>
 
       <section id="audit-lifecycle" class="flow-section">
@@ -512,7 +545,7 @@ onMounted(async () => {
 .hero-kicker {
   margin: 0 0 7px;
   color: var(--brand);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.2em;
   font-weight: 700;
 }
@@ -523,7 +556,7 @@ h1 {
   line-height: 1.05;
 }
 h1 span {
-  color: #a9bddb;
+  color: #2c4469;
   font-size: 0.45em;
   font-weight: 500;
   margin-left: 7px;
@@ -533,7 +566,7 @@ h1 span {
 .hero-sub {
   margin: 8px 0 0;
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .hero-tags {
   display: flex;
@@ -543,11 +576,11 @@ h1 span {
   margin-top: 10px;
 }
 .hero-tag {
-  color: #7f94b4;
-  border: 1px solid rgba(34, 48, 74, 0.9);
+  color: #324056;
+  border: 1px solid rgba(130, 153, 197, 0.90);
   border-radius: 4px;
   padding: 3px 6px;
-  font-size: 9.5px;
+  font-size: 12px;
 }
 .hero-actions {
   display: flex;
@@ -559,7 +592,7 @@ h1 span {
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .connection b {
   width: 7px;
@@ -568,14 +601,14 @@ h1 span {
   background: var(--muted);
 }
 .connection.online {
-  color: #7cdbab;
+  color: #1f6f46;
 }
 .connection.online b {
   background: var(--allow);
-  box-shadow: 0 0 0 3px rgba(53, 192, 125, 0.1);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10);
 }
 .connection.offline {
-  color: #f09f9f;
+  color: #821414;
 }
 .connection.offline b {
   background: var(--deny);
@@ -586,12 +619,12 @@ h1 span {
   gap: 8px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: rgba(13, 22, 36, 0.76);
+  background: rgba(229, 235, 245, 0.55);
   padding: 8px;
 }
 .strip-item {
   padding: 4px 9px;
-  border-left: 1px solid rgba(34, 48, 74, 0.72);
+  border-left: 1px solid rgba(130, 153, 197, 0.72);
   min-width: 0;
 }
 .strip-item:first-child {
@@ -600,40 +633,40 @@ h1 span {
 .strip-item > span {
   display: block;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
 }
 .strip-item strong {
   display: block;
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: 14px;
   margin-top: 3px;
   font-variant-numeric: tabular-nums;
 }
 .strip-item small {
   display: block;
-  color: #657891;
-  font-size: 9px;
+  color: #343d4a;
+  font-size: 12px;
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .verification-state {
-  font-size: 11px !important;
+  font-size: 13px !important;
 }
 .tech-note {
   margin: 12px 0 0;
-  border: 1px solid rgba(34, 48, 74, 0.72);
+  border: 1px solid rgba(130, 153, 197, 0.72);
   border-radius: 7px;
-  background: rgba(13, 22, 36, 0.56);
+  background: rgba(229, 235, 245, 0.55);
   padding: 8px 11px;
   color: var(--text-secondary);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.65;
 }
 .tech-note summary {
   cursor: pointer;
-  color: #9db4d6;
+  color: #2b4367;
   font-weight: 600;
 }
 .tech-note p {
@@ -648,23 +681,23 @@ h1 span {
 .workflow-nav button {
   flex: 1;
   min-width: 140px;
-  border: 1px solid rgba(34, 48, 74, 0.8);
-  background: rgba(17, 26, 41, 0.54);
+  border: 1px solid rgba(130, 153, 197, 0.80);
+  background: rgba(230, 235, 245, 0.55);
   color: var(--text-secondary);
   border-radius: 6px;
   padding: 7px 9px;
   text-align: left;
-  font-size: 10px;
+  font-size: 12px;
   cursor: pointer;
 }
 .workflow-nav button:hover {
-  border-color: rgba(76, 141, 255, 0.55);
-  color: #b9d2ff;
+  border-color: rgba(125, 161, 224, 0.55);
+  color: #113d8c;
 }
 .workflow-nav b {
   color: var(--brand);
   margin-right: 6px;
-  font-size: 9px;
+  font-size: 12px;
 }
 .audit-flow {
   display: grid;
@@ -689,22 +722,22 @@ h1 span {
   border: 1px solid var(--border);
   border-top: 0;
   border-radius: 0 0 9px 9px;
-  background: rgba(14, 24, 40, 0.76);
+  background: rgba(228, 235, 246, 0.55);
   margin: -10px 10px 0;
   padding: 8px 12px 9px;
   color: var(--text-secondary);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 .selection-bar b {
-  color: #b9d2ff;
+  color: #113d8c;
 }
 .request-preview {
   max-width: 340px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #6f86a7;
-  font-size: 9.5px;
+  color: #323f51;
+  font-size: 12px;
 }
 .selection-bar > div {
   display: flex;
@@ -718,7 +751,7 @@ h1 span {
   gap: 10px;
   flex-wrap: wrap;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   padding: 2px 4px;
 }
 @media (max-width: 1500px) {
@@ -739,7 +772,7 @@ h1 span {
     border-left: 0;
   }
   .strip-item:nth-child(n + 3) {
-    border-top: 1px solid rgba(34, 48, 74, 0.72);
+    border-top: 1px solid rgba(130, 153, 197, 0.72);
     padding-top: 7px;
   }
 }
@@ -756,7 +789,7 @@ h1 span {
   }
   .strip-item {
     border-left: 0;
-    border-top: 1px solid rgba(34, 48, 74, 0.72);
+    border-top: 1px solid rgba(130, 153, 197, 0.72);
   }
   .strip-item:first-child {
     border-top: 0;

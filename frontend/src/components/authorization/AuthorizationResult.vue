@@ -210,32 +210,32 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: linear-gradient(180deg, rgba(21, 43, 72, 0.55), rgba(12, 21, 34, 0.7));
+  background: linear-gradient(180deg, rgba(230, 237, 246, 0.55), rgba(228, 235, 246, 0.55));
   padding: 18px;
 }
 .json-block {
   margin: 0;
   padding: 10px;
   overflow: auto;
-  border: 1px solid rgba(82, 119, 169, 0.22);
+  border: 1px solid rgba(141, 166, 200, 0.48);
   border-radius: 5px;
-  background: rgba(5, 13, 23, 0.7);
+  background: rgba(228, 236, 245, 0.55);
   font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .result-executed {
-  border-color: rgba(53, 192, 125, 0.35);
+  border-color: rgba(122, 218, 172, 0.48);
 }
 .result-denied,
 .result-error {
-  border-color: rgba(239, 99, 99, 0.3);
+  border-color: rgba(225, 125, 125, 0.48);
 }
 .result-failed,
 .result-unknown {
-  border-color: rgba(224, 163, 58, 0.35);
+  border-color: rgba(224, 186, 121, 0.48);
 }
 .result-empty-state {
   display: flex;
@@ -254,20 +254,20 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
 .result-loading h3 {
   margin: 5px 0 5px;
   color: var(--text-primary);
-  font-size: 19px;
+  font-size: 22px;
 }
 .result-loading p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.65;
 }
 .loading-spinner {
   width: 34px;
   height: 34px;
   flex: 0 0 auto;
-  border: 2px solid rgba(103, 166, 255, 0.2);
-  border-top-color: #6ea9ff;
+  border: 2px solid rgba(127, 168, 225, 0.48);
+  border-top-color: #80a7e1;
   border-radius: 50%;
   animation: result-spin 0.8s linear infinite;
 }
@@ -284,27 +284,27 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
   place-items: center;
   border: 1px dashed var(--border);
   border-radius: 50%;
-  color: #7db3ff;
-  font-size: 22px;
+  color: #104083;
+  font-size: 25px;
 }
 .result-empty-state h3 {
   margin: 0 0 5px;
-  font-size: 17px;
+  font-size: 20px;
   color: var(--text-primary);
 }
 .result-empty-state p {
   margin: 0;
   max-width: 560px;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.65;
 }
 .stale-note {
   margin-bottom: 14px;
   padding: 8px 10px;
-  border-left: 2px solid rgba(224, 163, 58, 0.75);
-  background: rgba(224, 163, 58, 0.08);
-  color: #e7c27c;
-  font-size: 12px;
+  border-left: 2px solid rgba(224, 186, 121, 0.75);
+  background: rgba(248, 244, 236, 0.11);
+  color: #795716;
+  font-size: 14px;
   line-height: 1.6;
 }
 .result-hero {
@@ -315,19 +315,19 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
 }
 .hero-eyebrow {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   letter-spacing: 0.08em;
 }
 .result-hero h3 {
   margin: 5px 0 7px;
   color: var(--text-primary);
-  font-size: 22px;
+  font-size: 25px;
   line-height: 1.3;
 }
 .result-hero p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.65;
 }
 .hero-mark {
@@ -337,22 +337,22 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 1px solid rgba(53, 192, 125, 0.4);
-  color: #6cdda1;
-  font-size: 22px;
-  background: rgba(53, 192, 125, 0.08);
+  border: 1px solid rgba(122, 218, 172, 0.48);
+  color: #1a7143;
+  font-size: 25px;
+  background: rgba(235, 248, 242, 0.11);
 }
 .result-denied .hero-mark,
 .result-error .hero-mark {
-  color: #f18b8b;
-  border-color: rgba(239, 99, 99, 0.45);
-  background: rgba(239, 99, 99, 0.08);
+  color: #831010;
+  border-color: rgba(225, 125, 125, 0.48);
+  background: rgba(249, 238, 238, 0.11);
 }
 .result-failed .hero-mark,
 .result-unknown .hero-mark {
-  color: #f0b45a;
-  border-color: rgba(224, 163, 58, 0.45);
-  background: rgba(224, 163, 58, 0.08);
+  color: #7c510f;
+  border-color: rgba(224, 186, 121, 0.48);
+  background: rgba(248, 244, 236, 0.11);
 }
 .verdict-row {
   display: flex;
@@ -366,17 +366,17 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
   align-items: center;
   min-height: 24px;
   padding: 0 9px;
-  border: 1px solid rgba(53, 192, 125, 0.35);
+  border: 1px solid rgba(122, 218, 172, 0.48);
   border-radius: 4px;
-  color: #6cdda1;
-  background: rgba(53, 192, 125, 0.07);
-  font-size: 12px;
+  color: #1a7143;
+  background: rgba(235, 248, 242, 0.09);
+  font-size: 14px;
 }
 .verdict.deny,
 .verdict.fail {
-  color: #f18b8b;
-  border-color: rgba(239, 99, 99, 0.4);
-  background: rgba(239, 99, 99, 0.07);
+  color: #831010;
+  border-color: rgba(225, 125, 125, 0.48);
+  background: rgba(249, 238, 238, 0.09);
 }
 .verdict.muted {
   color: var(--muted);
@@ -390,9 +390,9 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
   flex-wrap: wrap;
   margin-top: 13px;
   padding: 9px 11px;
-  border: 1px solid rgba(82, 119, 169, 0.2);
+  border: 1px solid rgba(141, 166, 200, 0.48);
   border-radius: 6px;
-  background: rgba(8, 18, 30, 0.42);
+  background: rgba(228, 236, 245, 0.55);
 }
 .result-context span {
   display: flex;
@@ -403,11 +403,11 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
 .result-context em {
   color: var(--muted);
   font-style: normal;
-  font-size: 12px;
+  font-size: 14px;
 }
 .result-context strong {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -425,16 +425,16 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
 .result-action {
   min-height: 28px;
   padding: 0 10px;
-  border: 1px solid rgba(99, 148, 215, 0.3);
+  border: 1px solid rgba(126, 166, 222, 0.48);
   border-radius: 5px;
-  background: rgba(43, 92, 157, 0.08);
-  color: #a6c8f5;
-  font-size: 12px;
+  background: rgba(233, 239, 247, 0.11);
+  color: #114488;
+  font-size: 14px;
   cursor: pointer;
 }
 .result-action:hover {
-  border-color: rgba(112, 174, 255, 0.55);
-  background: rgba(52, 111, 190, 0.14);
+  border-color: rgba(128, 170, 225, 0.55);
+  background: rgba(235, 240, 248, 0.19);
 }
 .result-action:disabled {
   opacity: 0.45;
@@ -442,7 +442,7 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
 }
 .action-note {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.5;
 }
 .result-placeholder {
@@ -451,15 +451,15 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
   border: 1px dashed var(--border);
   border-radius: 7px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.65;
 }
 .tool-output-card {
   margin-top: 17px;
-  border: 1px solid rgba(53, 192, 125, 0.28);
+  border: 1px solid rgba(122, 218, 172, 0.48);
   border-radius: 8px;
   overflow: hidden;
-  background: rgba(7, 18, 28, 0.72);
+  background: rgba(228, 237, 245, 0.55);
 }
 .output-head {
   display: flex;
@@ -467,24 +467,24 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
   justify-content: space-between;
   gap: 10px;
   padding: 9px 12px;
-  border-bottom: 1px solid rgba(53, 192, 125, 0.2);
-  color: #8ee1b5;
-  font-size: 13px;
+  border-bottom: 1px solid rgba(122, 218, 172, 0.48);
+  color: #1f7346;
+  font-size: 15px;
   font-weight: 600;
 }
 .output-head em {
   color: var(--muted);
   font-style: normal;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 400;
 }
 .tool-output {
   margin: 0;
   padding: 16px;
   min-height: 72px;
-  color: #ecf5ff;
+  color: #124f93;
   font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.75;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -493,15 +493,15 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
 }
 .reason-card {
   margin-top: 17px;
-  border: 1px solid rgba(239, 99, 99, 0.28);
+  border: 1px solid rgba(225, 125, 125, 0.48);
   border-radius: 8px;
   padding: 12px 14px;
-  background: rgba(239, 99, 99, 0.05);
+  background: rgba(249, 238, 238, 0.07);
 }
 .result-failed .reason-card,
 .result-unknown .reason-card {
-  border-color: rgba(224, 163, 58, 0.3);
-  background: rgba(224, 163, 58, 0.05);
+  border-color: rgba(224, 186, 121, 0.48);
+  background: rgba(248, 244, 236, 0.07);
 }
 .reason-head {
   display: flex;
@@ -509,16 +509,16 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
   gap: 10px;
   flex-wrap: wrap;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 .reason-head code {
-  color: #f18b8b;
-  font-size: 12px;
+  color: #831010;
+  font-size: 14px;
 }
 .reason-card p {
   margin: 7px 0 0;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
@@ -531,19 +531,19 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
 .tech-grid span {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   margin-bottom: 2px;
 }
 .tech-grid strong {
   display: block;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
 .raw-block {
   max-height: 220px;
-  color: #a8c7f2;
+  color: #144385;
 }
 .mono {
   font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
@@ -556,7 +556,7 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
 :deep(.el-collapse-item__header) {
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   border-bottom-color: var(--border);
 }
 :deep(.el-collapse-item__wrap) {
@@ -571,25 +571,25 @@ const contextRequestId = computed(() => toolRequestId.value || '未返回')
     gap: 10px;
   }
   .result-hero h3 {
-    font-size: 19px;
+    font-size: 22px;
   }
   .hero-mark {
     width: 34px;
     height: 34px;
-    font-size: 18px;
+    font-size: 21px;
   }
   .tech-grid {
     grid-template-columns: 1fr;
   }
   .tool-output {
-    font-size: 14px;
+    font-size: 16px;
     padding: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .loading-spinner {
     animation: none;
-    border-top-color: rgba(103, 166, 255, 0.55);
+    border-top-color: rgba(127, 168, 225, 0.55);
   }
 }
 </style>

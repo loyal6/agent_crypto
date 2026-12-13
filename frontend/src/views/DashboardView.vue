@@ -7,6 +7,7 @@ import type { EChartsCoreOption } from 'echarts/core'
 import { useDashboardStore } from '@/stores/dashboard'
 import DataSourceTag from '@/components/common/DataSourceTag.vue'
 import StatusTag from '@/components/common/StatusTag.vue'
+import PrintDataTable from '@/components/common/PrintDataTable.vue'
 import BaseChart from '@/components/charts/BaseChart.vue'
 import { formatEpoch, formatIso, shortHash } from '@/utils/format'
 import { APP_COMMIT } from '@/utils/build'
@@ -46,6 +47,18 @@ const filteredEvents = computed(() => {
   if (filter.value === 'all') return events.value
   return events.value.filter((event) => event.execution_status === filter.value)
 })
+
+const printEventRows = computed(() =>
+  filteredEvents.value.map((event) => ({
+    time: formatEpoch(event.requested_at),
+    request: shortHash(event.request_id, 6, 6),
+    agent: event.agent_id ?? '—',
+    tool: event.tool,
+    action: event.action ?? '—',
+    stage: `${stageLabel(event.execution_status)} / ${eventStage(event)}`,
+    reason: event.reason ?? '—'
+  }))
+)
 
 const lifecycle = computed(() => {
   if (!selected.value) return []
@@ -163,52 +176,52 @@ function kindOf(kind: ExperimentKind) {
 }
 
 const statusColors: Record<string, string> = {
-  EXECUTED: '#35c07d',
-  DENIED: '#ef6363',
-  PENDING: '#7d8ca4',
-  FAILED: '#e0a33a',
-  OUTCOME_UNKNOWN: '#a189ff',
-  ALLOWED: '#4c8dff'
+  EXECUTED: '#0f6b46',
+  DENIED: '#b91c1c',
+  PENDING: '#475569',
+  FAILED: '#92400e',
+  OUTCOME_UNKNOWN: '#6d28d9',
+  ALLOWED: '#1d4ed8'
 }
 
 const distributionOption = computed<EChartsCoreOption>(() => ({
   backgroundColor: 'transparent',
-  tooltip: { trigger: 'item', backgroundColor: '#0f1826', borderColor: '#22304a', textStyle: { color: '#e6edf9' } },
-  legend: { bottom: 0, textStyle: { color: '#93a4bf' }, icon: 'circle', itemWidth: 8, itemHeight: 8 },
+  tooltip: { trigger: 'item', backgroundColor: '#ffffff', borderColor: '#94a3b8', textStyle: { color: '#0f172a', fontSize: 14 } },
+  legend: { bottom: 0, textStyle: { color: '#334155', fontSize: 13 }, icon: 'circle', itemWidth: 9, itemHeight: 9 },
   series: [{
     type: 'pie',
     radius: ['48%', '70%'],
     center: ['50%', '44%'],
-    itemStyle: { borderColor: '#111a29', borderWidth: 2 },
-    label: { color: '#c7d3e6', formatter: '{b}\n{c}' },
+    itemStyle: { borderColor: '#ffffff', borderWidth: 2 },
+    label: { color: '#1f2937', fontSize: 13, formatter: '{b}\n{c}' },
     data: distribution.value.map((item) => ({
       name: stageLabel(item.name),
       value: item.value,
-      itemStyle: { color: statusColors[item.name] || '#4c8dff' }
+      itemStyle: { color: statusColors[item.name] || '#1d4ed8' }
     }))
   }]
 }))
 
 const timelineOption = computed<EChartsCoreOption>(() => ({
   backgroundColor: 'transparent',
-  grid: { left: 42, right: 18, top: 28, bottom: 30 },
-  tooltip: { trigger: 'axis', backgroundColor: '#0f1826', borderColor: '#22304a', textStyle: { color: '#e6edf9' } },
-  legend: { top: 0, textStyle: { color: '#93a4bf' }, icon: 'roundRect', itemWidth: 10, itemHeight: 6 },
+  grid: { left: 48, right: 20, top: 32, bottom: 34 },
+  tooltip: { trigger: 'axis', backgroundColor: '#ffffff', borderColor: '#94a3b8', textStyle: { color: '#0f172a', fontSize: 14 } },
+  legend: { top: 0, textStyle: { color: '#334155', fontSize: 13 }, icon: 'roundRect', itemWidth: 11, itemHeight: 7 },
   xAxis: {
     type: 'category',
     data: timeline.value.map((item) => item.label),
-    axisLine: { lineStyle: { color: '#22304a' } },
-    axisLabel: { color: '#93a4bf', fontSize: 11 }
+    axisLine: { lineStyle: { color: '#64748b' } },
+    axisLabel: { color: '#334155', fontSize: 13 }
   },
   yAxis: {
     type: 'value',
     minInterval: 1,
-    splitLine: { lineStyle: { color: '#1a2740' } },
-    axisLabel: { color: '#93a4bf' }
+    splitLine: { lineStyle: { color: '#d5dee9' } },
+    axisLabel: { color: '#334155', fontSize: 13 }
   },
   series: [
-    { name: '授权通过', type: 'bar', stack: 'total', barMaxWidth: 22, itemStyle: { color: '#4c8dff' }, data: timeline.value.map((i) => i.allow) },
-    { name: '授权拒绝', type: 'bar', stack: 'total', barMaxWidth: 22, itemStyle: { color: '#ef6363' }, data: timeline.value.map((i) => i.deny) }
+    { name: '授权通过', type: 'bar', stack: 'total', barMaxWidth: 24, itemStyle: { color: '#1d4ed8' }, data: timeline.value.map((i) => i.allow) },
+    { name: '授权拒绝', type: 'bar', stack: 'total', barMaxWidth: 24, itemStyle: { color: '#b91c1c' }, data: timeline.value.map((i) => i.deny) }
   ]
 }))
 
@@ -434,7 +447,7 @@ onUnmounted(() => {
       </section>
 
       <section class="bottom">
-        <el-card shadow="never" class="events-card">
+        <el-card shadow="never" class="events-card print-hide">
           <template #header>
             <div class="card-head">
               <span>安全事件时间线</span>
@@ -478,6 +491,22 @@ onUnmounted(() => {
           <p class="card-note">点击任一行查看同一 request_id 的完整生命周期。</p>
         </el-card>
 
+        <PrintDataTable
+          title="安全事件时间线"
+          :meta="`统计窗口：${windowLabel}；按时间倒序。`"
+          :columns="[
+            { key: 'time', label: '时间', width: '15%' },
+            { key: 'request', label: 'request_id', width: '14%' },
+            { key: 'agent', label: 'Agent', width: '12%' },
+            { key: 'tool', label: 'Tool', width: '11%' },
+            { key: 'action', label: 'Action', width: '8%' },
+            { key: 'stage', label: '事件阶段', width: '18%' },
+            { key: 'reason', label: '原因', width: '22%' }
+          ]"
+          :rows="printEventRows"
+          :total="filteredEvents.length"
+        />
+
         <el-card shadow="never" class="experiments-card">
           <template #header>
             <div class="card-head">
@@ -502,7 +531,7 @@ onUnmounted(() => {
               <div class="exp-time">{{ formatIso(item.created_utc) }}</div>
             </li>
           </ul>
-          <p class="card-note">来自 /api/experiments 历史索引。</p>
+          <p class="card-note print-hide">来自 /api/experiments 历史索引。</p>
         </el-card>
       </section>
     </template>
@@ -604,18 +633,18 @@ onUnmounted(() => {
 }
 h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 25px;
   letter-spacing: 0.2px;
 }
 .page-head p {
   margin: 8px 0 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.7;
 }
 .page-head code {
-  color: #9cc3ff;
-  background: rgba(76, 141, 255, 0.1);
+  color: #114088;
+  background: rgba(238, 242, 249, 0.14);
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -626,13 +655,13 @@ h1 {
 }
 .updated {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15px;
 }
 .banner {
   margin-bottom: 14px;
 }
 .failure {
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.7;
 }
 .skeleton {
@@ -660,23 +689,23 @@ h1 {
 }
 .status-item .label {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   letter-spacing: 0.4px;
 }
 .status-item .value {
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
   display: flex;
   align-items: center;
   gap: 7px;
 }
 .status-item .value.small {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
 }
 .status-item .meta {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -690,9 +719,9 @@ h1 {
 .dot.ok {
   background: var(--allow);
 }
-.status-item .value.tone-ok { color: #6fe0aa; }
-.status-item .value.tone-warn { color: #f3bd69; }
-.status-item .value.tone-danger { color: #ff9696; }
+.status-item .value.tone-ok { color: #197348; }
+.status-item .value.tone-warn { color: #7f5310; }
+.status-item .value.tone-danger { color: #871111; }
 .flow-panel {
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -709,12 +738,12 @@ h1 {
 }
 .flow-kicker {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.14em;
 }
 .flow-head h2 {
   margin: 3px 0 0;
-  font-size: 15px;
+  font-size: 17px;
   letter-spacing: 0.2px;
 }
 .flow-actions {
@@ -734,23 +763,23 @@ h1 {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 9px 11px;
-  background: #0e1726;
+  background: #e5ebf5;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 .flow-node strong {
-  font-size: 13px;
+  font-size: 15px;
 }
 .flow-node p {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.45;
 }
 .flow-index {
-  color: #5c7293;
-  font-size: 9px;
+  color: #303c4d;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 .flow-state {
@@ -758,25 +787,25 @@ h1 {
   align-self: flex-start;
   border-radius: 999px;
   padding: 1px 8px;
-  font-size: 10.5px;
+  font-size: 12px;
   border: 1px solid var(--border);
   color: var(--text-secondary);
 }
-.flow-node.tone-ok { border-color: rgba(53, 192, 125, 0.4); }
-.flow-node.tone-ok .flow-state { color: #8fe0b7; border-color: rgba(53, 192, 125, 0.4); background: rgba(53, 192, 125, 0.08); }
-.flow-node.tone-deny { border-color: rgba(239, 99, 99, 0.42); }
-.flow-node.tone-deny .flow-state { color: #ffb1b1; border-color: rgba(239, 99, 99, 0.4); background: rgba(239, 99, 99, 0.1); }
-.flow-node.tone-warn { border-color: rgba(224, 163, 58, 0.4); }
-.flow-node.tone-warn .flow-state { color: #f3bd69; border-color: rgba(224, 163, 58, 0.4); background: rgba(224, 163, 58, 0.08); }
+.flow-node.tone-ok { border-color: rgba(122, 218, 172, 0.48); }
+.flow-node.tone-ok .flow-state { color: #207248; border-color: rgba(122, 218, 172, 0.48); background: rgba(235, 248, 242, 0.11); }
+.flow-node.tone-deny { border-color: rgba(225, 125, 125, 0.48); }
+.flow-node.tone-deny .flow-state { color: #8b1111; border-color: rgba(225, 125, 125, 0.48); background: rgba(249, 238, 238, 0.14); }
+.flow-node.tone-warn { border-color: rgba(224, 186, 121, 0.48); }
+.flow-node.tone-warn .flow-state { color: #7f5310; border-color: rgba(224, 186, 121, 0.48); background: rgba(248, 244, 236, 0.11); }
 .flow-arrow {
   align-self: center;
-  color: #5c7293;
-  font-size: 14px;
+  color: #303c4d;
+  font-size: 16px;
 }
 .flow-summary {
   margin: 10px 0 0;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 .deny-strip {
   display: flex;
@@ -794,11 +823,11 @@ h1 {
   align-items: baseline;
   gap: 8px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 .deny-total strong {
-  font-size: 22px;
-  color: #ff9696;
+  font-size: 25px;
+  color: #871111;
   font-variant-numeric: tabular-nums;
 }
 .deny-chips {
@@ -811,26 +840,26 @@ h1 {
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 2px 9px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 .deny-chip b {
-  color: #e6edf9;
+  color: #204484;
   font-variant-numeric: tabular-nums;
 }
 .deny-chip.zero {
   opacity: 0.55;
 }
 .deny-check {
-  color: #f3bd69;
-  font-size: 11px;
+  color: #7f5310;
+  font-size: 13px;
 }
 .deny-check.ok {
-  color: #8fe0b7;
+  color: #207248;
 }
-.metric.tone-ok strong.status-text { color: #6fe0aa; }
-.metric.tone-warn strong.status-text { color: #f3bd69; }
-.metric.tone-danger strong.status-text { color: #ff9696; }
+.metric.tone-ok strong.status-text { color: #197348; }
+.metric.tone-warn strong.status-text { color: #7f5310; }
+.metric.tone-danger strong.status-text { color: #871111; }
 .metric :deep(.el-button) {
   margin-top: 8px;
 }
@@ -843,7 +872,7 @@ h1 {
 .section-note {
   margin: 0 2px 14px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
 }
 .metric {
@@ -859,23 +888,23 @@ h1 {
   justify-content: space-between;
   gap: 6px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 .metric strong {
   display: block;
   margin: 10px 0 6px;
-  font-size: 27px;
+  font-size: 31px;
   line-height: 1.1;
   font-weight: 650;
 }
 .metric strong.status-text {
-  font-size: 19px;
+  font-size: 22px;
   padding-top: 6px;
 }
 .metric p {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.55;
 }
 .charts {
@@ -889,7 +918,7 @@ h1 {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 .head-tools {
@@ -900,7 +929,7 @@ h1 {
 .card-note {
   margin: 8px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.65;
 }
 .bottom {
@@ -924,7 +953,7 @@ h1 {
 }
 .stage-code {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.2;
 }
 .experiment-list {
@@ -939,7 +968,7 @@ h1 {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 12px;
-  background: #0e1726;
+  background: #e5ebf5;
 }
 .exp-top {
   display: flex;
@@ -948,8 +977,8 @@ h1 {
   align-items: center;
 }
 .exp-id {
-  font-size: 12px;
-  color: #cfe0ff;
+  font-size: 14px;
+  color: #123e8f;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -959,13 +988,13 @@ h1 {
   gap: 12px;
   margin-top: 7px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   flex-wrap: wrap;
 }
 .exp-time {
   margin-top: 5px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .empty-box {
   padding: 18px 0;
@@ -979,11 +1008,11 @@ h1 {
 }
 .detail-label {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 .detail-rid {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: 15px;
   word-break: break-all;
 }
 .hash-cell {
@@ -1011,12 +1040,12 @@ h1 {
 }
 .lifecycle-title {
   margin: 18px 0 8px;
-  font-size: 13px;
+  font-size: 15px;
 }
 .dialog-note {
   margin: 10px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 @media (max-width: 1599px) {
   .status-strip {
@@ -1062,6 +1091,23 @@ h1 {
   .head-actions {
     width: 100%;
     justify-content: space-between;
+  }
+}
+
+@media print {
+  .experiment-list {
+    gap: 5px !important;
+  }
+  .experiment-list li {
+    padding: 6px 9px !important;
+  }
+  .exp-id {
+    font-size: 10pt !important;
+  }
+  .exp-meta,
+  .exp-time {
+    font-size: 9pt !important;
+    line-height: 1.2 !important;
   }
 }
 </style>

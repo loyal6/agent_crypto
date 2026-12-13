@@ -27,8 +27,8 @@ import ToolNode from './ToolNode.vue'
       >
         <defs>
           <radialGradient id="asl-flow-core" cx="50%" cy="45%" r="55%">
-            <stop offset="0%" stop-color="#1b4b86" stop-opacity=".28" />
-            <stop offset="100%" stop-color="#071326" stop-opacity="0" />
+            <stop offset="0%" stop-color="#bfd7f7" stop-opacity=".55" />
+            <stop offset="100%" stop-color="#eaf2fc" stop-opacity="0" />
           </radialGradient>
           <linearGradient id="asl-node-sheen" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stop-color="#7bc0ff" stop-opacity=".16" />
@@ -52,34 +52,34 @@ import ToolNode from './ToolNode.vue'
         </g>
 
         <FlowConnector id="asl-flow-agent-gateway" d="M192 92 H246" :delay="0.1" :duration="4.4" />
-        <FlowConnector id="asl-flow-gateway-tools" d="M402 92 H488" :delay="0.8" :duration="4.7" accent="#91b9ff" />
+        <FlowConnector id="asl-flow-gateway-tools" d="M402 92 H488" :delay="0.8" :duration="4.7" accent="#3b82f6" />
         <FlowConnector
           id="asl-flow-tools-audit"
           d="M560 150 C560 164 402 164 330 172"
           :delay="1.4"
           :duration="5.2"
-          accent="#69b9ff"
+          accent="#2563eb"
         />
         <FlowConnector
           id="asl-flow-tools-security"
           d="M560 150 C560 164 650 164 650 172"
           :delay="1.9"
           :duration="5.5"
-          accent="#9290ff"
+          accent="#6d28d9"
         />
         <FlowConnector
           id="asl-flow-audit-ecosystem"
           d="M330 288 C330 303 390 303 390 314"
           :delay="2.5"
           :duration="5.1"
-          accent="#69b9ff"
+          accent="#2563eb"
         />
         <FlowConnector
           id="asl-flow-security-ecosystem"
           d="M650 288 C650 303 390 303 390 314"
           :delay="3.1"
           :duration="5.7"
-          accent="#9290ff"
+          accent="#6d28d9"
         />
 
         <text class="asl-edge-label" x="219" y="80">TOKEN</text>
