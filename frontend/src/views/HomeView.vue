@@ -116,12 +116,12 @@ onMounted(load)
 }
 .page-head h1 {
   margin: 0 0 6px;
-  font-size: 22px;
+  font-size: 25px;
 }
 .page-head p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15px;
 }
 .actions {
   display: flex;
@@ -132,11 +132,11 @@ onMounted(load)
 }
 .tile-label {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 .tile-value {
   margin-top: 10px;
-  font-size: 22px;
+  font-size: 25px;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -145,7 +145,7 @@ onMounted(load)
 .tile-meta {
   margin-top: 8px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 .dot {
   width: 8px;
@@ -158,11 +158,11 @@ onMounted(load)
 }
 .mono {
   font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  font-size: 18px;
+  font-size: 21px;
 }
 .note {
   margin: 14px 0 0;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 </style>

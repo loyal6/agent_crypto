@@ -244,17 +244,17 @@ async function copyRequestId(): Promise<void> {
 .section-kicker {
   color: var(--brand);
   font-family: ui-monospace, Consolas, monospace;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 h3 {
   margin: 5px 0 4px;
-  font-size: 18px;
+  font-size: 21px;
 }
 p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.65;
 }
 .run-meta {
@@ -270,19 +270,19 @@ p {
   display: grid;
   gap: 4px;
   padding: 10px 12px;
-  background: #0e1928;
+  background: #e4ecf6;
   min-width: 0;
 }
 .run-meta span {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.04em;
 }
 .run-meta b {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
 }
 .metric-grid {
@@ -296,24 +296,24 @@ p {
   padding: 12px 13px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #0e1928;
+  background: #e4ecf6;
 }
 .metric span {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 13px;
 }
 .metric b {
-  font-size: 22px;
+  font-size: 25px;
   line-height: 1.1;
 }
 .metric small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .section-note {
   margin-top: -3px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .split-panels {
   display: grid;
@@ -324,7 +324,7 @@ p {
   padding: 12px 13px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #0d1725;
+  background: #e4ecf6;
 }
 .sub-head {
   display: flex;
@@ -334,10 +334,10 @@ p {
 }
 .sub-head span {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 13px;
 }
 .sub-head b {
-  font-size: 12px;
+  font-size: 14px;
 }
 .inline-stats {
   display: flex;
@@ -345,7 +345,7 @@ p {
   flex-wrap: wrap;
   margin-top: 8px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .inline-stats b {
   color: var(--text-primary);
@@ -354,7 +354,7 @@ p {
 .muted-line,
 .limit-note {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .table-wrap {
   overflow-x: auto;
@@ -364,19 +364,19 @@ p {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 13px;
 }
 th,
 td {
   padding: 8px 10px;
-  border-bottom: 1px solid rgba(34, 48, 74, 0.65);
+  border-bottom: 1px solid rgba(130, 153, 197, 0.65);
   text-align: left;
   white-space: nowrap;
 }
 th {
   color: var(--muted);
   font-weight: 500;
-  background: #0c1522;
+  background: #e4ebf6;
 }
 tr:last-child td {
   border-bottom: none;
@@ -385,10 +385,10 @@ tr:last-child td {
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #9ab5dc;
+  color: #26436d;
 }
 .decision {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 .decision.allow { color: var(--allow); }
@@ -401,11 +401,11 @@ tr:last-child td {
   padding: 11px 13px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #0d1725;
+  background: #e4ecf6;
 }
 .answer-box span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .answer-box p {
   margin-top: 4px;
@@ -416,13 +416,13 @@ tr:last-child td {
   padding: 11px 13px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #0d1725;
+  background: #e4ecf6;
 }
 .audit-box > div:first-child {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .audit-box span {
   color: var(--text-secondary);
@@ -437,14 +437,14 @@ tr:last-child td {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
-  color: #9ab5dc;
+  font-size: 12px;
+  color: #26436d;
 }
 .text-button {
   border: 0;
   background: transparent;
   color: var(--brand);
-  font-size: 10px;
+  font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -459,9 +459,9 @@ tr:last-child td {
   padding: 8px 11px;
   border: 1px solid var(--border);
   border-radius: 7px;
-  background: #0e1928;
-  color: #9dc0ff;
-  font-size: 11px;
+  background: #e4ecf6;
+  color: #113b88;
+  font-size: 13px;
   text-decoration: none;
   cursor: pointer;
 }
@@ -471,12 +471,12 @@ tr:last-child td {
 .raw-evidence {
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #0b1420;
+  background: #e4ecf6;
 }
 .raw-evidence summary {
   padding: 10px 12px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
 }
 .raw-evidence pre {
@@ -485,8 +485,8 @@ tr:last-child td {
   padding: 12px;
   overflow: auto;
   border-top: 1px solid var(--border);
-  color: #a9c5e7;
-  font-size: 10px;
+  color: #214776;
+  font-size: 12px;
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-all;

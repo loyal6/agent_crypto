@@ -114,7 +114,7 @@ const tone = computed<AuditTone>(() => view.value.tone)
 .panel {
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(17, 26, 41, 0.96), rgba(12, 20, 33, 0.96));
+  background: linear-gradient(180deg, rgba(230, 235, 245, 0.55), rgba(228, 235, 245, 0.55));
   padding: 20px;
   min-width: 0;
 }
@@ -133,23 +133,23 @@ const tone = computed<AuditTone>(() => view.value.tone)
 .eyebrow {
   margin: 0 0 6px;
   color: var(--brand);
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 0.18em;
   font-weight: 700;
 }
 h2 {
   margin: 0;
-  font-size: 21px;
+  font-size: 24px;
 }
 .panel-sub {
   margin: 7px 0 0;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .panel-sub code {
-  color: #9fc2ff;
-  font-size: 10.5px;
+  color: #113c88;
+  font-size: 12px;
 }
 .chain-alert {
   margin-top: 14px;
@@ -164,29 +164,29 @@ h2 {
   border: 1px dashed var(--border);
   border-radius: 8px;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
 }
 .empty-state strong {
   display: block;
   color: var(--text-primary);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .empty-state p {
   margin: 4px 0 0;
   line-height: 1.55;
 }
 .empty-code {
-  color: #6f8db9;
+  color: #2c3f5a;
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 7px 6px;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 .spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid rgba(76, 141, 255, 0.25);
+  border: 2px solid rgba(125, 161, 224, 0.48);
   border-top-color: var(--brand);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
@@ -202,29 +202,29 @@ h2 {
   border-radius: 9px;
   padding: 14px;
   margin-top: 16px;
-  background: rgba(10, 17, 29, 0.62);
+  background: rgba(228, 234, 246, 0.55);
 }
-.result-banner.tone-ok { border-color: rgba(53, 192, 125, 0.45); background: rgba(53, 192, 125, 0.07); }
-.result-banner.tone-danger { border-color: rgba(239, 99, 99, 0.45); background: rgba(239, 99, 99, 0.07); }
-.result-banner.tone-warn { border-color: rgba(224, 163, 58, 0.45); background: rgba(224, 163, 58, 0.07); }
+.result-banner.tone-ok { border-color: rgba(122, 218, 172, 0.48); background: rgba(235, 248, 242, 0.09); }
+.result-banner.tone-danger { border-color: rgba(225, 125, 125, 0.48); background: rgba(249, 238, 238, 0.09); }
+.result-banner.tone-warn { border-color: rgba(224, 186, 121, 0.48); background: rgba(248, 244, 236, 0.09); }
 .result-kicker {
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.15em;
   color: var(--muted);
 }
 .result-copy strong {
   display: block;
   margin: 4px 0;
-  font-size: 15px;
+  font-size: 17px;
   letter-spacing: 0.025em;
 }
-.tone-ok .result-copy strong { color: #6fe0aa; }
-.tone-danger .result-copy strong { color: #ff9696; }
-.tone-warn .result-copy strong { color: #f3bd69; }
+.tone-ok .result-copy strong { color: #197348; }
+.tone-danger .result-copy strong { color: #871111; }
+.tone-warn .result-copy strong { color: #7f5310; }
 .result-copy p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.55;
   max-width: 570px;
 }
@@ -236,7 +236,7 @@ h2 {
 }
 .verified-at {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
 }
 .metrics {
   display: grid;
@@ -245,7 +245,7 @@ h2 {
   margin-top: 12px;
 }
 .metric {
-  border: 1px solid rgba(34, 48, 74, 0.8);
+  border: 1px solid rgba(130, 153, 197, 0.80);
   border-radius: 7px;
   padding: 8px 10px;
   min-width: 0;
@@ -253,37 +253,37 @@ h2 {
 .metric span {
   display: block;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   margin-bottom: 4px;
 }
 .metric strong {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 .metric .small-id {
-  font-size: 9.5px;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .metric small {
   display: block;
-  color: #6d7f99;
-  font-size: 9px;
+  color: #353e4c;
+  font-size: 12px;
   margin-top: 3px;
 }
 .boundary-callout {
   margin-top: 10px;
   border-left: 2px solid var(--warn);
-  background: rgba(224, 163, 58, 0.07);
-  color: #cbb184;
+  background: rgba(248, 244, 236, 0.09);
+  color: #634e2a;
   padding: 8px 10px;
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 .boundary-callout code {
-  font-size: 9.5px;
+  font-size: 12px;
 }
 .boundary-callout :deep(.el-button) {
   margin-left: 8px;
@@ -295,16 +295,16 @@ h2 {
   gap: 8px;
   margin-top: 10px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .reason-line code {
-  color: #b6c8e3;
+  color: #2a456e;
   overflow-wrap: anywhere;
 }
 .chain-note {
   margin: 9px 0 0;
-  color: #6f8099;
-  font-size: 9.5px;
+  color: #353e4b;
+  font-size: 12px;
   line-height: 1.55;
 }
 @media (max-width: 1180px) {

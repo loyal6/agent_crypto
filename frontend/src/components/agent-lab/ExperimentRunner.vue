@@ -80,34 +80,34 @@ function elapsedLabel(seconds: number): string {
 .section-kicker {
   color: var(--brand);
   font-family: ui-monospace, Consolas, monospace;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 h3 {
   margin: 5px 0 4px;
-  font-size: 18px;
+  font-size: 21px;
 }
 p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.7;
 }
 .status-chip {
   padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .status-chip.running,
 .status-chip.submitting {
-  color: #8eb9ff;
-  border-color: rgba(76, 141, 255, 0.4);
+  color: #113d86;
+  border-color: rgba(125, 161, 224, 0.48);
 }
-.status-chip.completed { color: var(--allow); border-color: rgba(53, 192, 125, 0.4); }
-.status-chip.failed { color: var(--deny); border-color: rgba(239, 99, 99, 0.4); }
-.status-chip.outcome_unknown { color: var(--warn); border-color: rgba(224, 163, 58, 0.4); }
+.status-chip.completed { color: var(--allow); border-color: rgba(122, 218, 172, 0.48); }
+.status-chip.failed { color: var(--deny); border-color: rgba(225, 125, 125, 0.48); }
+.status-chip.outcome_unknown { color: var(--warn); border-color: rgba(224, 186, 121, 0.48); }
 .running-box,
 .unknown-box,
 .failed-box,
@@ -119,19 +119,19 @@ p {
   border-radius: 8px;
 }
 .running-box {
-  border-color: rgba(76, 141, 255, 0.4);
-  background: rgba(76, 141, 255, 0.06);
+  border-color: rgba(125, 161, 224, 0.48);
+  background: rgba(238, 242, 249, 0.08);
 }
 .unknown-box {
-  border-color: rgba(224, 163, 58, 0.42);
-  background: rgba(224, 163, 58, 0.06);
+  border-color: rgba(224, 186, 121, 0.48);
+  background: rgba(248, 244, 236, 0.08);
 }
 .failed-box {
-  border-color: rgba(239, 99, 99, 0.42);
-  background: rgba(239, 99, 99, 0.06);
+  border-color: rgba(225, 125, 125, 0.48);
+  background: rgba(249, 238, 238, 0.08);
 }
 .idle-box {
-  background: #0d1725;
+  background: #e4ecf6;
 }
 .running-head {
   display: flex;
@@ -139,12 +139,12 @@ p {
   gap: 8px;
 }
 .running-head b {
-  font-size: 12px;
+  font-size: 14px;
 }
 .elapsed {
   margin-left: auto;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-family: ui-monospace, Consolas, monospace;
 }
 .pulse {
@@ -155,8 +155,8 @@ p {
   animation: pulse 1.4s infinite;
 }
 @keyframes pulse {
-  70% { box-shadow: 0 0 0 8px rgba(76, 141, 255, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(76, 141, 255, 0); }
+  70% { box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10); }
+  100% { box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10); }
 }
 .actions {
   display: flex;
@@ -166,11 +166,11 @@ p {
 .run-button {
   justify-self: start;
   padding: 10px 17px;
-  border: 1px solid rgba(76, 141, 255, 0.65);
+  border: 1px solid rgba(125, 161, 224, 0.65);
   border-radius: 7px;
-  background: #2f6fed;
-  color: #fff;
-  font-size: 12px;
+  background: #ecf0f8;
+  color: #404040;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -182,13 +182,13 @@ p {
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 7px;
-  background: #0e1928;
+  background: #e4ecf6;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   cursor: pointer;
 }
 .idle-note {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 </style>

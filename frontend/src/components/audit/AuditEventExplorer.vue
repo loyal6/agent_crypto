@@ -200,7 +200,7 @@ function rowClass({ row }: { row: AuditEvent }): string {
         <el-table-column v-if="!compact" label="Time" width="96">
           <template #default="{ row }">{{ clockTime(row.requested_at) }}</template>
         </el-table-column>
-        <el-table-column label="Request ID" width="156">
+        <el-table-column label="Request ID" min-width="220">
           <template #default="{ row }">
             <span class="mono request-id" :title="row.request_id">{{ row.request_id || '未提供' }}</span>
           </template>
@@ -232,7 +232,7 @@ function rowClass({ row }: { row: AuditEvent }): string {
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="" width="58">
+        <el-table-column label="" width="88">
           <template #default="{ row }">
             <el-button link type="primary" @click.stop="emit('select', row)">详情</el-button>
           </template>
@@ -269,7 +269,7 @@ function rowClass({ row }: { row: AuditEvent }): string {
 .panel {
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(17, 26, 41, 0.96), rgba(12, 20, 33, 0.96));
+  background: linear-gradient(180deg, rgba(230, 235, 245, 0.55), rgba(228, 235, 245, 0.55));
   padding: 20px;
 }
 .panel-head {
@@ -282,19 +282,19 @@ function rowClass({ row }: { row: AuditEvent }): string {
 .eyebrow {
   margin: 0 0 6px;
   color: var(--brand);
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 0.18em;
   font-weight: 700;
 }
 h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 25px;
   letter-spacing: 0.01em;
 }
 .panel-sub {
   margin: 7px 0 0;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.65;
   max-width: 760px;
 }
@@ -305,17 +305,17 @@ h2 {
   flex-wrap: wrap;
 }
 .window-pill {
-  border: 1px solid rgba(76, 141, 255, 0.28);
-  background: rgba(76, 141, 255, 0.08);
-  color: #b9d2ff;
+  border: 1px solid rgba(125, 161, 224, 0.48);
+  background: rgba(238, 242, 249, 0.11);
+  color: #113d8c;
   border-radius: 6px;
   padding: 5px 9px;
-  font-size: 11px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .window-pill.subtle {
   border-color: var(--border);
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(251, 251, 251, 0.05);
   color: var(--text-secondary);
 }
 .stats-grid {
@@ -325,8 +325,8 @@ h2 {
   margin: 16px 0 12px;
 }
 .stat {
-  border: 1px solid rgba(34, 48, 74, 0.78);
-  background: rgba(10, 17, 29, 0.6);
+  border: 1px solid rgba(130, 153, 197, 0.78);
+  background: rgba(228, 234, 246, 0.55);
   border-radius: 8px;
   padding: 10px 12px;
   min-width: 0;
@@ -334,12 +334,12 @@ h2 {
 .stat-label {
   display: block;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 13px;
   margin-bottom: 6px;
 }
 .stat strong {
   display: block;
-  font-size: 18px;
+  font-size: 21px;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
@@ -347,24 +347,24 @@ h2 {
   display: block;
   margin-top: 5px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.4;
 }
 .stat-split {
   display: flex !important;
   gap: 10px;
-  font-size: 14px !important;
+  font-size: 16px !important;
 }
 .stat-time {
-  font-size: 13px !important;
+  font-size: 15px !important;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .ok-text {
-  color: #67d9a1;
+  color: #1c6e46;
 }
 .deny-text {
-  color: #ff8d8d;
+  color: #861111;
 }
 .filter-bar {
   display: flex;
@@ -387,7 +387,7 @@ h2 {
   gap: 4px 14px;
   margin: 8px 0 10px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 .inline-alert {
@@ -407,24 +407,24 @@ h2 {
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(8, 14, 24, 0.52);
-  color: #b9d2ff;
-  font-size: 12px;
+  background: rgba(228, 234, 245, 0.55);
+  color: #113d8c;
+  font-size: 14px;
   pointer-events: none;
   backdrop-filter: blur(1px);
 }
 .event-table {
   width: 100%;
-  font-size: 11.5px;
+  font-size: 13px;
 }
 .event-table :deep(.el-table__row) {
   cursor: pointer;
 }
 .event-table :deep(.is-selected > td) {
-  background: rgba(47, 111, 237, 0.18) !important;
+  background: rgba(236, 240, 248, 0.24) !important;
 }
 .event-table :deep(.is-selected > td:first-child) {
-  box-shadow: inset 2px 0 0 var(--brand);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10);
 }
 .request-id {
   display: inline-block;
@@ -433,11 +433,11 @@ h2 {
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: bottom;
-  color: #c9dbff;
+  color: #123b8e;
 }
 .execution {
-  color: #b5c4db;
-  font-size: 10.5px;
+  color: #314665;
+  font-size: 13px;
 }
 .decision-tag,
 .integrity {
@@ -446,35 +446,35 @@ h2 {
   border: 1px solid transparent;
   border-radius: 4px;
   padding: 1px 6px;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 18px;
   white-space: nowrap;
 }
 .tone-ok {
-  color: #68d9a2;
-  background: rgba(53, 192, 125, 0.12);
-  border-color: rgba(53, 192, 125, 0.3);
+  color: #1c6e46;
+  background: rgba(235, 248, 242, 0.16);
+  border-color: rgba(122, 218, 172, 0.48);
 }
 .tone-danger {
-  color: #ff8c8c;
-  background: rgba(239, 99, 99, 0.12);
-  border-color: rgba(239, 99, 99, 0.3);
+  color: #851010;
+  background: rgba(249, 238, 238, 0.16);
+  border-color: rgba(225, 125, 125, 0.48);
 }
 .tone-warn {
-  color: #f0b45a;
-  background: rgba(224, 163, 58, 0.11);
-  border-color: rgba(224, 163, 58, 0.3);
+  color: #7c510f;
+  background: rgba(248, 244, 236, 0.15);
+  border-color: rgba(224, 186, 121, 0.48);
 }
 .tone-neutral {
-  color: #9aa9bf;
-  background: rgba(147, 164, 191, 0.08);
-  border-color: rgba(147, 164, 191, 0.22);
+  color: #374457;
+  background: rgba(241, 243, 246, 0.11);
+  border-color: rgba(155, 170, 195, 0.48);
 }
 .tone-brand {
-  color: #8ab8ff;
-  background: rgba(76, 141, 255, 0.1);
-  border-color: rgba(76, 141, 255, 0.3);
+  color: #103e85;
+  background: rgba(238, 242, 249, 0.14);
+  border-color: rgba(125, 161, 224, 0.48);
 }
 .pager {
   display: flex;
@@ -486,7 +486,7 @@ h2 {
 }
 .pager-info {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .pager-actions {

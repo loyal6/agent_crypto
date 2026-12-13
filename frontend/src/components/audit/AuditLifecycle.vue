@@ -105,7 +105,7 @@ function nodeTone(event: AuditEvent): AuditTone {
 .panel {
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(17, 26, 41, 0.96), rgba(12, 20, 33, 0.96));
+  background: linear-gradient(180deg, rgba(230, 235, 245, 0.55), rgba(228, 235, 245, 0.55));
   padding: 20px;
 }
 .panel-head {
@@ -118,35 +118,35 @@ function nodeTone(event: AuditEvent): AuditTone {
 .eyebrow {
   margin: 0 0 6px;
   color: var(--brand);
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 0.18em;
   font-weight: 700;
 }
 h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 25px;
 }
 .panel-sub {
   margin: 7px 0 0;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
 }
 .panel-sub code {
-  color: #9fc2ff;
-  font-size: 11px;
+  color: #113c88;
+  font-size: 13px;
 }
 .request-chip {
   max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #b9d2ff;
-  border: 1px solid rgba(76, 141, 255, 0.3);
-  background: rgba(76, 141, 255, 0.08);
+  color: #113d8c;
+  border: 1px solid rgba(125, 161, 224, 0.48);
+  background: rgba(238, 242, 249, 0.11);
   border-radius: 6px;
   padding: 5px 8px;
-  font-size: 10.5px;
+  font-size: 12px;
 }
 .state-box {
   display: flex;
@@ -156,10 +156,10 @@ h2 {
   padding: 22px;
   border: 1px dashed var(--border);
   border-radius: 9px;
-  background: rgba(10, 17, 29, 0.45);
+  background: rgba(228, 234, 246, 0.55);
 }
 .state-box.warn {
-  border-color: rgba(224, 163, 58, 0.35);
+  border-color: rgba(224, 186, 121, 0.48);
 }
 .state-icon {
   display: grid;
@@ -167,19 +167,19 @@ h2 {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 1px solid rgba(76, 141, 255, 0.34);
-  color: #8ab8ff;
-  font-size: 12px;
+  border: 1px solid rgba(125, 161, 224, 0.48);
+  color: #103e85;
+  font-size: 14px;
   flex: 0 0 auto;
 }
 .state-box strong {
   display: block;
-  font-size: 13px;
+  font-size: 15px;
 }
 .state-box p {
   margin: 5px 0 0;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 .lifecycle-meta {
@@ -188,7 +188,7 @@ h2 {
   gap: 8px 18px;
   margin: 14px 0 10px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 .single-warning {
   color: var(--warn);
@@ -213,7 +213,7 @@ h2 {
   text-align: left;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: #0d1727;
+  background: #e4ebf6;
   color: var(--text-primary);
   padding: 12px;
   cursor: pointer;
@@ -225,10 +225,10 @@ h2 {
 }
 .node:hover {
   transform: translateY(-1px);
-  border-color: rgba(76, 141, 255, 0.65);
+  border-color: rgba(125, 161, 224, 0.65);
 }
 .node.selected {
-  box-shadow: 0 0 0 1px var(--brand), 0 8px 24px rgba(16, 63, 148, 0.2);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10);
   border-color: var(--brand);
 }
 .node::before {
@@ -250,20 +250,20 @@ h2 {
   justify-content: space-between;
   gap: 8px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .node-title {
   margin-top: 3px;
-  font-size: 14px;
+  font-size: 16px;
   letter-spacing: 0.03em;
 }
-.tone-ok .node-title { color: #6fe0aa; }
-.tone-danger .node-title { color: #ff9696; }
-.tone-warn .node-title { color: #f3bd69; }
-.tone-brand .node-title { color: #8ab8ff; }
+.tone-ok .node-title { color: #197348; }
+.tone-danger .node-title { color: #871111; }
+.tone-warn .node-title { color: #7f5310; }
+.tone-brand .node-title { color: #103e85; }
 .node-label {
   color: var(--text-secondary);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 .node-foot {
   display: flex;
@@ -277,22 +277,22 @@ h2 {
   border: 1px solid transparent;
   border-radius: 4px;
   padding: 1px 5px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
 }
-.tone-ok { color: #68d9a2; background: rgba(53, 192, 125, 0.12); border-color: rgba(53, 192, 125, 0.3); }
-.tone-danger { color: #ff8c8c; background: rgba(239, 99, 99, 0.12); border-color: rgba(239, 99, 99, 0.3); }
-.tone-warn { color: #f0b45a; background: rgba(224, 163, 58, 0.11); border-color: rgba(224, 163, 58, 0.3); }
-.tone-neutral { color: #9aa9bf; background: rgba(147, 164, 191, 0.08); border-color: rgba(147, 164, 191, 0.22); }
-.tone-brand { color: #8ab8ff; background: rgba(76, 141, 255, 0.1); border-color: rgba(76, 141, 255, 0.3); }
+.tone-ok { color: #1c6e46; background: rgba(235, 248, 242, 0.16); border-color: rgba(122, 218, 172, 0.48); }
+.tone-danger { color: #851010; background: rgba(249, 238, 238, 0.16); border-color: rgba(225, 125, 125, 0.48); }
+.tone-warn { color: #7c510f; background: rgba(248, 244, 236, 0.15); border-color: rgba(224, 186, 121, 0.48); }
+.tone-neutral { color: #374457; background: rgba(241, 243, 246, 0.11); border-color: rgba(155, 170, 195, 0.48); }
+.tone-brand { color: #103e85; background: rgba(238, 242, 249, 0.14); border-color: rgba(125, 161, 224, 0.48); }
 .tool {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
 }
 .node-reason {
   margin-top: auto;
-  color: #7f91ad;
-  font-size: 10px;
+  color: #354052;
+  font-size: 12px;
   line-height: 1.4;
   overflow: hidden;
   display: -webkit-box;
@@ -304,15 +304,15 @@ h2 {
   align-items: center;
   width: 38px;
   flex: 0 0 38px;
-  color: #42618f;
+  color: #263852;
 }
 .connector-line {
   height: 1px;
   flex: 1;
-  background: linear-gradient(90deg, rgba(66, 97, 143, 0.25), rgba(76, 141, 255, 0.68));
+  background: linear-gradient(90deg, rgba(235, 240, 246, 0.34), rgba(238, 242, 249, 0.55));
 }
 .connector-arrow {
-  font-size: 18px;
+  font-size: 21px;
   line-height: 1;
   margin-left: -2px;
 }
@@ -320,11 +320,11 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 18px;
-  border-top: 1px solid rgba(34, 48, 74, 0.7);
+  border-top: 1px solid rgba(130, 153, 197, 0.70);
   padding-top: 10px;
   margin-top: 4px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .legend span {
   display: inline-flex;
@@ -350,7 +350,7 @@ h2 {
   width: min(260px, 30vw);
   height: 166px;
   border-radius: 9px;
-  background: linear-gradient(90deg, rgba(20, 32, 51, 0.8), rgba(34, 48, 74, 0.45), rgba(20, 32, 51, 0.8));
+  background: linear-gradient(90deg, rgba(230, 236, 245, 0.55), rgba(232, 236, 244, 0.55), rgba(230, 236, 245, 0.55));
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite;
 }
@@ -382,7 +382,7 @@ h2 {
     width: 1px;
     height: 14px;
     flex: none;
-    background: linear-gradient(180deg, rgba(66, 97, 143, 0.25), rgba(76, 141, 255, 0.68));
+    background: linear-gradient(180deg, rgba(235, 240, 246, 0.34), rgba(238, 242, 249, 0.55));
   }
   .connector-arrow {
     transform: rotate(90deg);

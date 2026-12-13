@@ -128,7 +128,7 @@ async function submit(): Promise<void> {
   position: relative;
   min-height: 100vh;
   overflow-x: hidden;
-  color: #eaf4ff;
+  color: #124f93;
 }
 
 .asl-login-shell {
@@ -159,14 +159,11 @@ async function submit(): Promise<void> {
   position: relative;
   overflow: hidden;
   padding: clamp(24px, 2.8vw, 38px);
-  border: 1px solid rgba(108, 170, 255, 0.28);
+  border: 1px solid rgba(127, 169, 225, 0.48);
   border-radius: 24px;
-  background:
-    linear-gradient(145deg, rgba(18, 38, 65, 0.9), rgba(7, 16, 31, 0.88)),
-    rgba(7, 16, 31, 0.86);
-  box-shadow:
-    0 24px 80px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(180, 219, 255, 0.12);
+  background: linear-gradient(145deg, rgba(229, 237, 246, 0.55), rgba(228, 235, 245, 0.55)),
+    rgba(228, 235, 245, 0.55);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10);
   backdrop-filter: blur(18px);
 }
 
@@ -177,7 +174,7 @@ async function submit(): Promise<void> {
   width: 55%;
   height: 1px;
   content: '';
-  background: linear-gradient(90deg, transparent, rgba(117, 191, 255, 0.85), transparent);
+  background: linear-gradient(90deg, transparent, rgba(239, 245, 249, 0.55), transparent);
 }
 
 .asl-login-card-top {
@@ -191,29 +188,29 @@ async function submit(): Promise<void> {
 .asl-login-kicker,
 .asl-login-mono {
   font-family: 'Cascadia Code', Consolas, monospace;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 1.3px;
-  color: #7da4cc;
+  color: #274564;
 }
 
 .asl-login-kicker {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #9fc8ef;
+  color: #154d81;
 }
 
 .asl-login-pulse {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #63e0bb;
-  box-shadow: 0 0 12px rgba(99, 224, 187, 0.85);
+  background: #edf9f5;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10);
 }
 
 .asl-login-mono {
-  color: #5f80a4;
-  font-size: 9px;
+  color: #2e3f52;
+  font-size: 12px;
 }
 
 .asl-login-card h2 {
@@ -221,19 +218,19 @@ async function submit(): Promise<void> {
   font-size: clamp(24px, 2.2vw, 30px);
   font-weight: 650;
   letter-spacing: -0.4px;
-  color: #f3f9ff;
+  color: #125394;
 }
 
 .asl-login-intro {
   margin: 10px 0 26px;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.8;
-  color: #9bb1cb;
+  color: #31465f;
 }
 
 .asl-login-intro span {
   display: block;
-  color: #7189a5;
+  color: #334050;
 }
 
 .asl-login-form :deep(.el-form-item) {
@@ -244,40 +241,36 @@ async function submit(): Promise<void> {
   height: auto;
   margin-bottom: 8px;
   font-family: 'Cascadia Code', Consolas, monospace;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 1px;
-  color: #88a8c9;
+  color: #2c4661;
 }
 
 .asl-login-form :deep(.el-input__wrapper) {
   min-height: 46px;
   padding: 1px 14px;
   border-radius: 11px;
-  background: rgba(3, 11, 23, 0.62);
-  box-shadow:
-    inset 0 0 0 1px rgba(116, 161, 215, 0.23),
-    0 1px 0 rgba(255, 255, 255, 0.02);
+  background: rgba(228, 235, 245, 0.55);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10);
 }
 
 .asl-login-form :deep(.el-input__wrapper.is-focus) {
-  box-shadow:
-    inset 0 0 0 1px rgba(111, 186, 255, 0.72),
-    0 0 0 3px rgba(72, 137, 225, 0.12);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10);
 }
 
 .asl-login-form :deep(.el-input__inner) {
-  color: #eef7ff;
-  font-size: 13px;
+  color: #125793;
+  font-size: 15px;
 }
 
 .asl-login-form :deep(.el-input__inner::placeholder) {
-  color: #5f7691;
+  color: #323e4c;
 }
 
 .asl-field-icon {
-  color: #76a6d5;
-  font-size: 16px;
+  color: #21466b;
+  font-size: 18px;
 }
 
 .asl-login-alert {
@@ -293,22 +286,27 @@ async function submit(): Promise<void> {
   width: 100%;
   height: 48px;
   margin-top: 3px;
-  border: 1px solid rgba(147, 203, 255, 0.35);
+  border: 1px solid #1d4ed8 !important;
   border-radius: 11px;
-  background: linear-gradient(100deg, #2e73d8, #4b8df0 52%, #6f69e8);
-  box-shadow: 0 12px 30px rgba(35, 101, 207, 0.3);
-  font-size: 14px;
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.5px;
 }
 
+.asl-submit :deep(span) {
+  color: #ffffff !important;
+}
+
 .asl-submit:hover {
-  border-color: rgba(188, 225, 255, 0.6);
-  background: linear-gradient(100deg, #3c82e5, #5c9bf4 52%, #7e78f0);
+  border-color: #1e40af !important;
+  background: #1e40af !important;
 }
 
 .asl-submit-icon {
-  font-size: 15px;
+  font-size: 17px;
 }
 
 .asl-login-hint {
@@ -317,9 +315,9 @@ async function submit(): Promise<void> {
   align-items: flex-start;
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid rgba(103, 148, 199, 0.15);
-  color: #6f88a5;
-  font-size: 11px;
+  border-top: 1px solid rgba(135, 171, 211, 0.48);
+  color: #324051;
+  font-size: 13px;
   line-height: 1.7;
 }
 
@@ -329,8 +327,8 @@ async function submit(): Promise<void> {
   height: 5px;
   margin-top: 7px;
   border-radius: 50%;
-  background: #6eb8ff;
-  box-shadow: 0 0 8px rgba(110, 184, 255, 0.7);
+  background: #eff4f9;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10);
 }
 
 .asl-login-foot {
@@ -339,9 +337,9 @@ async function submit(): Promise<void> {
   gap: 16px;
   padding: 0 6px;
   font-family: 'Cascadia Code', Consolas, monospace;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.8px;
-  color: #4f6d8d;
+  color: #2c3c4e;
 }
 
 @media (max-width: 1180px) {
@@ -398,7 +396,7 @@ async function submit(): Promise<void> {
   .asl-login-foot {
     flex-direction: column;
     gap: 4px;
-    font-size: 8px;
+    font-size: 12px;
   }
 }
 </style>

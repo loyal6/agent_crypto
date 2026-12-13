@@ -36,6 +36,10 @@ function logout(): void {
   ElMessage.info('已断开本地会话')
   void router.replace({ name: 'login' })
 }
+
+function printPage(): void {
+  window.print()
+}
 </script>
 
 <template>
@@ -75,6 +79,7 @@ function logout(): void {
           <span>{{ auth.connected ? 'Bearer 已加载' : '未认证' }}</span>
           <el-divider direction="vertical" />
           <span class="mono" title="前端构建提交 / 后端运行提交">FE {{ frontendCommit }} · BE {{ backendCommit }}</span>
+          <el-button class="print-button" link type="primary" @click="printPage">打印</el-button>
           <el-button link type="primary" @click="logout">退出</el-button>
         </div>
       </el-header>
@@ -91,7 +96,7 @@ function logout(): void {
 }
 .aside {
   background: var(--sidebar-bg);
-  color: #c9d5e8;
+  color: #2f476d;
   display: flex;
   flex-direction: column;
   padding: 18px 12px;
@@ -108,38 +113,38 @@ function logout(): void {
   border-radius: 10px;
   display: grid;
   place-items: center;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
-  background: linear-gradient(135deg, #2f6fed, #7a5af8);
-  color: #fff;
+  background: linear-gradient(135deg, #ecf0f8, #f0eef9);
+  color: #404040;
 }
 .name {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
-  color: #eef3fc;
+  color: #19428c;
 }
 .sub {
-  font-size: 11px;
-  color: #7f90ad;
+  font-size: 13px;
+  color: #354052;
   margin-top: 2px;
 }
 .menu {
   border-right: none;
   background: transparent;
   --el-menu-bg-color: transparent;
-  --el-menu-text-color: #a9b8d1;
-  --el-menu-hover-bg-color: #182236;
-  --el-menu-active-color: #ffffff;
+  --el-menu-text-color: #1f2937;
+  --el-menu-hover-bg-color: #dbe5f1;
+  --el-menu-active-color: #0f172a;
 }
 .menu :deep(.el-menu-item.is-active) {
-  background: #1b2a47;
+  background: #e6ecf6;
   border-radius: 8px;
 }
 .aside-foot {
   margin-top: auto;
   padding: 10px;
-  font-size: 11px;
-  color: #66789a;
+  font-size: 13px;
+  color: #333c4d;
 }
 .topbar {
   height: 56px;
@@ -151,7 +156,7 @@ function logout(): void {
 }
 .crumbs {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15px;
 }
 .mobile-nav {
   display: none;
@@ -161,7 +166,7 @@ function logout(): void {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 .dot {

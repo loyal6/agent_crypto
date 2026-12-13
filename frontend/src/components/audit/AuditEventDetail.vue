@@ -136,7 +136,7 @@ async function copyJson(): Promise<void> {
 <style scoped>
 .detail-shell {
   min-height: 100%;
-  background: #0c1422;
+  background: #e4ebf6;
   color: var(--text-primary);
 }
 .detail-head {
@@ -148,24 +148,24 @@ async function copyJson(): Promise<void> {
   gap: 16px;
   padding: 20px 22px;
   border-bottom: 1px solid var(--border);
-  background: rgba(10, 17, 29, 0.96);
+  background: rgba(228, 234, 246, 0.55);
   backdrop-filter: blur(10px);
 }
 .eyebrow {
   margin: 0 0 5px;
   color: var(--brand);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.17em;
   font-weight: 700;
 }
 h2 {
   margin: 0;
-  font-size: 19px;
+  font-size: 22px;
 }
 .detail-sub {
   margin: 6px 0 0;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 13px;
 }
 .close-btn {
   width: 30px;
@@ -174,7 +174,7 @@ h2 {
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 21px;
+  font-size: 24px;
   line-height: 1;
   cursor: pointer;
 }
@@ -188,12 +188,12 @@ h2 {
 .detail-section {
   padding: 0 0 18px;
   margin-bottom: 18px;
-  border-bottom: 1px solid rgba(34, 48, 74, 0.7);
+  border-bottom: 1px solid rgba(130, 153, 197, 0.70);
 }
 .detail-section h3 {
   margin: 0 0 12px;
-  font-size: 12px;
-  color: #a9bddb;
+  font-size: 14px;
+  color: #2c4469;
   letter-spacing: 0.04em;
 }
 .detail-grid {
@@ -210,12 +210,12 @@ h2 {
 }
 dt {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   margin-bottom: 4px;
 }
 dd {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -230,23 +230,23 @@ dd {
   border: 1px solid transparent;
   border-radius: 4px;
   padding: 1px 7px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
-.tone-ok { color: #68d9a2; background: rgba(53, 192, 125, 0.12); border-color: rgba(53, 192, 125, 0.3); }
-.tone-danger { color: #ff8c8c; background: rgba(239, 99, 99, 0.12); border-color: rgba(239, 99, 99, 0.3); }
-.tone-warn { color: #f0b45a; background: rgba(224, 163, 58, 0.11); border-color: rgba(224, 163, 58, 0.3); }
-.tone-neutral { color: #9aa9bf; background: rgba(147, 164, 191, 0.08); border-color: rgba(147, 164, 191, 0.22); }
+.tone-ok { color: #1c6e46; background: rgba(235, 248, 242, 0.16); border-color: rgba(122, 218, 172, 0.48); }
+.tone-danger { color: #851010; background: rgba(249, 238, 238, 0.16); border-color: rgba(225, 125, 125, 0.48); }
+.tone-warn { color: #7c510f; background: rgba(248, 244, 236, 0.15); border-color: rgba(224, 186, 121, 0.48); }
+.tone-neutral { color: #374457; background: rgba(241, 243, 246, 0.11); border-color: rgba(155, 170, 195, 0.48); }
 .type-note,
 .fingerprint-note {
   margin: 12px 0 0;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.65;
 }
 .type-note code {
-  color: #9fc2ff;
-  font-size: 10px;
+  color: #113c88;
+  font-size: 12px;
 }
 .long-field {
   display: grid;
@@ -254,19 +254,19 @@ dd {
   gap: 8px;
   align-items: start;
   padding: 8px 0;
-  border-bottom: 1px dashed rgba(34, 48, 74, 0.6);
+  border-bottom: 1px dashed rgba(130, 153, 197, 0.60);
 }
 .long-field:last-of-type {
   border-bottom: none;
 }
 .field-label {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   padding-top: 2px;
 }
 .long-field code {
-  color: #c9dbff;
-  font-size: 10px;
+  color: #123b8e;
+  font-size: 12px;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -274,8 +274,8 @@ dd {
   border: 1px solid var(--border);
   border-radius: 4px;
   background: transparent;
-  color: #8ab8ff;
-  font-size: 10px;
+  color: #103e85;
+  font-size: 12px;
   padding: 1px 6px;
   cursor: pointer;
   white-space: nowrap;
@@ -287,14 +287,14 @@ dd {
   margin-top: 4px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(8, 14, 24, 0.7);
+  background: rgba(228, 234, 245, 0.55);
   overflow: hidden;
 }
 .raw-json summary {
   padding: 10px 12px;
   cursor: pointer;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 13px;
 }
 .raw-actions {
   padding: 0 12px 8px;
@@ -304,10 +304,10 @@ dd {
   padding: 12px;
   max-height: 360px;
   overflow: auto;
-  color: #a9c0e2;
-  font-size: 10px;
+  color: #264470;
+  font-size: 12px;
   line-height: 1.55;
-  border-top: 1px solid rgba(34, 48, 74, 0.6);
+  border-top: 1px solid rgba(130, 153, 197, 0.60);
 }
 @media (max-width: 560px) {
   .detail-body {

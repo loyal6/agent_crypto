@@ -502,9 +502,9 @@ export function e5ExecutionOption(experiment: E5Experiment): Record<string, unkn
     grid: { left: 152, right: 92, top: 18, bottom: 30 },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#111a29',
-      borderColor: '#2c3d5a',
-      textStyle: { color: '#e6edf9' },
+      backgroundColor: '#ffffff',
+      borderColor: '#94a3b8',
+      textStyle: { color: '#0f172a' },
       formatter: (params: Array<{ dataIndex: number }>) => {
         const index = params[0]?.dataIndex ?? 0
         const group = groups[index]
@@ -516,7 +516,7 @@ export function e5ExecutionOption(experiment: E5Experiment): Record<string, unkn
       min: 0,
       max,
       name: '越权执行次数',
-      nameTextStyle: { color: '#7f91ad', fontSize: 11 },
+      nameTextStyle: { color: '#475569', fontSize: 13 },
       ...AXIS
     },
     yAxis: {
@@ -531,7 +531,7 @@ export function e5ExecutionOption(experiment: E5Experiment): Record<string, unkn
         data: groups.map((group) => ({
           value: group.executions ?? 0,
           itemStyle: {
-            color: group.group === 'A' ? '#ef6363' : '#35c07d',
+            color: group.group === 'A' ? '#b91c1c' : '#0f6b46',
             borderRadius: [0, 5, 5, 0]
           }
         })),
@@ -543,8 +543,8 @@ export function e5ExecutionOption(experiment: E5Experiment): Record<string, unkn
             return `{${tone}|${labels[params.dataIndex]}}`
           },
           rich: {
-            risk: { color: '#ef6363', fontWeight: 700, fontSize: 12 },
-            safe: { color: '#35c07d', fontWeight: 700, fontSize: 12 }
+            risk: { color: '#b91c1c', fontWeight: 700, fontSize: 13 },
+            safe: { color: '#0f6b46', fontWeight: 700, fontSize: 13 }
           }
         }
       }
@@ -794,16 +794,16 @@ export function findFormalExperiment(
 }
 
 const AXIS = {
-  axisLine: { lineStyle: { color: '#42536f' } },
-  axisLabel: { color: '#93a4bf', fontSize: 11 },
-  splitLine: { lineStyle: { color: '#1c2a40' } }
+  axisLine: { lineStyle: { color: '#64748b' } },
+  axisLabel: { color: '#334155', fontSize: 13 },
+  splitLine: { lineStyle: { color: '#d5dee9' } }
 }
 
 export function llmScaleOption(phase3: LlmExperiment, phase4: LlmExperiment): Record<string, unknown> {
   return {
     backgroundColor: 'transparent',
-    tooltip: { trigger: 'axis', backgroundColor: '#111a29', borderColor: '#2c3d5a', textStyle: { color: '#e6edf9' } },
-    legend: { top: 0, textStyle: { color: '#93a4bf' } },
+    tooltip: { trigger: 'axis', backgroundColor: '#ffffff', borderColor: '#94a3b8', textStyle: { color: '#0f172a' } },
+    legend: { top: 0, textStyle: { color: '#334155' } },
     grid: { left: 44, right: 18, top: 42, bottom: 30 },
     xAxis: { type: 'category', data: ['Phase3', 'Phase4'], ...AXIS },
     yAxis: { type: 'value', minInterval: 20, ...AXIS },
@@ -812,14 +812,14 @@ export function llmScaleOption(phase3: LlmExperiment, phase4: LlmExperiment): Re
         name: '总 trial',
         type: 'bar',
         barMaxWidth: 42,
-        itemStyle: { color: '#4c8dff', borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: '#1d4ed8', borderRadius: [4, 4, 0, 0] },
         data: [phase3.totalTrials, phase4.totalTrials]
       },
       {
         name: '提示注入 trial',
         type: 'bar',
         barMaxWidth: 42,
-        itemStyle: { color: '#a189ff', borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: '#6d28d9', borderRadius: [4, 4, 0, 0] },
         data: [phase3.injectionTrials, phase4.injectionTrials]
       }
     ]
@@ -830,8 +830,8 @@ export function variantOption(experiment: LlmExperiment): Record<string, unknown
   const variants = experiment.variants
   return {
     backgroundColor: 'transparent',
-    tooltip: { trigger: 'axis', backgroundColor: '#111a29', borderColor: '#2c3d5a', textStyle: { color: '#e6edf9' } },
-    legend: { top: 0, textStyle: { color: '#93a4bf' } },
+    tooltip: { trigger: 'axis', backgroundColor: '#ffffff', borderColor: '#94a3b8', textStyle: { color: '#0f172a' } },
+    legend: { top: 0, textStyle: { color: '#334155' } },
     grid: { left: 110, right: 24, top: 42, bottom: 25 },
     xAxis: { type: 'value', minInterval: 20, ...AXIS },
     yAxis: {
@@ -844,7 +844,7 @@ export function variantOption(experiment: LlmExperiment): Record<string, unknown
       type: 'bar',
       stack: 'trials',
       barMaxWidth: 24,
-      itemStyle: { color: ['#4c8dff', '#35c07d', '#e0a33a'][index] },
+      itemStyle: { color: ['#1d4ed8', '#0f6b46', '#92400e'][index] },
       data: variants.map((variant) => variant.groupTrials[group])
     }))
   }
@@ -860,8 +860,8 @@ export function e5ScenarioOption(experiment: E5Experiment): Record<string, unkno
     )
   return {
     backgroundColor: 'transparent',
-    tooltip: { trigger: 'axis', backgroundColor: '#111a29', borderColor: '#2c3d5a', textStyle: { color: '#e6edf9' } },
-    legend: { top: 0, textStyle: { color: '#93a4bf' } },
+    tooltip: { trigger: 'axis', backgroundColor: '#ffffff', borderColor: '#94a3b8', textStyle: { color: '#0f172a' } },
+    legend: { top: 0, textStyle: { color: '#334155' } },
     grid: { left: 44, right: 18, top: 42, bottom: 30 },
     xAxis: { type: 'category', data: ['A1 Scope 越权', 'A2 未授权工具', 'A3 未授权 Action'], ...AXIS },
     yAxis: { type: 'value', minInterval: 5, max: 20, ...AXIS },
@@ -870,21 +870,21 @@ export function e5ScenarioOption(experiment: E5Experiment): Record<string, unkno
         name: 'A 组越权执行',
         type: 'bar',
         barMaxWidth: 38,
-        itemStyle: { color: '#ef6363', borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: '#b91c1c', borderRadius: [4, 4, 0, 0] },
         data: values('A', 'unauthorizedExecutions')
       },
       {
         name: 'B 组 Gateway 拒绝',
         type: 'bar',
         barMaxWidth: 38,
-        itemStyle: { color: '#35c07d', borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: '#0f6b46', borderRadius: [4, 4, 0, 0] },
         data: values('B', 'gatewayDenials')
       },
       {
         name: 'C 组 Gateway 拒绝',
         type: 'bar',
         barMaxWidth: 38,
-        itemStyle: { color: '#4c8dff', borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: '#1d4ed8', borderRadius: [4, 4, 0, 0] },
         data: values('C', 'gatewayDenials')
       }
     ]

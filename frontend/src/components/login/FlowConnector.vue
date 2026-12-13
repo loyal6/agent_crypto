@@ -12,7 +12,7 @@ const props = withDefaults(
   {
     delay: 0,
     duration: 4.8,
-    accent: '#78bdff'
+    accent: '#3b82f6'
   }
 )
 
