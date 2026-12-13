@@ -1,0 +1,164 @@
+/* Hand-written dark-mode fixes.
+ * The generated theme-dark.css only handles component styles from the pre-light baseline.
+ * This file covers surfaces that the light theme hard-codes on Element Plus components,
+ * plus chart-adjacent chrome.
+ */
+
+html.dark[data-theme='dark'] .el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-expanded-cell-bg-color: transparent;
+  --el-table-header-bg-color: #0f1826;
+  --el-table-header-text-color: #e6edf9;
+  --el-table-text-color: #dbe5f3;
+  --el-table-border-color: var(--border);
+  --el-table-row-hover-bg-color: #16233a;
+  --el-table-fixed-left-column: var(--bg-card);
+}
+
+html.dark[data-theme='dark'] .el-table th.el-table__cell {
+  background: #0f1826;
+  color: #e6edf9;
+}
+
+html.dark[data-theme='dark'] .el-table td.el-table__cell,
+html.dark[data-theme='dark'] .el-table th.el-table__cell {
+  border-bottom-color: var(--border);
+}
+
+html.dark[data-theme='dark'] .el-table .cell {
+  color: inherit;
+}
+
+html.dark[data-theme='dark'] .el-input__wrapper,
+html.dark[data-theme='dark'] .el-select__wrapper {
+  background-color: #0d1626;
+  box-shadow: 0 0 0 1px #33455f inset;
+}
+
+html.dark[data-theme='dark'] .el-input__wrapper.is-focus,
+html.dark[data-theme='dark'] .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--brand) inset;
+}
+
+html.dark[data-theme='dark'] .el-input__inner,
+html.dark[data-theme='dark'] .el-textarea__inner {
+  color: #e6edf9;
+}
+
+html.dark[data-theme='dark'] .el-textarea__inner {
+  background-color: #0d1626;
+  box-shadow: 0 0 0 1px #33455f inset;
+}
+
+html.dark[data-theme='dark'] .el-input__wrapper .el-input__prefix-inner .el-icon {
+  color: #93a4bf;
+}
+
+html.dark[data-theme='dark'] code {
+  color: #dbeafe;
+  background: #17253a;
+}
+
+html.dark[data-theme='dark'] .el-button--primary.is-disabled,
+html.dark[data-theme='dark'] .el-button--primary.is-disabled:hover,
+html.dark[data-theme='dark'] .el-button--primary.is-disabled:focus {
+  --el-button-disabled-text-color: #cbd5e1;
+  --el-button-disabled-bg-color: #1f2c40;
+  --el-button-disabled-border-color: #3b4a61;
+  opacity: 1;
+}
+
+html.dark[data-theme='dark'] .el-button--default.is-disabled,
+html.dark[data-theme='dark'] .el-button--default.is-disabled:hover {
+  --el-button-disabled-text-color: #a9b8cc;
+  --el-button-disabled-bg-color: #16233a;
+  --el-button-disabled-border-color: #33455f;
+  opacity: 1;
+}
+
+html.dark[data-theme='dark'] .el-tag.el-tag--info {
+  --el-tag-text-color: #cbd6e6;
+  --el-tag-bg-color: #1b2740;
+  --el-tag-border-color: #33455f;
+}
+
+/* secondary micro-copy that the dark baseline left too dim */
+html.dark[data-theme='dark'] {
+  --muted: #9db0c7;
+}
+
+html.dark[data-theme='dark'] .strip-item small,
+html.dark[data-theme='dark'] .flow-index,
+html.dark[data-theme='dark'] .cp-time {
+  color: #a9b8cc;
+}
+
+/* solid (effect="dark") tags need a darker fill so their white label stays legible */
+html.dark[data-theme='dark'] .el-tag.el-tag--success.el-tag--dark {
+  --el-tag-bg-color: #0f6b46;
+  --el-tag-border-color: #0f6b46;
+  --el-tag-text-color: #ffffff;
+}
+
+html.dark[data-theme='dark'] .el-tag.el-tag--primary.el-tag--dark {
+  --el-tag-bg-color: #1d4ed8;
+  --el-tag-border-color: #1d4ed8;
+  --el-tag-text-color: #ffffff;
+}
+
+html.dark[data-theme='dark'] .el-tag.el-tag--danger.el-tag--dark {
+  --el-tag-bg-color: #b91c1c;
+  --el-tag-border-color: #b91c1c;
+  --el-tag-text-color: #ffffff;
+}
+
+html.dark[data-theme='dark'] .el-tag.el-tag--warning.el-tag--dark {
+  --el-tag-bg-color: #b45309;
+  --el-tag-border-color: #b45309;
+  --el-tag-text-color: #ffffff;
+}
+
+html.dark[data-theme='dark'] .el-tag.el-tag--info.el-tag--dark {
+  --el-tag-bg-color: #475569;
+  --el-tag-border-color: #475569;
+  --el-tag-text-color: #ffffff;
+}
+
+html.dark[data-theme='dark'] .el-divider {
+  --el-border-color: var(--border);
+}
+
+html.dark[data-theme='dark'] .el-empty__description p {
+  color: var(--text-secondary);
+}
+
+html.dark[data-theme='dark'] .el-dialog,
+html.dark[data-theme='dark'] .el-drawer {
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+html.dark[data-theme='dark'] .el-card {
+  background: var(--bg-card);
+  border-color: var(--border);
+  box-shadow: 0 6px 18px rgba(2, 8, 20, 0.45);
+}
+
+html.dark[data-theme='dark'] .el-card__header {
+  border-bottom-color: var(--border);
+  color: var(--text-primary);
+}
+
+html.dark[data-theme='dark'] a {
+  color: #7fb0ff;
+}
+
+html.dark[data-theme='dark'] :focus-visible {
+  outline-color: #7fb0ff;
+}
+
+html.dark[data-theme='dark'] .theme-toggle,
+html.dark[data-theme='dark'] .print-button {
+  color: #9dc0ff;
+}

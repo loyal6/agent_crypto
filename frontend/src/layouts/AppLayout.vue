@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElIcon, ElMessage } from 'element-plus'
+import { Moon, Sunny } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
+import { useTheme } from '@/composables/useTheme'
 import { APP_COMMIT } from '@/utils/build'
 
 const auth = useAuthStore()
+const { isDark, toggleTheme, printWithLightTheme } = useTheme()
 const route = useRoute()
 const router = useRouter()
 
@@ -38,7 +41,7 @@ function logout(): void {
 }
 
 function printPage(): void {
-  window.print()
+  printWithLightTheme()
 }
 </script>
 
@@ -79,6 +82,17 @@ function printPage(): void {
           <span>{{ auth.connected ? 'Bearer 已加载' : '未认证' }}</span>
           <el-divider direction="vertical" />
           <span class="mono" title="前端构建提交 / 后端运行提交">FE {{ frontendCommit }} · BE {{ backendCommit }}</span>
+          <el-button
+            class="theme-toggle"
+            link
+            type="primary"
+            :title="isDark ? '切换到浅色模式' : '切换到深色模式'"
+            :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'"
+            @click="toggleTheme"
+          >
+            <el-icon><Sunny v-if="isDark" /><Moon v-else /></el-icon>
+            {{ isDark ? '浅色' : '深色' }}
+          </el-button>
           <el-button class="print-button" link type="primary" @click="printPage">打印</el-button>
           <el-button link type="primary" @click="logout">退出</el-button>
         </div>
@@ -168,6 +182,12 @@ function printPage(): void {
   gap: 8px;
   font-size: 14px;
   color: var(--text-secondary);
+}
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
 }
 .dot {
   width: 8px;
