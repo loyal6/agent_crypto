@@ -2,16 +2,18 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElIcon, ElMessage } from 'element-plus'
-import { Key, Link, Right } from '@element-plus/icons-vue'
+import { Key, Link, Moon, Right, Sunny } from '@element-plus/icons-vue'
 import LoginBackdrop from '@/components/login/LoginBackdrop.vue'
 import LoginCover from '@/components/login/LoginCover.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useTheme } from '@/composables/useTheme'
 import { DEFAULT_API_BASE } from '@/api/session'
 import '@/styles/login-visual.css'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
+const { isDark, toggleTheme } = useTheme()
 
 const baseUrl = ref(auth.baseUrl || DEFAULT_API_BASE)
 const token = ref('')
@@ -37,6 +39,17 @@ async function submit(): Promise<void> {
 <template>
   <div class="login-page">
     <LoginBackdrop />
+
+    <button
+      class="asl-theme-switch"
+      type="button"
+      :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'"
+      :title="isDark ? '切换到浅色模式' : '切换到深色模式'"
+      @click="toggleTheme"
+    >
+      <el-icon><Sunny v-if="isDark" /><Moon v-else /></el-icon>
+      <span>{{ isDark ? '浅色模式' : '深色模式' }}</span>
+    </button>
 
     <main class="asl-login-shell">
       <LoginCover class="asl-login-cover" />
@@ -146,6 +159,36 @@ async function submit(): Promise<void> {
 
 .asl-login-cover {
   min-width: 0;
+}
+
+.asl-theme-switch {
+  position: fixed;
+  top: 22px;
+  right: 26px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-card);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+  color: var(--text-primary);
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.asl-theme-switch:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.asl-theme-switch .el-icon {
+  font-size: 15px;
 }
 
 .asl-login-panel {
